@@ -513,3 +513,6 @@ nuget.config
 /data/
 .idea/
 .claude/settings.local.json
+
+# Private planning notes (kept local)
+PLAN.md
