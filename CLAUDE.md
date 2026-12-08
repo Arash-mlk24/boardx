@@ -38,7 +38,8 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
 | `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
 | `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
-| `appsettings.json` | `ConnectionStrings:DefaultConnection` → `Data Source=boardx.db` |
+| `Configuration/BoardXOptions.cs` | All runtime config, read from `BOARDX_*` env vars (admin credentials, org name, data path). Injected as a singleton; available in every component as `AppOptions` (`_Imports.razor`) |
+| `Configuration/AdminBootstrapper.cs` | Creates the `IsBootstrapAdmin` user on first start from env vars; `BOARDX_ADMIN_RESET=true` resets its credentials |
 
 ## Architecture rules
 - Always inject `IDbContextFactory<AppDbContext>` (not `AppDbContext` directly) to avoid Blazor circuit lifetime issues.
@@ -105,7 +106,7 @@ Do NOT introduce JSInterop or external libraries for drag-and-drop — native Bl
 dotnet restore
 dotnet run --project BoardX
 ```
-The SQLite file `boardx.db` is created automatically in the working directory on first run.
+Dev env vars (admin `admin` / `admin12345`) come from `Properties/launchSettings.json`. Data (SQLite `boardx.db`, Data Protection keys) goes to `BOARDX_DATA_PATH`, default `BoardX/App_Data/`. See `.env.example` for all variables.
 
 ## Out of scope (do not add without discussion)
 - Full ASP.NET Core Identity (registration, roles, password reset) — the simple cookie-auth pattern above covers current needs

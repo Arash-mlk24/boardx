@@ -1,10 +1,10 @@
 @page "/login"
 
-<PageTitle>Login - BoardX</PageTitle>
+<PageTitle>Login - @AppOptions.OrganizationName</PageTitle>
 
 <div class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center px-4">
     <div class="w-full max-w-sm bg-slate-900/70 border border-slate-800 rounded-2xl p-8">
-        <h1 class="text-2xl font-bold text-white tracking-tight mb-1">BoardX</h1>
+        <h1 class="text-2xl font-bold text-white tracking-tight mb-1">@AppOptions.OrganizationName</h1>
         <p class="text-sm text-slate-500 mb-6">Sign in to continue</p>
 
         @if (Error != null)

@@ -5,7 +5,7 @@ using BoardX.Models;
 
 namespace BoardX.Services;
 
-public class EmailBackupStrategy(EncryptionService encryptionService, ILogger<EmailBackupStrategy> logger) : IBackupStrategy
+public class EmailBackupStrategy(EncryptionService encryptionService, BoardX.Configuration.BoardXOptions boardX, ILogger<EmailBackupStrategy> logger) : IBackupStrategy
 {
     public async Task SendBackupAsync(string dbFilePath, CancellationToken cancellationToken, SystemSetting settings)
     {
@@ -29,7 +29,7 @@ public class EmailBackupStrategy(EncryptionService encryptionService, ILogger<Em
             logger.LogInformation("Sending database backup via Email...");
             
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress("BoardX Backup", senderEmail));
+            message.From.Add(new MailboxAddress($"{boardX.OrganizationName} Backup", senderEmail));
             
             foreach (var email in receiverEmails)
             {

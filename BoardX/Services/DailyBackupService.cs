@@ -7,7 +7,7 @@ namespace BoardX.Services;
 public class DailyBackupService(
     IServiceProvider serviceProvider,
     ILogger<DailyBackupService> logger,
-    IConfiguration configuration) : BackgroundService
+    BoardX.Configuration.BoardXOptions options) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -35,10 +35,7 @@ public class DailyBackupService(
         await using var db = await dbFactory.CreateDbContextAsync(stoppingToken);
         var settings = await db.SystemSettings.FirstOrDefaultAsync(stoppingToken) ?? new SystemSetting();
 
-        var connectionString =
-            configuration.GetConnectionString("DefaultConnection") ?? "Data Source=boardx.db";
-        var builder = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connectionString);
-        var dbFilePath = builder.DataSource;
+        var dbFilePath = options.DatabasePath;
 
         if (!File.Exists(dbFilePath))
         {

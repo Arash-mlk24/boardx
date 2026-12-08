@@ -1,0 +1,99 @@
+using BoardX.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace BoardX.Data;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<KanbanTask> KanbanTasks => Set<KanbanTask>();
+    public DbSet<DocFolder> DocFolders => Set<DocFolder>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<DocumentBlob> DocumentBlobs => Set<DocumentBlob>();
+    public DbSet<TaskShare> TaskShares => Set<TaskShare>();
+    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<KanbanTask>()
+            .Property(t => t.Status)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasMany(t => t.Documents)
+            .WithMany(d => d.Tasks);
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasOne(t => t.User)
+            .WithMany(u => u.Tasks)
+            .HasForeignKey(t => t.UserId);
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasMany(t => t.AssociatedUsers)
+            .WithMany()
+            .UsingEntity(j => j.ToTable("TaskAssociatedUsers"));
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasOne(t => t.Owner)
+            .WithMany()
+            .HasForeignKey(t => t.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TaskShare>()
+            .HasKey(s => new { s.TaskId, s.UserId });
+
+        modelBuilder.Entity<TaskShare>()
+            .HasOne(s => s.Task)
+            .WithMany(t => t.Shares)
+            .HasForeignKey(s => s.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TaskShare>()
+            .HasOne(s => s.User)
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TaskShare>()
+            .Property(s => s.Permission)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<Document>()
+            .HasOne(d => d.Folder)
+            .WithMany(f => f.Documents)
+            .HasForeignKey(d => d.FolderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<DocumentBlob>()
+            .HasKey(b => b.DocumentId);
+
+        modelBuilder.Entity<Document>()
+            .HasOne(d => d.Blob)
+            .WithOne(b => b.Document)
+            .HasForeignKey<DocumentBlob>(b => b.DocumentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<SystemSetting>().HasData(new SystemSetting
+        {
+            Id = 1,
+            ActiveNotificationMethods = "Telegram",
+            TelegramNotifyGroup = true,
+            TelegramNotifyAssignee = false,
+            TelegramBotToken = "",
+            TelegramGroupId = "",
+            TelegramTopicId = "",
+            TelegramChannelId = "",
+            TelegramProxyUrl = "",
+            EmailServer = "",
+            EmailPort = 587,
+            EmailSenderEmail = "",
+            EmailSenderPassword = "",
+            EmailUseSSL = false,
+            EmailReceiverEmails = ""
+        });
+
+        modelBuilder.Entity<DocFolder>().HasData(
+            new DocFolder { Id = 1, Name = "General" }
+        );
+    }
+}

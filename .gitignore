@@ -509,6 +509,7 @@ nuget.config
 *.db
 *.db-shm
 *.db-wal
-data/
+/BoardX/App_Data/
+/data/
 .idea/
 .claude/settings.local.json

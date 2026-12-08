@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using BoardX.Components;
+using BoardX.Configuration;
 using BoardX.Data;
 using BoardX.Models;
 using BoardX.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,13 +16,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-builder.Services.AddDataProtection();
+var boardX = BoardXOptions.FromConfiguration(builder.Configuration);
+Directory.CreateDirectory(boardX.DataPath);
+builder.Services.AddSingleton(boardX);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-                       ?? "Data Source=boardx.db";
+// Keys on the data volume keep login cookies and encrypted settings valid across container restarts.
+builder.Services.AddDataProtection()
+    .SetApplicationName("BoardX")
+    .PersistKeysToFileSystem(new DirectoryInfo(boardX.KeysPath));
 
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
+    options.UseSqlite(boardX.ConnectionString));
 
 builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddScoped<KanbanService>();
@@ -69,6 +75,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>()
         .CreateDbContext();
     db.Database.Migrate();
+    await AdminBootstrapper.EnsureAdminAsync(db, boardX, app.Logger);
 }
 
 if (!app.Environment.IsDevelopment())

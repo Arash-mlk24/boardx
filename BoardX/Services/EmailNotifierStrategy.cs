@@ -5,7 +5,7 @@ using MailKit.Security;
 
 namespace BoardX.Services;
 
-public class EmailNotifierStrategy(EncryptionService encryptionService, ILogger<EmailNotifierStrategy> logger) : INotifierStrategy
+public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.Configuration.BoardXOptions boardX, ILogger<EmailNotifierStrategy> logger) : INotifierStrategy
 {
     public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername)
     {
@@ -56,7 +56,7 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, ILogger<
         try
         {
             var message = new MimeMessage();
-            message.From.Add(new MailboxAddress("BoardX", senderEmail));
+            message.From.Add(new MailboxAddress(boardX.OrganizationName, senderEmail));
             
             foreach (var email in receiverEmails)
             {
