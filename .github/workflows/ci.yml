@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Explicit bash adds "pipefail", so a failing curl inside a pipe also fails the step.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -65,11 +70,21 @@ jobs:
 
       - name: Check login and Blazor assets
         run: |
-          curl -fs http://localhost:8080/login | grep -q "CI Test Org"
-          curl -fs -o /dev/null http://localhost:8080/_framework/blazor.web.js
+          # Save responses first: piping curl into "grep -q" can fail under pipefail when grep stops reading early.
+          page=$(curl -fs http://localhost:8080/login)
+          grep -q "CI Test Org" <<< "$page"
+
+          # Published builds serve Blazor's script under a fingerprinted name (blazor.web.<hash>.js),
+          # so take the exact address from the page, the same way a browser does.
+          script=$(grep -o -m 1 '_framework/blazor\.web[^"]*\.js' <<< "$page")
+          test -n "$script"
+          curl -fs -o /dev/null "http://localhost:8080/$script"
+
           # Right password logs in (redirect to /), wrong one is rejected (redirect back to login with an error).
-          test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
-          curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login | grep -q "error=1"
+          ok=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)
+          test "$ok" = "http://localhost:8080/"
+          bad=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login)
+          [[ "$bad" == *"error=1"* ]]
 
       - name: Data survives a restart
         run: |

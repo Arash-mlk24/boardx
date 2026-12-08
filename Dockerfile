@@ -14,8 +14,8 @@ RUN dotnet publish "BoardX.csproj" -c Release -o /app/publish /p:UseAppHost=fals
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-ENV ASPNETCORE_URLS=http://+:8080 \
-    ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+# The base image already listens on port 8080 (ASPNETCORE_HTTP_PORTS); also setting URLs only causes a warning.
+ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
     BOARDX_DATA_PATH=/app/data
 
 # The data folder must exist and belong to the non-root "app" user before the volume is mounted.
