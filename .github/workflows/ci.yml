@@ -1,0 +1,84 @@
+# Runs on every push and pull request: checks that the code builds and that the Docker image starts and works.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore BoardX.sln
+
+      - name: Build
+        run: dotnet build BoardX.sln --no-restore -c Release
+
+      - name: Check for model changes without a migration
+        run: |
+          dotnet tool install --global dotnet-ef
+          dotnet ef migrations has-pending-model-changes --project BoardX --no-build --configuration Release
+
+  docker:
+    name: Docker smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t boardx:ci .
+
+      - name: Start container
+        run: |
+          docker volume create boardx-ci-data
+          docker run -d --name boardx -p 8080:8080 \
+            -e BOARDX_ADMIN_USERNAME=admin \
+            -e BOARDX_ADMIN_PASSWORD=ci-password-123 \
+            -e BOARDX_ORG_NAME="CI Test Org" \
+            -v boardx-ci-data:/app/data \
+            boardx:ci
+
+      - name: Wait until healthy
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8080/health && exit 0
+            sleep 2
+          done
+          docker logs boardx
+          exit 1
+
+      - name: Check login and Blazor assets
+        run: |
+          curl -fs http://localhost:8080/login | grep -q "CI Test Org"
+          curl -fs -o /dev/null http://localhost:8080/_framework/blazor.web.js
+          # Right password logs in (redirect to /), wrong one is rejected (redirect back to login with an error).
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
+          curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login | grep -q "error=1"
+
+      - name: Data survives a restart
+        run: |
+          docker rm -f boardx
+          docker run -d --name boardx -p 8080:8080 -v boardx-ci-data:/app/data boardx:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:8080/health && break; sleep 2; done
+          # No admin variables this time: startup only succeeds because the admin was kept in the volume.
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs boardx || true

@@ -1,0 +1,22 @@
+# Opens pull requests when dependencies have updates (security fixes in particular).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      ef-core:
+        patterns: ["Microsoft.EntityFrameworkCore*"]
+      mail:
+        patterns: ["MailKit", "MimeKit"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

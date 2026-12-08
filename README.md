@@ -1,5 +1,7 @@
 # BoardX
 
+[![CI](https://github.com/OWNER/boardx/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/boardx/actions/workflows/ci.yml)
+
 A lightweight, self-hosted Kanban board with a built-in document library, for small teams.
 Run it with one Docker command; your data stays on your server.
 
