@@ -35,6 +35,12 @@ jobs:
       - name: Build
         run: dotnet build BoardX.sln --no-restore -c Release
 
+      - name: Publish includes Blazor's framework script
+        run: |
+          dotnet --version
+          dotnet publish BoardX/BoardX.csproj -c Release -o publish-check --no-restore
+          ls publish-check/wwwroot/_framework/blazor.web*.js
+
       - name: Check for model changes without a migration
         run: |
           dotnet tool install --global dotnet-ef
