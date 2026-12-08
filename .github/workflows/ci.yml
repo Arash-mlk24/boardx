@@ -56,6 +56,7 @@ jobs:
             -e BOARDX_ADMIN_USERNAME=admin \
             -e BOARDX_ADMIN_PASSWORD=ci-password-123 \
             -e BOARDX_ORG_NAME="CI Test Org" \
+            -e Logging__LogLevel__Microsoft.AspNetCore=Information \
             -v boardx-ci-data:/app/data \
             boardx:ci
 
@@ -70,20 +71,24 @@ jobs:
 
       - name: Check login and Blazor assets
         run: |
-          # Save responses first: piping curl into "grep -q" can fail under pipefail when grep stops reading early.
-          page=$(curl -fs http://localhost:8080/login)
-          grep -q "CI Test Org" <<< "$page"
+          # Print every status code so a failure shows exactly which request broke.
+          status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+          expect() { local code; code=$(status "$1"); echo "$1 -> $code"; [[ "$code" == "$2" ]]; }
 
-          # Published builds serve Blazor's script under a fingerprinted name (blazor.web.<hash>.js),
-          # so take the exact address from the page, the same way a browser does.
-          script=$(grep -o -m 1 '_framework/blazor\.web[^"]*\.js' <<< "$page")
-          test -n "$script"
-          curl -fs -o /dev/null "http://localhost:8080/$script"
+          expect http://localhost:8080/login 200
+          page=$(curl -s http://localhost:8080/login)
+          [[ "$page" == *"CI Test Org"* ]] || { echo "org name missing from login page"; exit 1; }
+
+          # The page links Blazor's script by its fingerprinted name (blazor.web.<hash>.js); fetch exactly that.
+          [[ "$page" =~ (_framework/blazor\.web\.[a-z0-9]+\.js) ]] || { echo "no Blazor script link in page"; exit 1; }
+          expect "http://localhost:8080/${BASH_REMATCH[1]}" 200
 
           # Right password logs in (redirect to /), wrong one is rejected (redirect back to login with an error).
           ok=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)
+          echo "good login -> $ok"
           test "$ok" = "http://localhost:8080/"
           bad=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login)
+          echo "bad login -> $bad"
           [[ "$bad" == *"error=1"* ]]
 
       - name: Data survives a restart
