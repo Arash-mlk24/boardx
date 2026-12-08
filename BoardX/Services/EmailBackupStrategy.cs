@@ -1,3 +1,4 @@
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
@@ -51,7 +52,7 @@ public class EmailBackupStrategy(EncryptionService encryptionService, BoardX.Con
             
             await client.ConnectAsync(server, portStr, options, cancellationToken);
             await client.AuthenticateAsync(senderEmail, senderPassword, cancellationToken);
-            await client.SendAsync(message, cancellationToken);
+            await client.SendAsync(new SendRequest(message), cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
             
             logger.LogInformation("Database backup sent successfully via Email.");
