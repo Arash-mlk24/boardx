@@ -43,6 +43,23 @@ public class DailyBackupService(
             return;
         }
 
+        var notificationMethods = settings.ActiveNotificationMethods;
+        var strategiesToExecute = new List<IBackupStrategy>();
+
+        if (notificationMethods.Contains("Telegram"))
+        {
+            var telegramStrategy = strategies.OfType<TelegramBackupStrategy>().FirstOrDefault();
+            if (telegramStrategy != null) strategiesToExecute.Add(telegramStrategy);
+        }
+
+        if (notificationMethods.Contains("Email"))
+        {
+            var emailStrategy = strategies.OfType<EmailBackupStrategy>().FirstOrDefault();
+            if (emailStrategy != null) strategiesToExecute.Add(emailStrategy);
+        }
+
+        if (strategiesToExecute.Count == 0) return;
+
         var tempFileName = $"boardx_backup_{DateTime.Now:yyyyMMddHHmmss}.db";
         var tempBackupPath = Path.Combine(Path.GetTempPath(), tempFileName);
 
@@ -51,25 +68,11 @@ public class DailyBackupService(
             var dbConnection = (Microsoft.Data.Sqlite.SqliteConnection)db.Database.GetDbConnection();
             await dbConnection.OpenAsync(stoppingToken);
 
+            // Pooling would keep the backup file open after dispose, and Windows can't delete an open file.
             await using (var backupConnection =
-                         new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tempBackupPath}"))
+                         new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={tempBackupPath};Pooling=False"))
             {
                 dbConnection.BackupDatabase(backupConnection);
-            }
-
-            var notificationMethods = settings.ActiveNotificationMethods;
-            var strategiesToExecute = new List<IBackupStrategy>();
-
-            if (notificationMethods.Contains("Telegram"))
-            {
-                var telegramStrategy = strategies.OfType<TelegramBackupStrategy>().FirstOrDefault();
-                if (telegramStrategy != null) strategiesToExecute.Add(telegramStrategy);
-            }
-
-            if (notificationMethods.Contains("Email"))
-            {
-                var emailStrategy = strategies.OfType<EmailBackupStrategy>().FirstOrDefault();
-                if (emailStrategy != null) strategiesToExecute.Add(emailStrategy);
             }
 
             foreach (var strategy in strategiesToExecute)
