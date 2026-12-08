@@ -1,0 +1,12 @@
+# Store text with LF in the repository; Git converts to the OS style on checkout.
+* text=auto eol=lf
+
+# Windows-only files keep CRLF.
+*.sln text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files
+*.png binary
+*.ttf binary
+*.db  binary

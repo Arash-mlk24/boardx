@@ -1,0 +1,46 @@
+name: Bug report
+description: Something isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BoardX version
+      description: Image tag (e.g. 0.1.0) or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run BoardX?
+      options: [Docker, Docker Compose, From source, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language / calendar
+      options: [English + Gregorian, English + Jalali, Persian + Gregorian, Persian + Jalali]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant output of `docker logs boardx`. Remove passwords and tokens first.
+      render: text
