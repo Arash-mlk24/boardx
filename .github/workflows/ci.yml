@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build image
-        run: docker build -t boardx:ci .
+        run: docker build --progress=plain -t boardx:ci .
 
       - name: Start container
         run: |
@@ -99,6 +99,12 @@ jobs:
           # No admin variables this time: startup only succeeds because the admin was kept in the volume.
           test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
 
-      - name: Show logs on failure
+      - name: Show diagnostics on failure
         if: failure()
-        run: docker logs boardx || true
+        run: |
+          echo "--- script/link tags on /login"
+          curl -s http://localhost:8080/login | grep -oE '<(script|link)[^>]*>' || true
+          echo "--- files in /app (static assets + manifest)"
+          docker run --rm --entrypoint sh boardx:ci -c 'ls -la /app | grep -iE "staticwebassets|wwwroot|BoardX"; ls /app/wwwroot; ls /app/wwwroot/_framework 2>&1 | head -20' || true
+          echo "--- container log"
+          docker logs boardx || true
