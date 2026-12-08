@@ -34,7 +34,7 @@ jobs:
 
       # v1.2.3 -> tags 1.2.3, 1.2, 1 and latest (latest only for real releases, not pre-releases like v1.0.0-beta.1).
       - id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.owner.outputs.name }}/boardx
           tags: |
