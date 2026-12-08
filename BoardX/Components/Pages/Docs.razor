@@ -2,14 +2,14 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject DocsService DocsService
 
-<PageTitle>Docs - @AppOptions.OrganizationName</PageTitle>
+<PageTitle>@L["Docs"] - @AppOptions.OrganizationName</PageTitle>
 
 <div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-900/20 via-slate-950 to-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 overflow-hidden">
 
     <header class="mb-3 md:mb-4 flex items-center justify-between shrink-0">
         <div>
-            <h1 class="text-lg md:text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-tight">Docs</h1>
-            <p class="hidden md:block text-sm text-slate-400 mt-1 font-medium">Upload PRDs and long documents (.md or .pdf) to link with your tasks.</p>
+            <h1 class="text-lg md:text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400 tracking-tight">@L["Docs"]</h1>
+            <p class="hidden md:block text-sm text-slate-400 mt-1 font-medium">@L["Upload PRDs and long documents (.md or .pdf) to link with your tasks."]</p>
         </div>
     </header>
 
@@ -18,7 +18,7 @@
         <div class="flex justify-center items-center h-64">
             <div class="flex items-center gap-3">
                 <svg class="animate-spin h-6 w-6 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                <span class="text-slate-400 font-medium">Loading workspace...</span>
+                <span class="text-slate-400 font-medium">@L["Loading workspace..."]</span>
             </div>
         </div>
     }
@@ -31,15 +31,15 @@
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2 text-slate-300">
                         <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
-                        <h2 class="text-sm font-bold tracking-wide">Collections</h2>
+                        <h2 class="text-sm font-bold tracking-wide">@L["Collections"]</h2>
                     </div>
                     <button type="button" @onclick="StartCreateFolder"
-                            class="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300 transition-colors" title="New Folder">
+                            class="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 hover:text-indigo-300 transition-colors" title="@L["New Folder"]">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
                     </button>
                 </div>
 
-                <input type="search" placeholder="Search files..." @bind="_search" @bind:event="oninput"
+                <input type="search" placeholder="@L["Search files..."]" @bind="_search" @bind:event="oninput"
                        class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
 
                 @if (!string.IsNullOrEmpty(_error))
@@ -50,14 +50,14 @@
                 @if (_creatingFolder)
                 {
                     <div class="flex items-center gap-2 p-1.5 rounded-xl bg-slate-800/50 border border-indigo-500/30">
-                        <input type="text" @bind="_newFolderName" @bind:event="oninput" placeholder="Folder name"
+                        <input type="text" @bind="_newFolderName" @bind:event="oninput" placeholder="@L["Folder name"]"
                                class="flex-1 bg-transparent text-slate-100 text-sm px-2 py-1 focus:outline-none placeholder:text-slate-500" />
                         <button type="button" @onclick="CreateFolderAsync" class="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-400/10 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg></button>
                         <button type="button" @onclick="CancelCreateFolder" class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-400/10 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                     </div>
                 }
 
-                <div class="flex flex-col gap-2 flex-1 overflow-y-auto custom-scrollbar pr-2">
+                <div class="flex flex-col gap-2 flex-1 overflow-y-auto custom-scrollbar pe-2">
                     @foreach (var folder in _folders)
                     {
                         var isExpanded = _expandedFolderId == folder.Id;
@@ -66,12 +66,12 @@
                             <div class="flex items-center justify-between px-3 py-3 cursor-pointer rounded-xl group"
                                  @onclick="() => ToggleFolder(folder.Id)">
                                 <div class="flex items-center gap-3 overflow-hidden">
-                                    <svg class="w-5 h-5 shrink-0 transition-transform duration-200 @(isExpanded ? "text-indigo-400 rotate-90" : "text-slate-500")" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                    <svg class="w-5 h-5 shrink-0 transition-transform duration-200 @(isExpanded ? "text-indigo-400 rotate-90 rtl:-rotate-90" : "text-slate-500 rtl:-scale-x-100")" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                                     <span class="text-sm font-medium text-slate-200 truncate group-hover:text-white transition-colors">@folder.Name</span>
                                 </div>
                                 <div class="flex items-center gap-3 shrink-0">
-                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">@folder.Documents.Count</span>
-                                    <button type="button" title="Delete folder"
+                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">@DateHelper.Digits(folder.Documents.Count)</span>
+                                    <button type="button" title="@L["Delete folder"]"
                                             @onclick="() => OpenDeleteFolderConfirm(folder)" @onclick:stopPropagation="true"
                                             class="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-400/10 transition-all">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -81,7 +81,7 @@
 
                             @if (isExpanded)
                             {
-                                <div class="pl-11 pr-3 pb-3 flex flex-col gap-1">
+                                <div class="ps-11 pe-3 pb-3 flex flex-col gap-1">
                                     @foreach (var document in folder.Documents.Where(MatchesSearch).OrderBy(d => d.Title))
                                     {
                                         var isSelected = _selectedDocument?.Id == document.Id;
@@ -94,7 +94,7 @@
 
                                     <label class="mt-1 flex items-center gap-2 px-2 py-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300 hover:bg-indigo-500/10 rounded-lg cursor-pointer">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                                        Upload .md / .pdf
+                                        @L["Upload .md / .pdf"]
                                         <InputFile class="hidden" accept=".md,.markdown,.pdf" multiple OnChange="e => UploadAsync(folder.Id, e)" />
                                     </label>
                                 </div>
@@ -105,7 +105,7 @@
                     @if (_folders.Count == 0 && !_creatingFolder)
                     {
                         <div class="text-center py-8">
-                            <p class="text-sm text-slate-500 font-medium">No collections created yet.</p>
+                            <p class="text-sm text-slate-500 font-medium">@L["No collections created yet."]</p>
                         </div>
                     }
                 </div>
@@ -116,22 +116,22 @@
                 @if (_selectedDocument is null)
                 {
                     <div class="flex flex-col items-center justify-center h-full min-h-[200px] text-center opacity-60">
-                        <h3 class="text-base font-bold text-slate-300 mb-1">No file selected</h3>
-                        <p class="text-slate-400 text-sm max-w-xs">Pick a file from the list, or upload a .md or .pdf into a collection.</p>
+                        <h3 class="text-base font-bold text-slate-300 mb-1">@L["No file selected"]</h3>
+                        <p class="text-slate-400 text-sm max-w-xs">@L["Pick a file from the list, or upload a .md or .pdf into a collection."]</p>
                     </div>
                 }
                 else
                 {
                     <div class="flex items-center gap-2 mb-3 pb-3 border-b border-slate-800/50">
-                        <button type="button" @onclick="() => _selectedDocument = null" aria-label="Back" class="lg:hidden p-1.5 -ml-1 text-slate-400 shrink-0">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <button type="button" @onclick="() => _selectedDocument = null" aria-label="@L["Back"]" class="lg:hidden p-1.5 -ms-1 text-slate-400 shrink-0">
+                            <svg class="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                         </button>
-                        <input type="text" @bind="_editTitle" @bind:event="oninput" placeholder="Title"
+                        <input type="text" @bind="_editTitle" @bind:event="oninput" placeholder="@L["Title"]"
                                class="flex-1 min-w-0 bg-transparent text-white text-lg md:text-xl font-bold focus:outline-none placeholder:text-slate-600 truncate" />
                         @if (_editTitle.Trim() != _selectedDocument.Title && !string.IsNullOrWhiteSpace(_editTitle))
                         {
                             <button type="button" @onclick="RenameAsync"
-                                    class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg px-3 py-1.5">Save name</button>
+                                    class="shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg px-3 py-1.5">@L["Save name"]</button>
                         }
                     </div>
 
@@ -142,14 +142,14 @@
                         <span>@FormatSize(_selectedDocument.Size)</span>
                         <div class="flex-1"></div>
                         <a href="files/@_selectedDocument.Id?download=true"
-                           class="inline-flex items-center gap-1 text-slate-300 hover:text-white bg-slate-800/70 border border-slate-700/50 rounded-lg px-2.5 py-1.5 font-semibold">Download</a>
+                           class="inline-flex items-center gap-1 text-slate-300 hover:text-white bg-slate-800/70 border border-slate-700/50 rounded-lg px-2.5 py-1.5 font-semibold">@L["Download"]</a>
                         @if (_selectedDocument.IsPdf)
                         {
                             <a href="files/@_selectedDocument.Id" target="_blank" rel="noopener"
-                               class="inline-flex items-center gap-1 text-slate-300 hover:text-white bg-slate-800/70 border border-slate-700/50 rounded-lg px-2.5 py-1.5 font-semibold">Open</a>
+                               class="inline-flex items-center gap-1 text-slate-300 hover:text-white bg-slate-800/70 border border-slate-700/50 rounded-lg px-2.5 py-1.5 font-semibold">@L["Open"]</a>
                         }
                         <button type="button" @onclick="OpenDeleteDocumentConfirm"
-                                class="inline-flex items-center gap-1 text-rose-400/90 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg px-2.5 py-1.5 font-semibold">Delete</button>
+                                class="inline-flex items-center gap-1 text-rose-400/90 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg px-2.5 py-1.5 font-semibold">@L["Delete"]</button>
                     </div>
 
                     <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar rounded-lg border border-slate-800/50 bg-slate-950/30 p-3 md:p-5">
@@ -161,7 +161,7 @@
                         }
                         else
                         {
-                            <p class="text-sm text-slate-400">PDF files are not previewed here. Use <b>Open</b> to view it in a new tab or <b>Download</b> to save it.</p>
+                            <p class="text-sm text-slate-400">@L["PDF files are not previewed here. Use Open to view it in a new tab or Download to save it."]</p>
                         }
                     </div>
                 }
@@ -171,12 +171,12 @@
 </div>
 
 <ConfirmDialog IsOpen="_showDeleteFolderConfirm"
-               Message="@($"Delete collection \"{_deletingFolder?.Name}\" and all {_deletingFolder?.Documents.Count ?? 0} document(s) inside it? This cannot be undone.")"
+               Message="@L["Delete collection “{0}” and all {1} document(s) inside it? This cannot be undone.", _deletingFolder?.Name ?? "", DateHelper.Digits(_deletingFolder?.Documents.Count ?? 0)]"
                OnConfirm="ConfirmDeleteFolderAsync"
                OnCancel="CancelDeleteFolderConfirm" />
 
 <ConfirmDialog IsOpen="_showDeleteDocumentConfirm"
-               Message="@($"Delete document \"{_selectedDocument?.Title}\"? This cannot be undone.")"
+               Message="@L["Delete document “{0}”? This cannot be undone.", _selectedDocument?.Title ?? ""]"
                OnConfirm="ConfirmDeleteDocumentAsync"
                OnCancel="CancelDeleteDocumentConfirm" />
 
@@ -208,8 +208,8 @@
     private bool MatchesSearch(Document d) =>
         string.IsNullOrWhiteSpace(_search) || d.Title.Contains(_search, StringComparison.OrdinalIgnoreCase);
 
-    private static string FormatSize(long bytes) =>
-        bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+    private string FormatSize(long bytes) => DateHelper.Digits(
+        bytes >= 1024 * 1024 ? $"{bytes / 1024d / 1024d:0.#} {L["MB"]}" : $"{Math.Max(1, bytes / 1024)} {L["KB"]}");
 
     private void ToggleFolder(int folderId) => _expandedFolderId = _expandedFolderId == folderId ? null : folderId;
 
@@ -246,7 +246,7 @@
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException)
             {
-                var message = $"{file.Name}: {(ex is IOException ? "file is larger than 10 MB." : ex.Message)}";
+                var message = $"{file.Name}: {(ex is IOException ? L["file is larger than 10 MB."] : L[ex.Message])}";
                 _error = _error is null ? message : $"{_error} {message}";
             }
         }

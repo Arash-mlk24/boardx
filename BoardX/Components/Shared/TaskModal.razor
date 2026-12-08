@@ -6,28 +6,28 @@
         <div class="w-full sm:max-w-2xl bg-slate-900 border border-slate-800 rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col max-h-[92dvh]">
             <div class="px-4 py-3 border-b border-slate-800 shrink-0">
                 <h2 class="text-base font-semibold text-white">
-                    @(EditingTask is null ? "Add Task" : _canEdit ? "Edit Task" : "Task")
+                    @(EditingTask is null ? L["Add Task"] : _canEdit ? L["Edit Task"] : L["Task"])
                 </h2>
             </div>
 
             @if (!_canEdit)
             {
                 <div class="px-4 py-2 text-xs font-medium text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
-                    View only: you can read this private task but not change it.
+                    @L["View only: you can read this private task but not change it."]
                 </div>
             }
 
             <div class="flex-1 overflow-y-auto custom-scrollbar p-4">
                 <fieldset disabled="@(!_canEdit)" class="flex flex-col gap-3 min-w-0 border-0 p-0 m-0">
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Title</label>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
                         <input type="text" @bind="_title" @bind:event="oninput"
                                class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Description</label>
-<MarkdownEditor @key="_editorKey" Value="@_description" ValueChanged="v => _description = v" Placeholder="Details (markdown supported)..." ReadOnly="!_canEdit" />
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Description"]</label>
+<MarkdownEditor @key="_editorKey" Value="@_description" ValueChanged="v => _description = v" Placeholder="@L["Details (markdown supported)..."]" ReadOnly="!_canEdit" />
                     </div>
 
                     @if (_canManage)
@@ -35,7 +35,7 @@
                         <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer select-none">
                             <input type="checkbox" checked="@_isPrivate" @onchange="e => _isPrivate = (bool)e.Value!" class="w-4 h-4 accent-indigo-500" />
                             <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
-                            Private task (only you and people you share it with)
+                            @L["Private task (only you and people you share it with)"]
                         </label>
                     }
 
@@ -44,7 +44,7 @@
                         @if (_canManage)
                         {
                             <div>
-                                <label class="block text-xs font-medium text-slate-400 mb-1">Share with</label>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Share with"]</label>
                                 <div class="flex flex-col gap-1 max-h-44 overflow-y-auto custom-scrollbar bg-slate-900/50 border border-slate-700/50 rounded-lg p-1.5">
                                     @foreach (var user in Users.Where(u => u.Id != _ownerId))
                                     {
@@ -53,11 +53,11 @@
                                             <span class="text-sm text-slate-200 truncate">@user.Name</span>
                                             <div class="flex shrink-0 rounded-md overflow-hidden border border-slate-700 text-xs font-semibold">
                                                 <button type="button" @onclick="() => SetShare(user.Id, null)"
-                                                        class="px-2 py-1 @(level is null ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800")">None</button>
+                                                        class="px-2 py-1 @(level is null ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800")">@L["None"]</button>
                                                 <button type="button" @onclick="() => SetShare(user.Id, TaskPermission.View)"
-                                                        class="px-2 py-1 border-l border-slate-700 @(level == TaskPermission.View ? "bg-sky-600 text-white" : "text-slate-400 hover:bg-slate-800")">View</button>
+                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.View ? "bg-sky-600 text-white" : "text-slate-400 hover:bg-slate-800")">@L["View"]</button>
                                                 <button type="button" @onclick="() => SetShare(user.Id, TaskPermission.Edit)"
-                                                        class="px-2 py-1 border-l border-slate-700 @(level == TaskPermission.Edit ? "bg-emerald-600 text-white" : "text-slate-400 hover:bg-slate-800")">Edit</button>
+                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.Edit ? "bg-emerald-600 text-white" : "text-slate-400 hover:bg-slate-800")">@L["Edit"]</button>
                                             </div>
                                         </div>
                                     }
@@ -68,26 +68,26 @@
                     else
                     {
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Assignee</label>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Assignee"]</label>
                         <CustomSelect TValue="int" Value="_assigneeId" ValueChanged="OnAssigneeChanged" Options="_assigneeOptions" />
                     </div>
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Associated Users</label>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Associated Users"]</label>
                         <CustomMultiSelect TValue="int" SelectedValues="_selectedAssociatedUserIds" SelectedValuesChanged="OnAssociatedUsersChanged" Options="_associateOptions" DisabledValues="_disabledAssociateIds" />
                     </div>
                     }
 
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">Due Date</label>
-                        <JalaliDatePicker @bind-Value="_estimatedDeliveryDate" Placeholder="Select a due date..." />
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Due Date"]</label>
+                        <DatePicker @bind-Value="_estimatedDeliveryDate" Placeholder="@L["Select a due date..."]" />
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         @if (EditingTask is not null)
                         {
                             <div>
-                                <label class="block text-xs font-medium text-slate-400 mb-1">Status</label>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Status"]</label>
                                 <CustomSelect TValue="KanbanTaskStatus" @bind-Value="_status" Options="_statusOptions" />
                             </div>
                         }
@@ -97,7 +97,7 @@
                         }
 
                         <div class="@(EditingTask is null ? "col-span-2" : "")">
-                            <label class="block text-xs font-medium text-slate-400 mb-1">Priority</label>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Priority"]</label>
                             <CustomSelect TValue="KanbanTaskPriority" @bind-Value="_priority" Options="_priorityOptions" />
                         </div>
                     </div>
@@ -105,7 +105,7 @@
                     @if (AllDocuments.Count > 0)
                     {
                         <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">Linked Files (PRDs, long docs)</label>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Linked Files (PRDs, long docs)"]</label>
                             @if (_isAdmin)
                             {
                                 <CustomMultiSelect TValue="int" SelectedValues="_selectedDocumentIds" SelectedValuesChanged="OnDocumentsChanged" Options="_documentOptions" />
@@ -128,7 +128,7 @@
                                 }
                                 else
                                 {
-                                    <p class="text-xs text-slate-500 italic">No files linked to this task.</p>
+                                    <p class="text-xs text-slate-500 italic">@L["No files linked to this task."]</p>
                                 }
                             }
                         </div>
@@ -144,13 +144,13 @@
             <div class="flex justify-end gap-2 px-4 py-3 border-t border-slate-800 shrink-0">
                 <button type="button" @onclick="Close"
                         class="text-sm font-semibold text-slate-300 hover:text-white rounded-lg px-3 py-2 transition-colors">
-                    Cancel
+                    @L["Cancel"]
                 </button>
                 @if (_canEdit)
                 {
                     <button type="button" @onclick="SaveAsync"
                             class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg px-4 py-2 transition-colors">
-                        Save
+                        @L["Save"]
                     </button>
                 }
             </div>
@@ -188,11 +188,11 @@
     private bool _canEdit = true;
     private bool _canManage = true;
 
-    private IEnumerable<CustomSelectOption<KanbanTaskStatus>> _statusOptions = Enum.GetValues<KanbanTaskStatus>()
-        .Select(s => new CustomSelectOption<KanbanTaskStatus> { Value = s, Label = s.ToString() });
+    private IEnumerable<CustomSelectOption<KanbanTaskStatus>> _statusOptions => Enum.GetValues<KanbanTaskStatus>()
+        .Select(s => new CustomSelectOption<KanbanTaskStatus> { Value = s, Label = L[StatusLabels.For(s)] });
 
-    private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions = Enum.GetValues<KanbanTaskPriority>()
-        .Select(p => new CustomSelectOption<KanbanTaskPriority> { Value = p, Label = p.ToString() });
+    private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions => Enum.GetValues<KanbanTaskPriority>()
+        .Select(p => new CustomSelectOption<KanbanTaskPriority> { Value = p, Label = L[p.ToString()] });
 
     private IEnumerable<CustomSelectOption<int>> _assigneeOptions => Users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name });
     private IEnumerable<CustomSelectOption<int>> _associateOptions => Users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name, SubLabel = u.Email ?? "" });
@@ -281,7 +281,7 @@
     {
         if (string.IsNullOrWhiteSpace(_title))
         {
-            _error = "Title is required.";
+            _error = L["Title is required."];
             return;
         }
 

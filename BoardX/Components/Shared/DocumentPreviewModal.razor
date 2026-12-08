@@ -34,10 +34,10 @@
                 else
                 {
                     <div class="flex flex-col items-center gap-3 py-6 text-center">
-                        <p class="text-sm text-slate-400">@Document.FileName · @(Math.Max(1, Document.Size / 1024)) KB</p>
+                        <p class="text-sm text-slate-400">@Document.FileName · @DateHelper.Digits(Math.Max(1, (int)(Document.Size / 1024))) @L["KB"]</p>
                         <div class="flex gap-2">
-                            <a href="files/@Document.Id" target="_blank" rel="noopener" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5">Open PDF</a>
-                            <a href="files/@Document.Id?download=true" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-lg px-3 py-1.5 border border-slate-700">Download</a>
+                            <a href="files/@Document.Id" target="_blank" rel="noopener" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5">@L["Open PDF"]</a>
+                            <a href="files/@Document.Id?download=true" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-lg px-3 py-1.5 border border-slate-700">@L["Download"]</a>
                         </div>
                     </div>
                 }

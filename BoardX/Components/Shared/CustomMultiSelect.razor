@@ -19,7 +19,7 @@
                     }
                 </div>
             </div>
-            <div class="shrink-0 ml-3">
+            <div class="shrink-0 ms-3">
                 <div class="w-5 h-5 rounded border flex items-center justify-center transition-all @(isChecked ? "bg-indigo-500 border-indigo-500" : "bg-slate-800 border-slate-600")">
                     @if (isChecked)
                     {
@@ -33,7 +33,7 @@
     }
     @if (!Options.Any())
     {
-        <div class="text-center text-sm text-slate-500 py-4">No options available.</div>
+        <div class="text-center text-sm text-slate-500 py-4">@L["No options available."]</div>
     }
 </div>
 

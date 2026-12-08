@@ -10,5 +10,9 @@ public class User
     public UserRole Role { get; set; } = UserRole.Member;
     public bool IsBootstrapAdmin { get; set; }
 
+    // Null means "use the server default" (BOARDX_DEFAULT_LANGUAGE / BOARDX_DEFAULT_CALENDAR).
+    public string? Language { get; set; }
+    public CalendarType? Calendar { get; set; }
+
     public ICollection<KanbanTask> Tasks { get; set; } = [];
 }

@@ -39,6 +39,8 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
 | `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
 | `Configuration/BoardXOptions.cs` | All runtime config, read from `BOARDX_*` env vars (admin credentials, org name, data path). Injected as a singleton; available in every component as `AppOptions` (`_Imports.razor`) |
+| `Components/Pages/Preferences.razor` | Per-user language + calendar choice; posts to `POST /Account/Preferences`, which re-issues the login cookie |
+| `Helpers/DateHelper.cs` / `Components/Shared/DatePicker.razor` | Calendar-aware date display and picking (Gregorian/Jalali) with localized month/day names |
 | `Configuration/AdminBootstrapper.cs` | Creates the `IsBootstrapAdmin` user on first start from env vars; `BOARDX_ADMIN_RESET=true` resets its credentials |
 
 ## Architecture rules
@@ -60,6 +62,13 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - A private task is visible only to its owner (`OwnerId`) and users in `Shares`; admins get no special access. `KanbanService.GetTasksAsync(viewerId)` filters server-side — never load all tasks and filter in the UI.
 - View share = read-only modal; Edit share = can edit fields and move status; only the owner can delete, toggle privacy, or change shares. Private tasks hide Assignee/Associated Users (assignee = owner) and never trigger notifications (`NotifierService` returns early).
 - Every mutating `KanbanService` task method takes the acting `userId` and re-checks permissions.
+
+## Languages and calendars
+- UI languages: English (`en`) and Persian (`fa`, right-to-left). Calendars: Gregorian and Jalali. **Language and calendar are independent settings** — never derive one from the other.
+- All user-visible text goes through `L["English text"]` (`IStringLocalizer<SharedResource>`, injected in `_Imports.razor`). The English text is the key; add the Persian translation to `Resources/SharedResource.fa.resx` for every new key. Enum display text uses the enum name (or `StatusLabels.For`) as key.
+- Language comes from the ASP.NET culture cookie (set at login from `User.Language`, on `/preferences`, or via the login-page switch); only the cookie provider is used, so the browser language never overrides `BOARDX_DEFAULT_LANGUAGE`. `AppCultures.Create` forces the Gregorian calendar on the culture so `fa` never silently changes date formatting.
+- Calendar is a `Calendar` claim on the login cookie, cascaded as `CalendarType` from `Routes.razor`. Show dates only via `DateHelper.Format(date, Calendar)` and pick them with `DatePicker`; dates are stored unchanged regardless of calendar. Use `DateHelper.Digits` for numbers shown in Persian.
+- Layout must work in both directions: use logical Tailwind classes (`ms-/me-/ps-/pe-/start-/end-/text-start/border-s`), never `ml-/mr-/pl-/pr-/left-/right-`; flip directional icons with `rtl:-scale-x-100`.
 
 ## Tabs, sidebar, and Docs
 - The app has two tabs: **Board** (`/`, `Home.razor`) and **Docs** (`/docs`, `Docs.razor`). Both are gated with `@attribute [Authorize]` and rendered inside `MainLayout`'s `Sidebar` + `@Body` when authenticated.

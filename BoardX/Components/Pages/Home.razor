@@ -4,31 +4,31 @@
 @inject DocsService DocsService
 @inject AuthenticationStateProvider AuthStateProvider
 
-<PageTitle>Board - @AppOptions.OrganizationName</PageTitle>
+<PageTitle>@L["Board"] - @AppOptions.OrganizationName</PageTitle>
 
 <div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
     <header class="relative z-50 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3 mb-3">
-        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">Board</h1>
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Board"]</h1>
 
         <div class="flex items-center gap-2">
             <div class="relative flex-1 md:flex-none md:w-52">
-                <svg class="w-4 h-4 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
-                <input type="search" placeholder="Search tasks..." @bind="_search" @bind:event="oninput"
-                       class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg pl-8 pr-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+                <svg class="w-4 h-4 text-slate-500 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
+                <input type="search" placeholder="@L["Search tasks..."]" @bind="_search" @bind:event="oninput"
+                       class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg ps-8 pe-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
             </div>
             <div class="w-32 md:w-36 z-20 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="All Assignees" />
+                <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="@L["All Assignees"]" />
             </div>
             <div class="w-24 md:w-28 z-20 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="Priority" />
+                <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="@L["Priority"]" />
             </div>
 
             <button type="button" @onclick="OpenAddTaskModal"
                     class="hidden md:inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
-                Add Task
+                @L["Add Task"]
             </button>
         </div>
     </header>
@@ -41,14 +41,14 @@
             <button type="button" @onclick="() => _activeTab = status"
                     class="flex-1 flex flex-col items-center py-1 rounded-md text-[11px] font-semibold transition-colors @(_activeTab == status ? "bg-slate-800 " + LabelColor(status) : "text-slate-500")">
                 <span class="truncate">@Label(status)</span>
-                <span class="text-[10px] opacity-80">@count</span>
+                <span class="text-[10px] opacity-80">@DateHelper.Digits(count)</span>
             </button>
         }
     </div>
 
     <!-- FAB (mobile) -->
-    <button type="button" @onclick="OpenAddTaskModal" aria-label="Add task"
-            class="md:hidden fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-white shadow-lg shadow-black/40 flex items-center justify-center">
+    <button type="button" @onclick="OpenAddTaskModal" aria-label="@L["Add Task"]"
+            class="md:hidden fixed end-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-white shadow-lg shadow-black/40 flex items-center justify-center">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
     </button>
 
@@ -79,7 +79,7 @@
                             <span class="w-2 h-2 rounded-full @DotColor(status)"></span>
                             <span class="text-[11px] font-bold uppercase tracking-wider @LabelColor(status)">@Label(status)</span>
                         </div>
-                        <span class="text-[11px] font-bold bg-slate-800/80 text-slate-400 rounded-full px-2 py-0.5">@colTasks.Count</span>
+                        <span class="text-[11px] font-bold bg-slate-800/80 text-slate-400 rounded-full px-2 py-0.5">@DateHelper.Digits(colTasks.Count)</span>
                     </div>
 
                     <!-- Cards area -->
@@ -101,20 +101,20 @@
 
                                 @if (isTargetTask)
                                 {
-                                    <div class="absolute -top-1.5 left-0 w-full h-0.5 bg-indigo-500 rounded-full z-20 pointer-events-none"></div>
+                                    <div class="absolute -top-1.5 start-0 w-full h-0.5 bg-indigo-500 rounded-full z-20 pointer-events-none"></div>
                                 }
 
                                 <div class="flex items-start justify-between gap-2">
                                     <h3 class="font-semibold text-slate-100 text-sm leading-snug">@task.Title</h3>
                                     @if (task.IsPrivate)
                                     {
-                                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Private task"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
+                                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
                                     }
                                     @if (task.CanManage(_currentUserId))
                                     {
-                                    <button type="button" title="Delete task" aria-label="Delete task"
+                                    <button type="button" title="@L["Delete task"]" aria-label="@L["Delete task"]"
                                             @onclick="() => OpenDeleteConfirm(task)" @onclick:stopPropagation="true"
-                                            class="shrink-0 -mr-1 -mt-0.5 p-1 text-slate-500 hover:text-red-400 md:opacity-0 md:group-hover:opacity-100 transition rounded">
+                                            class="shrink-0 -me-1 -mt-0.5 p-1 text-slate-500 hover:text-red-400 md:opacity-0 md:group-hover:opacity-100 transition rounded">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                                     </button>
                                     }
@@ -126,13 +126,13 @@
                                 }
 
                                 <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                    <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 @PriorityClass(task.Priority)">@task.Priority</span>
+                                    <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 @PriorityClass(task.Priority)">@L[task.Priority.ToString()]</span>
                                     @if (task.EstimatedDeliveryDate is { } eta)
                                     {
                                         <span class="flex items-center gap-1 text-[11px] font-medium rounded px-1.5 py-0.5 border @(overdue ? "text-red-400 border-red-500/30 bg-red-500/10" : "text-slate-400 border-slate-700/50")">
                                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                                            @DateHelper.FormatJalali(eta)
-                                            @if (overdue) { <span>· Overdue</span> }
+                                            @DateHelper.Format(eta, Calendar)
+                                            @if (overdue) { <span>· @L["Overdue"]</span> }
                                         </span>
                                     }
                                     @foreach (var doc in task.Documents)
@@ -151,15 +151,15 @@
                                         <span class="text-xs font-medium text-slate-300 truncate">@task.User.Name</span>
                                     </div>
                                     <div class="md:hidden flex items-center gap-1">
-                                        <button type="button" aria-label="Move to previous status" disabled="@(status == FirstStatus || !task.CanEdit(_currentUserId))"
+                                        <button type="button" aria-label="@L["Move to previous status"]" disabled="@(status == FirstStatus || !task.CanEdit(_currentUserId))"
                                                 @onclick="() => MoveAsync(task, -1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                            <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                                         </button>
-                                        <button type="button" aria-label="Move to next status" disabled="@(status == LastStatus || !task.CanEdit(_currentUserId))"
+                                        <button type="button" aria-label="@L["Move to next status"]" disabled="@(status == LastStatus || !task.CanEdit(_currentUserId))"
                                                 @onclick="() => MoveAsync(task, 1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                            <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                                         </button>
                                     </div>
                                 </div>
@@ -169,7 +169,7 @@
                         @if (colTasks.Count == 0)
                         {
                             <div class="flex-1 min-h-16 flex items-center justify-center rounded-lg border border-dashed border-slate-700/50 @(isTargetColumn ? "border-indigo-500/50 bg-indigo-500/5" : "")">
-                                <span class="text-slate-500 text-xs select-none">@(isTargetColumn ? "Drop task here" : "Empty")</span>
+                                <span class="text-slate-500 text-xs select-none">@(isTargetColumn ? L["Drop task here"] : L["Empty"])</span>
                             </div>
                         }
                     </div>
@@ -193,11 +193,13 @@
                       OnClose="CloseDocumentPreview" />
 
 <ConfirmDialog IsOpen="_showDeleteConfirm"
-               Message="@($"Delete task \"{_deletingTask?.Title}\"? This cannot be undone.")"
+               Message="@L["Delete task “{0}”? This cannot be undone.", _deletingTask?.Title ?? ""]"
                OnConfirm="ConfirmDeleteAsync"
                OnCancel="CancelDeleteConfirm" />
 
 @code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
     private List<KanbanTask> _tasks = [];
     private List<User>       _users = [];
     private List<Document>   _allDocuments = [];
@@ -211,10 +213,10 @@
     private static KanbanTaskStatus FirstStatus => Enum.GetValues<KanbanTaskStatus>().First();
     private static KanbanTaskStatus LastStatus  => Enum.GetValues<KanbanTaskStatus>().Last();
 
-    private readonly IEnumerable<CustomSelectOption<int>> _priorityFilterOptions =
+    private IEnumerable<CustomSelectOption<int>> _priorityFilterOptions =>
     [
-        new() { Value = 0, Label = "Any priority" },
-        .. Enum.GetValues<KanbanTaskPriority>().Select(p => new CustomSelectOption<int> { Value = (int)p + 1, Label = p.ToString() })
+        new() { Value = 0, Label = L["Any priority"] },
+        .. Enum.GetValues<KanbanTaskPriority>().Select(p => new CustomSelectOption<int> { Value = (int)p + 1, Label = L[p.ToString()] })
     ];
     
     private KanbanTask?      _draggedTask;
@@ -265,7 +267,7 @@
             ? new List<int>()
             : settings.DefaultAssociatedUserIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
         
-        var options = new List<CustomSelectOption<int>> { new CustomSelectOption<int> { Value = 0, Label = "All Assignees" } };
+        var options = new List<CustomSelectOption<int>> { new CustomSelectOption<int> { Value = 0, Label = L["All Assignees"] } };
         options.AddRange(_users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name }));
         _userFilterOptions = options;
 
@@ -406,14 +408,7 @@
 
     // ── Styling helpers ────────────────────────────────────────────────
 
-    private static string Label(KanbanTaskStatus s) => s switch
-    {
-        KanbanTaskStatus.ToDo       => "To Do",
-        KanbanTaskStatus.InProgress => "In Progress",
-        KanbanTaskStatus.Review     => "Review",
-        KanbanTaskStatus.Done       => "Done",
-        _                           => s.ToString()
-    };
+    private string Label(KanbanTaskStatus s) => L[StatusLabels.For(s)];
 
     private static string DotColor(KanbanTaskStatus s) => s switch
     {

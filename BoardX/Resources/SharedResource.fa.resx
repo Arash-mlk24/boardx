@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="(Leave blank to keep unchanged)" xml:space="preserve"><value>(برای عدم تغییر خالی بگذارید)</value></data>
+  <data name="Actions" xml:space="preserve"><value>عملیات</value></data>
+  <data name="Active Notification Methods" xml:space="preserve"><value>روش‌های اعلان فعال</value></data>
+  <data name="Add Task" xml:space="preserve"><value>افزودن وظیفه</value></data>
+  <data name="Add User" xml:space="preserve"><value>افزودن کاربر</value></data>
+  <data name="Admin" xml:space="preserve"><value>مدیر</value></data>
+  <data name="All Assignees" xml:space="preserve"><value>همه مسئولان</value></data>
+  <data name="An error occurred while saving the user." xml:space="preserve"><value>هنگام ذخیره کاربر خطایی رخ داد.</value></data>
+  <data name="An unhandled error has occurred." xml:space="preserve"><value>خطای پیش‌بینی‌نشده‌ای رخ داد.</value></data>
+  <data name="Any priority" xml:space="preserve"><value>هر اولویتی</value></data>
+  <data name="App Password" xml:space="preserve"><value>رمز برنامه</value></data>
+  <data name="Application Settings" xml:space="preserve"><value>تنظیمات برنامه</value></data>
+  <data name="Are you sure?" xml:space="preserve"><value>آیا مطمئن هستید؟</value></data>
+  <data name="Assignee" xml:space="preserve"><value>مسئول</value></data>
+  <data name="Associated Users" xml:space="preserve"><value>کاربران مرتبط</value></data>
+  <data name="Back" xml:space="preserve"><value>بازگشت</value></data>
+  <data name="Board" xml:space="preserve"><value>بورد</value></data>
+  <data name="Bot Token" xml:space="preserve"><value>توکن ربات</value></data>
+  <data name="Calendar" xml:space="preserve"><value>تقویم</value></data>
+  <data name="Cancel" xml:space="preserve"><value>انصراف</value></data>
+  <data name="Channel ID (Backups)" xml:space="preserve"><value>شناسه کانال (پشتیبان‌ها)</value></data>
+  <data name="Clear" xml:space="preserve"><value>پاک کردن</value></data>
+  <data name="Collapse" xml:space="preserve"><value>جمع کردن</value></data>
+  <data name="Collections" xml:space="preserve"><value>مجموعه‌ها</value></data>
+  <data name="Configure notifications, database backups, and system parameters" xml:space="preserve"><value>پیکربندی اعلان‌ها، پشتیبان‌گیری پایگاه داده و تنظیمات سیستم</value></data>
+  <data name="Default Associated Users" xml:space="preserve"><value>کاربران مرتبط پیش‌فرض</value></data>
+  <data name="Delete" xml:space="preserve"><value>حذف</value></data>
+  <data name="Delete collection “{0}” and all {1} document(s) inside it? This cannot be undone." xml:space="preserve"><value>مجموعه «{0}» و هر {1} سند داخل آن حذف شود؟ این کار قابل بازگشت نیست.</value></data>
+  <data name="Delete document “{0}”? This cannot be undone." xml:space="preserve"><value>سند «{0}» حذف شود؟ این کار قابل بازگشت نیست.</value></data>
+  <data name="Delete folder" xml:space="preserve"><value>حذف پوشه</value></data>
+  <data name="Delete task" xml:space="preserve"><value>حذف وظیفه</value></data>
+  <data name="Delete task “{0}”? This cannot be undone." xml:space="preserve"><value>وظیفه «{0}» حذف شود؟ این کار قابل بازگشت نیست.</value></data>
+  <data name="Description" xml:space="preserve"><value>توضیحات</value></data>
+  <data name="Details (markdown supported)..." xml:space="preserve"><value>جزئیات (پشتیبانی از مارک‌داون)...</value></data>
+  <data name="Docs" xml:space="preserve"><value>اسناد</value></data>
+  <data name="Done" xml:space="preserve"><value>انجام‌شده</value></data>
+  <data name="Download" xml:space="preserve"><value>دانلود</value></data>
+  <data name="Drop task here" xml:space="preserve"><value>وظیفه را اینجا رها کنید</value></data>
+  <data name="Due Date" xml:space="preserve"><value>موعد تحویل</value></data>
+  <data name="Edit" xml:space="preserve"><value>ویرایش</value></data>
+  <data name="Edit Task" xml:space="preserve"><value>ویرایش وظیفه</value></data>
+  <data name="Edit User" xml:space="preserve"><value>ویرایش کاربر</value></data>
+  <data name="Email" xml:space="preserve"><value>ایمیل</value></data>
+  <data name="Email Configuration" xml:space="preserve"><value>پیکربندی ایمیل</value></data>
+  <data name="Email Server, Sender Email, and Sender Password are required when Email is an active notification method." xml:space="preserve"><value>وقتی ایمیل روش اعلان فعال است، سرور ایمیل، ایمیل فرستنده و رمز فرستنده الزامی هستند.</value></data>
+  <data name="Empty" xml:space="preserve"><value>خالی</value></data>
+  <data name="Example" xml:space="preserve"><value>نمونه</value></data>
+  <data name="Failed to rejoin." xml:space="preserve"><value>اتصال دوباره ناموفق بود.</value></data>
+  <data name="Failed to resume the session." xml:space="preserve"><value>ادامه نشست ناموفق بود.</value></data>
+  <data name="File content does not match its type." xml:space="preserve"><value>محتوای فایل با نوع آن مطابقت ندارد.</value></data>
+  <data name="File is empty or larger than 10 MB." xml:space="preserve"><value>فایل خالی است یا حجم آن بیشتر از ۱۰ مگابایت است.</value></data>
+  <data name="Folder name" xml:space="preserve"><value>نام پوشه</value></data>
+  <data name="General Settings" xml:space="preserve"><value>تنظیمات عمومی</value></data>
+  <data name="Gregorian" xml:space="preserve"><value>میلادی</value></data>
+  <data name="Group ID" xml:space="preserve"><value>شناسه گروه</value></data>
+  <data name="High" xml:space="preserve"><value>زیاد</value></data>
+  <data name="In Progress" xml:space="preserve"><value>در حال انجام</value></data>
+  <data name="Internal Group" xml:space="preserve"><value>گروه داخلی</value></data>
+  <data name="Invalid username or password." xml:space="preserve"><value>نام کاربری یا رمز عبور نادرست است.</value></data>
+  <data name="Jalali" xml:space="preserve"><value>شمسی</value></data>
+  <data name="KB" xml:space="preserve"><value>کیلوبایت</value></data>
+  <data name="Language" xml:space="preserve"><value>زبان</value></data>
+  <data name="Language and calendar are separate: you can use any combination." xml:space="preserve"><value>زبان و تقویم مستقل از هم هستند: هر ترکیبی را می‌توانید انتخاب کنید.</value></data>
+  <data name="Linked Files (PRDs, long docs)" xml:space="preserve"><value>فایل‌های پیوست‌شده (PRD، اسناد طولانی)</value></data>
+  <data name="Loading workspace..." xml:space="preserve"><value>در حال بارگذاری...</value></data>
+  <data name="Login" xml:space="preserve"><value>ورود</value></data>
+  <data name="Logout" xml:space="preserve"><value>خروج</value></data>
+  <data name="Low" xml:space="preserve"><value>کم</value></data>
+  <data name="MB" xml:space="preserve"><value>مگابایت</value></data>
+  <data name="Manage users, roles, and access" xml:space="preserve"><value>مدیریت کاربران، نقش‌ها و دسترسی‌ها</value></data>
+  <data name="Medium" xml:space="preserve"><value>متوسط</value></data>
+  <data name="Member" xml:space="preserve"><value>عضو</value></data>
+  <data name="Move to next status" xml:space="preserve"><value>انتقال به وضعیت بعدی</value></data>
+  <data name="Move to previous status" xml:space="preserve"><value>انتقال به وضعیت قبلی</value></data>
+  <data name="My Preferences" xml:space="preserve"><value>تنظیمات من</value></data>
+  <data name="Name" xml:space="preserve"><value>نام</value></data>
+  <data name="Name and Username are required." xml:space="preserve"><value>نام و نام کاربری الزامی هستند.</value></data>
+  <data name="New Folder" xml:space="preserve"><value>پوشه جدید</value></data>
+  <data name="Next month" xml:space="preserve"><value>ماه بعد</value></data>
+  <data name="No collections created yet." xml:space="preserve"><value>هنوز مجموعه‌ای ساخته نشده است.</value></data>
+  <data name="No file selected" xml:space="preserve"><value>فایلی انتخاب نشده</value></data>
+  <data name="No files linked to this task." xml:space="preserve"><value>هیچ فایلی به این وظیفه پیوست نشده است.</value></data>
+  <data name="No options available." xml:space="preserve"><value>گزینه‌ای موجود نیست.</value></data>
+  <data name="No users found." xml:space="preserve"><value>کاربری یافت نشد.</value></data>
+  <data name="None" xml:space="preserve"><value>هیچ</value></data>
+  <data name="Not Found" xml:space="preserve"><value>یافت نشد</value></data>
+  <data name="Notification Targets" xml:space="preserve"><value>گیرندگان اعلان</value></data>
+  <data name="Only .md and .pdf files are supported." xml:space="preserve"><value>فقط فایل‌های ‎.md‎ و ‎.pdf‎ پشتیبانی می‌شوند.</value></data>
+  <data name="Open" xml:space="preserve"><value>باز کردن</value></data>
+  <data name="Open PDF" xml:space="preserve"><value>باز کردن PDF</value></data>
+  <data name="Overdue" xml:space="preserve"><value>عقب‌افتاده</value></data>
+  <data name="PDF files are not previewed here. Use Open to view it in a new tab or Download to save it." xml:space="preserve"><value>پیش‌نمایش فایل‌های PDF اینجا نمایش داده نمی‌شود. برای مشاهده در زبانه جدید «باز کردن» و برای ذخیره «دانلود» را بزنید.</value></data>
+  <data name="Password" xml:space="preserve"><value>رمز عبور</value></data>
+  <data name="Password is required for new users." xml:space="preserve"><value>رمز عبور برای کاربران جدید الزامی است.</value></data>
+  <data name="Pick a file from the list, or upload a .md or .pdf into a collection." xml:space="preserve"><value>یک فایل از فهرست انتخاب کنید یا یک فایل ‎.md‎ یا ‎.pdf‎ در یک مجموعه بارگذاری کنید.</value></data>
+  <data name="Please retry or reload the page." xml:space="preserve"><value>لطفاً دوباره تلاش کنید یا صفحه را بارگذاری مجدد کنید.</value></data>
+  <data name="Port" xml:space="preserve"><value>پورت</value></data>
+  <data name="Preferences" xml:space="preserve"><value>ترجیحات</value></data>
+  <data name="Previous month" xml:space="preserve"><value>ماه قبل</value></data>
+  <data name="Priority" xml:space="preserve"><value>اولویت</value></data>
+  <data name="Private task" xml:space="preserve"><value>وظیفه خصوصی</value></data>
+  <data name="Private task (only you and people you share it with)" xml:space="preserve"><value>وظیفه خصوصی (فقط شما و افرادی که با آن‌ها به اشتراک می‌گذارید)</value></data>
+  <data name="Proxy URL (Optional)" xml:space="preserve"><value>آدرس پراکسی (اختیاری)</value></data>
+  <data name="Receiver Emails (comma separated)" xml:space="preserve"><value>ایمیل‌های گیرنده (با کاما جدا کنید)</value></data>
+  <data name="Rejoin failed... trying again in" xml:space="preserve"><value>اتصال ناموفق بود... تلاش دوباره تا</value></data>
+  <data name="Rejoining the server..." xml:space="preserve"><value>در حال اتصال دوباره به سرور...</value></data>
+  <data name="Reload" xml:space="preserve"><value>بارگذاری مجدد</value></data>
+  <data name="Resume" xml:space="preserve"><value>ادامه</value></data>
+  <data name="Retry" xml:space="preserve"><value>تلاش دوباره</value></data>
+  <data name="Review" xml:space="preserve"><value>بازبینی</value></data>
+  <data name="Role" xml:space="preserve"><value>نقش</value></data>
+  <data name="SMTP Server" xml:space="preserve"><value>سرور SMTP</value></data>
+  <data name="Save" xml:space="preserve"><value>ذخیره</value></data>
+  <data name="Save Changes" xml:space="preserve"><value>ذخیره تغییرات</value></data>
+  <data name="Save name" xml:space="preserve"><value>ذخیره نام</value></data>
+  <data name="Search files..." xml:space="preserve"><value>جستجوی فایل‌ها...</value></data>
+  <data name="Search tasks..." xml:space="preserve"><value>جستجوی وظایف...</value></data>
+  <data name="Select a due date..." xml:space="preserve"><value>انتخاب موعد تحویل...</value></data>
+  <data name="Select an option..." xml:space="preserve"><value>یک گزینه انتخاب کنید...</value></data>
+  <data name="Sender Email" xml:space="preserve"><value>ایمیل فرستنده</value></data>
+  <data name="Sender Password" xml:space="preserve"><value>رمز فرستنده</value></data>
+  <data name="Server default" xml:space="preserve"><value>پیش‌فرض سرور</value></data>
+  <data name="Settings" xml:space="preserve"><value>تنظیمات</value></data>
+  <data name="Settings saved successfully!" xml:space="preserve"><value>تنظیمات با موفقیت ذخیره شد!</value></data>
+  <data name="Share with" xml:space="preserve"><value>اشتراک‌گذاری با</value></data>
+  <data name="Sign in" xml:space="preserve"><value>ورود</value></data>
+  <data name="Sign in to continue" xml:space="preserve"><value>برای ادامه وارد شوید</value></data>
+  <data name="Sorry, the content you are looking for does not exist." xml:space="preserve"><value>متأسفیم، محتوایی که دنبالش هستید وجود ندارد.</value></data>
+  <data name="Status" xml:space="preserve"><value>وضعیت</value></data>
+  <data name="Task" xml:space="preserve"><value>وظیفه</value></data>
+  <data name="Task associated users and assignee" xml:space="preserve"><value>کاربران مرتبط و مسئول وظیفه</value></data>
+  <data name="Telegram" xml:space="preserve"><value>تلگرام</value></data>
+  <data name="Telegram Bot Token and Group ID are required when Telegram is an active notification method." xml:space="preserve"><value>وقتی تلگرام روش اعلان فعال است، توکن ربات و شناسه گروه الزامی هستند.</value></data>
+  <data name="Telegram Configuration" xml:space="preserve"><value>پیکربندی تلگرام</value></data>
+  <data name="The session has been paused by the server." xml:space="preserve"><value>نشست توسط سرور متوقف شده است.</value></data>
+  <data name="Title" xml:space="preserve"><value>عنوان</value></data>
+  <data name="Title is required." xml:space="preserve"><value>عنوان الزامی است.</value></data>
+  <data name="To Do" xml:space="preserve"><value>برای انجام</value></data>
+  <data name="Topic ID" xml:space="preserve"><value>شناسه تاپیک</value></data>
+  <data name="Upload .md / .pdf" xml:space="preserve"><value>بارگذاری ‎.md / .pdf‎</value></data>
+  <data name="Upload PRDs and long documents (.md or .pdf) to link with your tasks." xml:space="preserve"><value>PRDها و اسناد طولانی (‎.md‎ یا ‎.pdf‎) را بارگذاری کنید تا به وظایف پیوست شوند.</value></data>
+  <data name="Use SSL (otherwise StartTLS)" xml:space="preserve"><value>استفاده از SSL (در غیر این صورت StartTLS)</value></data>
+  <data name="User Management" xml:space="preserve"><value>مدیریت کاربران</value></data>
+  <data name="Username" xml:space="preserve"><value>نام کاربری</value></data>
+  <data name="Username is already taken." xml:space="preserve"><value>این نام کاربری قبلاً گرفته شده است.</value></data>
+  <data name="Users" xml:space="preserve"><value>کاربران</value></data>
+  <data name="View" xml:space="preserve"><value>مشاهده</value></data>
+  <data name="View only: you can read this private task but not change it." xml:space="preserve"><value>فقط مشاهده: می‌توانید این وظیفه خصوصی را بخوانید اما نمی‌توانید تغییرش دهید.</value></data>
+  <data name="file is larger than 10 MB." xml:space="preserve"><value>حجم فایل بیشتر از ۱۰ مگابایت است.</value></data>
+  <data name="seconds." xml:space="preserve"><value>ثانیه دیگر.</value></data>
+</root>

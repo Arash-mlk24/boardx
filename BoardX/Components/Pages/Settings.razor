@@ -10,19 +10,19 @@
 @inject EncryptionService EncryptionService
 @inject NavigationManager NavigationManager
 
-<PageTitle>Application Settings - @AppOptions.OrganizationName</PageTitle>
+<PageTitle>@L["Application Settings"] - @AppOptions.OrganizationName</PageTitle>
 
 <div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-900/20 via-slate-950 to-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 overflow-y-auto custom-scrollbar">
 
     <header class="mb-3 md:mb-4 flex items-center justify-between shrink-0">
         <div>
-            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Application Settings</h1>
-            <p class="text-sm text-slate-400 mt-1">Configure notifications, database backups, and system parameters</p>
+            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">@L["Application Settings"]</h1>
+            <p class="text-sm text-slate-400 mt-1">@L["Configure notifications, database backups, and system parameters"]</p>
         </div>
         <button type="button" @onclick="SaveSettingsAsync"
                 class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5 transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_25px_rgba(79,70,229,0.5)] flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
-            Save Changes
+            @L["Save Changes"]
         </button>
     </header>
 
@@ -40,7 +40,7 @@
             {
                 <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 flex items-center gap-3 text-emerald-400">
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    <span class="text-sm font-medium">Settings saved successfully!</span>
+                    <span class="text-sm font-medium">@L["Settings saved successfully!"]</span>
                 </div>
             }
 
@@ -49,7 +49,7 @@
                 <button type="button" @onclick="() => toggleSection(ref isGeneralOpen)" class="w-full flex items-center justify-between px-3 py-2 md:px-4 md:py-2.5 bg-slate-950/50 hover:bg-slate-800/50 transition-colors border-b border-slate-800/80">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
                         <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        General Settings
+                        @L["General Settings"]
                     </h2>
                     <svg class="w-5 h-5 text-slate-400 transition-transform duration-200 @(isGeneralOpen ? "rotate-180" : "")" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
@@ -57,7 +57,7 @@
                 {
                     <div class="p-6 space-y-4">
                         <div>
-                            <label class="block text-sm font-medium text-slate-400 mb-2">Active Notification Methods</label>
+                            <label class="block text-sm font-medium text-slate-400 mb-2">@L["Active Notification Methods"]</label>
                             <CustomMultiSelect TValue="string" SelectedValues="_selectedNotificationMethods" SelectedValuesChanged="OnNotificationMethodsChanged" Options="_notificationOptions" />
                             @if (!string.IsNullOrEmpty(_notificationError))
                             {
@@ -65,7 +65,7 @@
                             }
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-400 mt-4 mb-2">Default Associated Users</label>
+                            <label class="block text-sm font-medium text-slate-400 mt-4 mb-2">@L["Default Associated Users"]</label>
                             <CustomMultiSelect TValue="int" SelectedValues="_selectedDefaultAssociates" SelectedValuesChanged="OnDefaultAssociatesChanged" Options="_userOptions" />
                         </div>
                     </div>
@@ -77,7 +77,7 @@
                 <button type="button" @onclick="() => toggleSection(ref isTelegramOpen)" class="w-full flex items-center justify-between px-3 py-2 md:px-4 md:py-2.5 bg-slate-950/50 hover:bg-slate-800/50 transition-colors border-b border-slate-800/80">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
                         <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
-                        Telegram Configuration
+                        @L["Telegram Configuration"]
                     </h2>
                     <svg class="w-5 h-5 text-slate-400 transition-transform duration-200 @(isTelegramOpen ? "rotate-180" : "")" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
@@ -86,41 +86,41 @@
                     <div class="p-6 space-y-6">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Bot Token</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Bot Token"]</label>
                                 <input type="password" @bind="_tempTelegramBotToken" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g. 123456789:ABCdefGHIjklmNOPqrsTUVwxyz" />
                             </div>
                             
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Group ID</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Group ID"]</label>
                                 <input type="text" @bind="settings.TelegramGroupId" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             </div>
                             
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Topic ID</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Topic ID"]</label>
                                 <input type="text" @bind="settings.TelegramTopicId" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Channel ID (Backups)</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Channel ID (Backups)"]</label>
                                 <input type="text" @bind="settings.TelegramChannelId" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Proxy URL (Optional)</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Proxy URL (Optional)"]</label>
                                 <input type="text" @bind="settings.TelegramProxyUrl" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="http://127.0.0.1:2080" />
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-slate-400 mb-3">Notification Targets</label>
+                            <label class="block text-sm font-medium text-slate-400 mb-3">@L["Notification Targets"]</label>
                             <div class="space-y-3">
                                 <label class="flex items-center gap-3 cursor-pointer group">
                                     <input type="checkbox" @bind="settings.TelegramNotifyGroup" class="form-checkbox h-5 w-5 text-indigo-500 rounded border-slate-700 bg-slate-800 focus:ring-indigo-500 focus:ring-offset-slate-900" />
-                                    <span class="text-sm text-slate-300 group-hover:text-white transition-colors">Internal Group</span>
+                                    <span class="text-sm text-slate-300 group-hover:text-white transition-colors">@L["Internal Group"]</span>
                                 </label>
                                 <label class="flex items-center gap-3 cursor-pointer group">
                                     <input type="checkbox" @bind="settings.TelegramNotifyAssignee" class="form-checkbox h-5 w-5 text-indigo-500 rounded border-slate-700 bg-slate-800 focus:ring-indigo-500 focus:ring-offset-slate-900" />
-                                    <span class="text-sm text-slate-300 group-hover:text-white transition-colors">Task Associateds and Assignee</span>
+                                    <span class="text-sm text-slate-300 group-hover:text-white transition-colors">@L["Task associated users and assignee"]</span>
                                 </label>
                             </div>
                         </div>
@@ -133,7 +133,7 @@
                 <button type="button" @onclick="() => toggleSection(ref isEmailOpen)" class="w-full flex items-center justify-between px-3 py-2 md:px-4 md:py-2.5 bg-slate-950/50 hover:bg-slate-800/50 transition-colors border-b border-slate-800/80">
                     <h2 class="text-lg font-semibold text-white flex items-center gap-2">
                         <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-                        Email Configuration
+                        @L["Email Configuration"]
                     </h2>
                     <svg class="w-5 h-5 text-slate-400 transition-transform duration-200 @(isEmailOpen ? "rotate-180" : "")" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
@@ -142,27 +142,27 @@
                     <div class="p-6 space-y-6">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">SMTP Server</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["SMTP Server"]</label>
                                 <input type="text" @bind="settings.EmailServer" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="smtp.gmail.com" />
                             </div>
                             
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Port</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Port"]</label>
                                 <input type="number" @bind="settings.EmailPort" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Sender Email</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Sender Email"]</label>
                                 <input type="email" @bind="settings.EmailSenderEmail" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Sender Password</label>
-                                <input type="password" @bind="_tempEmailPassword" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="App Password" />
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Sender Password"]</label>
+                                <input type="password" @bind="_tempEmailPassword" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="@L["App Password"]" />
                             </div>
                             
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-slate-400 mb-1">Receiver Emails (comma separated)</label>
+                                <label class="block text-sm font-medium text-slate-400 mb-1">@L["Receiver Emails (comma separated)"]</label>
                                 <textarea @bind="settings.EmailReceiverEmails" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 h-24" placeholder="admin@example.com, alerts@example.com"></textarea>
                             </div>
                         </div>
@@ -170,7 +170,7 @@
                         <div>
                             <label class="flex items-center gap-3 cursor-pointer group">
                                 <input type="checkbox" @bind="settings.EmailUseSSL" class="form-checkbox h-5 w-5 text-indigo-500 rounded border-slate-700 bg-slate-800 focus:ring-indigo-500 focus:ring-offset-slate-900" />
-                                <span class="text-sm text-slate-300 group-hover:text-white transition-colors">Use SSL (otherwise StartTLS)</span>
+                                <span class="text-sm text-slate-300 group-hover:text-white transition-colors">@L["Use SSL (otherwise StartTLS)"]</span>
                             </label>
                         </div>
                     </div>
@@ -197,11 +197,11 @@
     private string _notificationError = "";
     private List<User> _users = [];
 
-    private IEnumerable<CustomSelectOption<string>> _notificationOptions = new List<CustomSelectOption<string>>
-    {
-        new() { Value = "Telegram", Label = "Telegram" },
-        new() { Value = "Email", Label = "Email" }
-    };
+    private IEnumerable<CustomSelectOption<string>> _notificationOptions =>
+    [
+        new() { Value = "Telegram", Label = L["Telegram"] },
+        new() { Value = "Email", Label = L["Email"] }
+    ];
     
     private IEnumerable<CustomSelectOption<int>> _userOptions = [];
 
@@ -267,7 +267,7 @@
         {
             if (string.IsNullOrWhiteSpace(_tempTelegramBotToken) || string.IsNullOrWhiteSpace(settings.TelegramGroupId))
             {
-                _notificationError = "Telegram Bot Token and Group ID are required when Telegram is an active notification method.";
+                _notificationError = L["Telegram Bot Token and Group ID are required when Telegram is an active notification method."];
                 return;
             }
         }
@@ -276,7 +276,7 @@
         {
             if (string.IsNullOrWhiteSpace(settings.EmailServer) || string.IsNullOrWhiteSpace(settings.EmailSenderEmail) || string.IsNullOrWhiteSpace(_tempEmailPassword))
             {
-                _notificationError = "Email Server, Sender Email, and Sender Password are required when Email is an active notification method.";
+                _notificationError = L["Email Server, Sender Email, and Sender Password are required when Email is an active notification method."];
                 return;
             }
         }

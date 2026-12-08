@@ -1,34 +1,42 @@
 @page "/login"
 
-<PageTitle>Login - @AppOptions.OrganizationName</PageTitle>
+<PageTitle>@L["Login"] - @AppOptions.OrganizationName</PageTitle>
 
 <div class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center px-4">
     <div class="w-full max-w-sm bg-slate-900/70 border border-slate-800 rounded-2xl p-8">
         <h1 class="text-2xl font-bold text-white tracking-tight mb-1">@AppOptions.OrganizationName</h1>
-        <p class="text-sm text-slate-500 mb-6">Sign in to continue</p>
+        <p class="text-sm text-slate-500 mb-6">@L["Sign in to continue"]</p>
 
         @if (Error != null)
         {
             <div class="mb-4 text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-lg px-3 py-2">
-                Invalid username or password.
+                @L["Invalid username or password."]
             </div>
         }
 
         <form method="post" action="Account/Login" class="flex flex-col gap-4">
             <div>
-                <label for="username" class="block text-sm text-slate-400 mb-1">Username</label>
+                <label for="username" class="block text-sm text-slate-400 mb-1">@L["Username"]</label>
                 <input id="username" name="username" type="text" required autofocus
                        class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div>
-                <label for="password" class="block text-sm text-slate-400 mb-1">Password</label>
+                <label for="password" class="block text-sm text-slate-400 mb-1">@L["Password"]</label>
                 <input id="password" name="password" type="password" required
                        class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <button type="submit"
                     class="mt-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg px-3 py-2 transition-colors">
-                Sign in
+                @L["Sign in"]
             </button>
+        </form>
+
+        @* Lets someone switch language before logging in; the choice is kept in a cookie. *@
+        <form method="post" action="Account/Language" class="mt-6 flex justify-center gap-3 text-xs">
+            <input type="hidden" name="returnUrl" value="/login" />
+            <button type="submit" name="language" value="en" class="text-slate-500 hover:text-slate-200 @(Localization.AppCultures.IsPersian ? "" : "text-slate-200 font-semibold")">English</button>
+            <span class="text-slate-700">|</span>
+            <button type="submit" name="language" value="fa" class="text-slate-500 hover:text-slate-200 @(Localization.AppCultures.IsPersian ? "text-slate-200 font-semibold" : "")">فارسی</button>
         </form>
     </div>
 </div>

@@ -39,6 +39,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasForeignKey(t => t.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<User>()
+            .Property(u => u.Calendar)
+            .HasConversion<string>();
+
         modelBuilder.Entity<TaskShare>()
             .HasKey(s => new { s.TaskId, s.UserId });
 

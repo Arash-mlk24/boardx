@@ -2,12 +2,14 @@ using System.Security.Claims;
 using BoardX.Components;
 using BoardX.Configuration;
 using BoardX.Data;
+using BoardX.Localization;
 using BoardX.Models;
 using BoardX.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,6 +71,17 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddCascadingAuthenticationState();
 
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var cultures = AppCultures.Supported.Select(AppCultures.Create).ToList();
+    options.DefaultRequestCulture = new RequestCulture(AppCultures.Create(boardX.DefaultLanguage));
+    options.SupportedCultures = cultures;
+    options.SupportedUICultures = cultures;
+    // Only the explicit choice (cookie) counts; the browser's language must not override the server default.
+    options.RequestCultureProviders = [new CookieRequestCultureProvider()];
+});
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -92,6 +105,7 @@ if (boardX.HttpsRedirect)
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -112,17 +126,39 @@ app.MapPost("/Account/Login", async (
         return Results.Redirect("/login?error=1");
     }
 
-    var claims = new List<Claim>
-    {
-        new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-        new(ClaimTypes.Name, user.Username),
-        new("DisplayName", user.Name),
-        new(ClaimTypes.Role, user.Role.ToString())
-    };
-    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, UserPreferences.BuildPrincipal(user, boardX));
+    if (user.Language is not null) UserPreferences.SetLanguageCookie(http.Response, user.Language);
 
     return Results.Redirect("/");
+}).DisableAntiforgery();
+
+app.MapPost("/Account/Preferences", async (
+    [FromForm] string? language,
+    [FromForm] string? calendar,
+    [FromForm] string? returnUrl,
+    HttpContext http,
+    IDbContextFactory<AppDbContext> dbFactory) =>
+{
+    var userId = int.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+    await using var db = await dbFactory.CreateDbContextAsync();
+    var user = await db.Users.FindAsync(userId);
+    if (user is null) return Results.Redirect("/login");
+
+    user.Language = AppCultures.Normalize(language);
+    user.Calendar = Enum.TryParse<CalendarType>(calendar, out var parsed) ? parsed : null;
+    await db.SaveChangesAsync();
+
+    // Re-issue the login cookie so the new calendar claim applies immediately.
+    await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, UserPreferences.BuildPrincipal(user, boardX));
+    UserPreferences.SetLanguageCookie(http.Response, user.Language ?? boardX.DefaultLanguage);
+
+    return Results.LocalRedirect(UserPreferences.SafeReturnUrl(returnUrl));
+}).RequireAuthorization().DisableAntiforgery();
+
+app.MapPost("/Account/Language", ([FromForm] string? language, [FromForm] string? returnUrl, HttpContext http) =>
+{
+    UserPreferences.SetLanguageCookie(http.Response, AppCultures.Normalize(language) ?? boardX.DefaultLanguage);
+    return Results.LocalRedirect(UserPreferences.SafeReturnUrl(returnUrl));
 }).DisableAntiforgery();
 
 app.MapGet("/files/{id:int}", async (int id, bool? download, DocsService docs) =>
