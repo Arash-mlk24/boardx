@@ -4,7 +4,7 @@
 #   3. Open http://localhost:8080
 services:
   boardx:
-    image: ghcr.io/OWNER/boardx:latest   # replace OWNER once the image is published
+    image: ghcr.io/arash-mlk24/boardx:latest
     build: .                             # or build locally from this folder
     container_name: boardx
     restart: unless-stopped

@@ -1,6 +1,6 @@
 # BoardX
 
-[![CI](https://github.com/OWNER/boardx/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/boardx/actions/workflows/ci.yml)
+[![CI](https://github.com/Arash-mlk24/boardx/actions/workflows/ci.yml/badge.svg)](https://github.com/Arash-mlk24/boardx/actions/workflows/ci.yml)
 
 A lightweight, self-hosted Kanban board with a built-in document library, for small teams.
 Run it with one Docker command; your data stays on your server.
@@ -23,7 +23,7 @@ docker run -d --name boardx -p 8080:8080 \
   -e BOARDX_ADMIN_PASSWORD='choose-a-strong-password' \
   -e BOARDX_ORG_NAME='My Company' \
   -v boardx-data:/app/data \
-  ghcr.io/OWNER/boardx:latest
+  ghcr.io/arash-mlk24/boardx:latest
 ```
 
 Open <http://localhost:8080> and sign in with the admin username and password you set.
@@ -73,7 +73,7 @@ Restart the container once with `BOARDX_ADMIN_RESET=true` plus the new `BOARDX_A
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-git clone https://github.com/OWNER/boardx.git
+git clone https://github.com/Arash-mlk24/boardx.git
 cd boardx
 dotnet run --project BoardX
 ```
