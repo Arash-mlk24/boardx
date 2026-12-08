@@ -1,0 +1,20 @@
+# Quick start:
+#   1. Copy .env.example to .env and set your values.
+#   2. docker compose up -d
+#   3. Open http://localhost:8080
+services:
+  boardx:
+    image: ghcr.io/OWNER/boardx:latest   # replace OWNER once the image is published
+    build: .                             # or build locally from this folder
+    container_name: boardx
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file: .env
+    environment:
+      BOARDX_DATA_PATH: /app/data
+    volumes:
+      - boardx-data:/app/data
+
+volumes:
+  boardx-data:

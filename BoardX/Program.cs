@@ -33,10 +33,11 @@ builder.Services.AddScoped<KanbanService>();
 builder.Services.AddScoped<DocsService>();
 builder.Services.AddHttpClient("").ConfigurePrimaryHttpMessageHandler((provider) =>
 {
-    var handler = new HttpClientHandler
-    {
-        ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-    };
+    var handler = new HttpClientHandler();
+
+    // Only for proxies that re-sign TLS traffic; off by default because it allows man-in-the-middle attacks.
+    if (boardX.AllowInsecureTls)
+        handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
 
     using var scope = provider.CreateScope();
     var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
@@ -81,12 +82,16 @@ using (var scope = app.Services.CreateScope())
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
+}
+
+// TLS is normally terminated by a reverse proxy in front of the container, so redirecting is opt-in.
+if (boardX.HttpsRedirect)
+{
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
-
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -137,6 +142,8 @@ app.MapPost("/Account/Logout", async (HttpContext http) =>
     await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     return Results.Redirect("/login");
 }).DisableAntiforgery();
+
+app.MapGet("/health", () => Results.Ok("ok")).AllowAnonymous();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
