@@ -1,0 +1,72 @@
+@inject DocsService DocsService
+
+@if (IsOpen && Document is not null)
+{
+    <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md px-4 sm:px-6">
+        <div class="w-full max-w-3xl bg-slate-900 border border-slate-700/60 rounded-xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            
+            <!-- Header -->
+            <div class="flex items-center justify-between px-6 py-5 border-b border-slate-800/50 bg-slate-900/50 backdrop-blur-xl">
+                <div class="flex items-center gap-3 overflow-hidden">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center shrink-0 border border-indigo-500/20">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <div class="flex flex-col overflow-hidden">
+                        <h3 class="text-lg font-bold text-slate-100 truncate">@Document.Title</h3>
+                        <span class="text-xs font-medium text-slate-400 truncate">@Document.Folder?.Name</span>
+                    </div>
+                </div>
+                
+                <button type="button" @onclick="Close"
+                        class="p-2 rounded-xl bg-slate-800/50 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-all border border-slate-700/50">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-6 custom-scrollbar bg-slate-950/30">
+                @if (Document.IsMarkdown)
+                {
+                    <div class="md-body prose prose-invert prose-indigo max-w-none">
+                        @MarkdownHelper.ToHtml(_content)
+                    </div>
+                }
+                else
+                {
+                    <div class="flex flex-col items-center gap-3 py-6 text-center">
+                        <p class="text-sm text-slate-400">@Document.FileName · @(Math.Max(1, Document.Size / 1024)) KB</p>
+                        <div class="flex gap-2">
+                            <a href="files/@Document.Id" target="_blank" rel="noopener" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5">Open PDF</a>
+                            <a href="files/@Document.Id?download=true" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-lg px-3 py-1.5 border border-slate-700">Download</a>
+                        </div>
+                    </div>
+                }
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public Document? Document { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string _content = string.Empty;
+    private int _loadedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsOpen || Document is null || Document.Id == _loadedId) return;
+
+        _loadedId = Document.Id;
+        _content = Document.IsMarkdown
+            ? System.Text.Encoding.UTF8.GetString(await DocsService.GetDataAsync(Document.Id) ?? [])
+            : string.Empty;
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

@@ -1,0 +1,32 @@
+namespace BoardX.Models;
+
+public class KanbanTask
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public KanbanTaskStatus Status { get; set; } = KanbanTaskStatus.ToDo;
+    public KanbanTaskPriority Priority { get; set; } = KanbanTaskPriority.Medium;
+    public int DisplayOrder { get; set; }
+    public DateTime? EstimatedDeliveryDate { get; set; }
+
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+
+    public ICollection<User> AssociatedUsers { get; set; } = [];
+
+    public bool IsPrivate { get; set; }
+    public int? OwnerId { get; set; }
+    public User? Owner { get; set; }
+    public ICollection<TaskShare> Shares { get; set; } = [];
+
+    public bool CanView(int userId) =>
+        !IsPrivate || OwnerId == userId || Shares.Any(s => s.UserId == userId);
+
+    public bool CanEdit(int userId) =>
+        !IsPrivate || OwnerId == userId || Shares.Any(s => s.UserId == userId && s.Permission == TaskPermission.Edit);
+
+    public bool CanManage(int userId) => !IsPrivate || OwnerId == userId;
+
+    public ICollection<Document> Documents { get; set; } = [];
+}

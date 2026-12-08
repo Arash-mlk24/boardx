@@ -1,0 +1,462 @@
+@page "/"
+@attribute [Authorize]
+@inject KanbanService KanbanService
+@inject DocsService DocsService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>BoardX</PageTitle>
+
+<div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
+
+    <!-- ── Header ─────────────────────────────────────────────────────── -->
+    <header class="relative z-50 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3 mb-3">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">Board</h1>
+
+        <div class="flex items-center gap-2">
+            <div class="relative flex-1 md:flex-none md:w-52">
+                <svg class="w-4 h-4 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
+                <input type="search" placeholder="Search tasks..." @bind="_search" @bind:event="oninput"
+                       class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg pl-8 pr-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+            </div>
+            <div class="w-32 md:w-36 z-20 relative">
+                <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="All Assignees" />
+            </div>
+            <div class="w-24 md:w-28 z-20 relative">
+                <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="Priority" />
+            </div>
+
+            <button type="button" @onclick="OpenAddTaskModal"
+                    class="hidden md:inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                Add Task
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile status tabs -->
+    <div class="md:hidden relative z-10 flex gap-1 mb-3 p-1 bg-slate-900/60 rounded-lg border border-slate-800/60">
+        @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
+        {
+            var count = FilteredTasks.Count(t => t.Status == status);
+            <button type="button" @onclick="() => _activeTab = status"
+                    class="flex-1 flex flex-col items-center py-1 rounded-md text-[11px] font-semibold transition-colors @(_activeTab == status ? "bg-slate-800 " + LabelColor(status) : "text-slate-500")">
+                <span class="truncate">@Label(status)</span>
+                <span class="text-[10px] opacity-80">@count</span>
+            </button>
+        }
+    </div>
+
+    <!-- FAB (mobile) -->
+    <button type="button" @onclick="OpenAddTaskModal" aria-label="Add task"
+            class="md:hidden fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-white shadow-lg shadow-black/40 flex items-center justify-center">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+    </button>
+
+    <!-- ── Board ──────────────────────────────────────────────────────── -->
+    @if (_loading)
+    {
+        <div class="flex justify-center items-center h-48 relative z-10">
+            <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 relative z-10 flex-1 min-h-0">
+            @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
+            {
+                var colTasks = FilteredTasks.Where(t => t.Status == status).OrderBy(t => t.DisplayOrder).ToList();
+                var isTargetColumn = _dragOverStatus == status;
+
+                <!-- Column -->
+                <div class="@(status == _activeTab ? "flex" : "hidden md:flex") flex-col min-h-0 rounded-xl border @(isTargetColumn ? DropBorder(status) : "border-slate-800/60") bg-slate-900/40 transition-colors overflow-hidden"
+                     @ondragover:preventDefault
+                     @ondragenter="() => { _dragOverStatus = status; _dragOverTask = null; }"
+                     @ondrop="() => OnDropAsync(status, _dragOverTask)">
+
+                    <!-- Column header (desktop only; mobile uses tabs) -->
+                    <div class="hidden md:flex items-center justify-between px-3 py-2 border-b border-slate-800/60">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full @DotColor(status)"></span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider @LabelColor(status)">@Label(status)</span>
+                        </div>
+                        <span class="text-[11px] font-bold bg-slate-800/80 text-slate-400 rounded-full px-2 py-0.5">@colTasks.Count</span>
+                    </div>
+
+                    <!-- Cards area -->
+                    <div class="flex flex-col gap-2 p-2 flex-1 overflow-y-auto custom-scrollbar">
+                        @foreach (var task in colTasks)
+                        {
+                            var fading = _draggedTask?.Id == task.Id;
+                            var isTargetTask = _dragOverTask?.Id == task.Id && _draggedTask?.Id != task.Id;
+                            var overdue = task.EstimatedDeliveryDate is { } due && due.Date < DateTime.Today && task.Status != KanbanTaskStatus.Done;
+
+                            <div class="group relative bg-slate-800/80 rounded-lg p-2.5 border @(isTargetTask ? "border-indigo-500" : overdue ? "border-red-500/40" : "border-slate-700/50 hover:border-slate-600")
+                                        cursor-pointer md:cursor-grab select-none transition-colors @(fading ? "opacity-40" : "")"
+                                 draggable="@(task.CanEdit(_currentUserId) ? "true" : "false")"
+                                 @onclick="() => OpenEditTaskModal(task)"
+                                 @ondragstart="() => _draggedTask = task"
+                                 @ondragenter="() => { _dragOverTask = task; _dragOverStatus = status; }"
+                                 @ondragenter:stopPropagation="true"
+                                 @ondragend="ClearDragState">
+
+                                @if (isTargetTask)
+                                {
+                                    <div class="absolute -top-1.5 left-0 w-full h-0.5 bg-indigo-500 rounded-full z-20 pointer-events-none"></div>
+                                }
+
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="font-semibold text-slate-100 text-sm leading-snug">@task.Title</h3>
+                                    @if (task.IsPrivate)
+                                    {
+                                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="Private task"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
+                                    }
+                                    @if (task.CanManage(_currentUserId))
+                                    {
+                                    <button type="button" title="Delete task" aria-label="Delete task"
+                                            @onclick="() => OpenDeleteConfirm(task)" @onclick:stopPropagation="true"
+                                            class="shrink-0 -mr-1 -mt-0.5 p-1 text-slate-500 hover:text-red-400 md:opacity-0 md:group-hover:opacity-100 transition rounded">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                    </button>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(task.Description))
+                                {
+                                    <p class="text-xs text-slate-400 leading-relaxed mt-1 line-clamp-2">@MarkdownHelper.ToPlainText(task.Description)</p>
+                                }
+
+                                <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                    <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 @PriorityClass(task.Priority)">@task.Priority</span>
+                                    @if (task.EstimatedDeliveryDate is { } eta)
+                                    {
+                                        <span class="flex items-center gap-1 text-[11px] font-medium rounded px-1.5 py-0.5 border @(overdue ? "text-red-400 border-red-500/30 bg-red-500/10" : "text-slate-400 border-slate-700/50")">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                            @DateHelper.FormatJalali(eta)
+                                            @if (overdue) { <span>· Overdue</span> }
+                                        </span>
+                                    }
+                                    @foreach (var doc in task.Documents)
+                                    {
+                                        <button type="button" @onclick="() => OpenDocumentPreview(doc)" @onclick:stopPropagation="true"
+                                                class="flex items-center gap-1 bg-slate-700/30 hover:bg-indigo-500/20 text-slate-300 border border-slate-600/50 rounded px-1.5 py-0.5">
+                                            <svg class="w-3 h-3 text-indigo-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                            <span class="text-[10px] font-semibold truncate max-w-[90px]">@doc.Title</span>
+                                        </button>
+                                    }
+                                </div>
+
+                                <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-700/60">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <div class="w-5 h-5 rounded-full flex items-center justify-center text-white text-[10px] font-bold shrink-0 @AvatarGradient(task.UserId)">@task.User.Name[0]</div>
+                                        <span class="text-xs font-medium text-slate-300 truncate">@task.User.Name</span>
+                                    </div>
+                                    <div class="md:hidden flex items-center gap-1">
+                                        <button type="button" aria-label="Move to previous status" disabled="@(status == FirstStatus || !task.CanEdit(_currentUserId))"
+                                                @onclick="() => MoveAsync(task, -1)" @onclick:stopPropagation="true"
+                                                class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                        </button>
+                                        <button type="button" aria-label="Move to next status" disabled="@(status == LastStatus || !task.CanEdit(_currentUserId))"
+                                                @onclick="() => MoveAsync(task, 1)" @onclick:stopPropagation="true"
+                                                class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        @if (colTasks.Count == 0)
+                        {
+                            <div class="flex-1 min-h-16 flex items-center justify-center rounded-lg border border-dashed border-slate-700/50 @(isTargetColumn ? "border-indigo-500/50 bg-indigo-500/5" : "")">
+                                <span class="text-slate-500 text-xs select-none">@(isTargetColumn ? "Drop task here" : "Empty")</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<TaskModal IsOpen="_showModal"
+           CurrentUserId="_currentUserId"
+           EditingTask="_editingTask"
+           Users="_users"
+           AllDocuments="_allDocuments"
+           DefaultAssociatedUserIds="_defaultAssociatedUserIds"
+           OnSave="HandleSaveTaskAsync"
+           OnClose="CloseTaskModal" />
+
+<DocumentPreviewModal IsOpen="_showDocPreview"
+                      Document="_previewDoc"
+                      OnClose="CloseDocumentPreview" />
+
+<ConfirmDialog IsOpen="_showDeleteConfirm"
+               Message="@($"Delete task \"{_deletingTask?.Title}\"? This cannot be undone.")"
+               OnConfirm="ConfirmDeleteAsync"
+               OnCancel="CancelDeleteConfirm" />
+
+@code {
+    private List<KanbanTask> _tasks = [];
+    private List<User>       _users = [];
+    private List<Document>   _allDocuments = [];
+    private List<int>        _defaultAssociatedUserIds = [];
+    private int              _filterUserId;
+    private int              _currentUserId;
+    private int              _filterPriority;
+    private string           _search = string.Empty;
+    private KanbanTaskStatus _activeTab = KanbanTaskStatus.ToDo;
+
+    private static KanbanTaskStatus FirstStatus => Enum.GetValues<KanbanTaskStatus>().First();
+    private static KanbanTaskStatus LastStatus  => Enum.GetValues<KanbanTaskStatus>().Last();
+
+    private readonly IEnumerable<CustomSelectOption<int>> _priorityFilterOptions =
+    [
+        new() { Value = 0, Label = "Any priority" },
+        .. Enum.GetValues<KanbanTaskPriority>().Select(p => new CustomSelectOption<int> { Value = (int)p + 1, Label = p.ToString() })
+    ];
+    
+    private KanbanTask?      _draggedTask;
+    private KanbanTask?      _dragOverTask;
+    private KanbanTaskStatus? _dragOverStatus;
+    
+    private bool             _loading = true;
+    private bool             _showModal;
+    private KanbanTask?      _editingTask;
+    private bool             _showDeleteConfirm;
+    private KanbanTask?      _deletingTask;
+
+    private bool             _showDocPreview;
+    private Document?        _previewDoc;
+
+    private IEnumerable<CustomSelectOption<int>> _userFilterOptions = [];
+
+    private IEnumerable<KanbanTask> FilteredTasks =>
+        _tasks.Where(t =>
+            (_filterUserId == 0 || t.UserId == _filterUserId) &&
+            (_filterPriority == 0 || (int)t.Priority + 1 == _filterPriority) &&
+            (string.IsNullOrWhiteSpace(_search) ||
+             t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             t.Description.Contains(_search, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task MoveAsync(KanbanTask task, int delta)
+    {
+        var statuses = Enum.GetValues<KanbanTaskStatus>();
+        var target = Array.IndexOf(statuses, task.Status) + delta;
+        if (target < 0 || target >= statuses.Length) return;
+
+        _draggedTask = task;
+        _activeTab = statuses[target];
+        await OnDropAsync(statuses[target], null);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _currentUserId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+
+        (_users, _tasks, _allDocuments) = (await KanbanService.GetUsersAsync(),
+                                            await KanbanService.GetTasksAsync(_currentUserId),
+                                            await DocsService.GetAllDocumentsAsync());
+        
+        var settings = await KanbanService.GetSystemSettingAsync();
+        _defaultAssociatedUserIds = string.IsNullOrWhiteSpace(settings.DefaultAssociatedUserIds)
+            ? new List<int>()
+            : settings.DefaultAssociatedUserIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+        
+        var options = new List<CustomSelectOption<int>> { new CustomSelectOption<int> { Value = 0, Label = "All Assignees" } };
+        options.AddRange(_users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name }));
+        _userFilterOptions = options;
+
+        _loading = false;
+    }
+
+    private async Task OnDropAsync(KanbanTaskStatus targetStatus, KanbanTask? targetTask)
+    {
+        if (_draggedTask is null) return;
+
+        if (!_draggedTask.CanEdit(_currentUserId))
+        {
+            ClearDragState();
+            return;
+        }
+
+        var sourceTask = _draggedTask;
+
+        // If dropping on itself, do nothing
+        if (sourceTask.Id == targetTask?.Id)
+        {
+            ClearDragState();
+            return;
+        }
+
+        var colTasks = _tasks.Where(t => t.Status == targetStatus && t.Id != sourceTask.Id).OrderBy(t => t.DisplayOrder).ToList();
+        
+        if (targetTask is not null)
+        {
+            var targetIndex = colTasks.IndexOf(targetTask);
+            if (targetIndex >= 0)
+            {
+                colTasks.Insert(targetIndex, sourceTask);
+            }
+            else
+            {
+                colTasks.Add(sourceTask);
+            }
+        }
+        else
+        {
+            colTasks.Add(sourceTask);
+        }
+
+        sourceTask.Status = targetStatus;
+
+        // Reassign display orders
+        for (int i = 0; i < colTasks.Count; i++)
+        {
+            colTasks[i].DisplayOrder = i;
+        }
+
+        ClearDragState();
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var currentUsername = authState.User.Identity?.Name;
+
+        // Save order to db
+        await KanbanService.UpdateTaskOrdersAsync(targetStatus, colTasks.Select(t => t.Id).ToList(), _currentUserId, currentUsername);
+        _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+    }
+
+    private void ClearDragState()
+    {
+        _draggedTask     = null;
+        _dragOverTask    = null;
+        _dragOverStatus  = null;
+    }
+
+    private void OpenAddTaskModal()
+    {
+        _editingTask = null;
+        _showModal = true;
+    }
+
+    private void OpenEditTaskModal(KanbanTask task)
+    {
+        _editingTask = task;
+        _showModal = true;
+    }
+
+    private void CloseTaskModal() => _showModal = false;
+
+    private void OpenDocumentPreview(Document doc)
+    {
+        _previewDoc = doc;
+        _showDocPreview = true;
+    }
+
+    private void CloseDocumentPreview()
+    {
+        _showDocPreview = false;
+        _previewDoc = null;
+    }
+
+    private async Task HandleSaveTaskAsync((KanbanTask Task, List<int> DocumentIds, List<int> AssociatedUserIds, List<TaskShare> Shares) result)
+    {
+        if (_editingTask is null)
+        {
+            // Set initial order to the end of the column
+            result.Task.DisplayOrder = _tasks.Count(t => t.Status == result.Task.Status);
+            await KanbanService.CreateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId);
+        }
+        else
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var currentUsername = authState.User.Identity?.Name;
+            await KanbanService.UpdateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId, currentUsername);
+        }
+
+        _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+        _showModal = false;
+    }
+
+    private void OpenDeleteConfirm(KanbanTask task)
+    {
+        _deletingTask = task;
+        _showDeleteConfirm = true;
+    }
+
+    private void CancelDeleteConfirm()
+    {
+        _deletingTask = null;
+        _showDeleteConfirm = false;
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deletingTask is not null)
+        {
+            await KanbanService.DeleteTaskAsync(_deletingTask.Id, _currentUserId);
+            _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+        }
+
+        _deletingTask = null;
+        _showDeleteConfirm = false;
+    }
+
+    // ── Styling helpers ────────────────────────────────────────────────
+
+    private static string Label(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo       => "To Do",
+        KanbanTaskStatus.InProgress => "In Progress",
+        KanbanTaskStatus.Review     => "Review",
+        KanbanTaskStatus.Done       => "Done",
+        _                           => s.ToString()
+    };
+
+    private static string DotColor(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo       => "bg-blue-400",
+        KanbanTaskStatus.InProgress => "bg-amber-400",
+        KanbanTaskStatus.Review     => "bg-purple-400",
+        KanbanTaskStatus.Done       => "bg-emerald-400",
+        _                           => "bg-slate-400"
+    };
+
+    private static string LabelColor(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo       => "text-blue-400",
+        KanbanTaskStatus.InProgress => "text-amber-400",
+        KanbanTaskStatus.Review     => "text-purple-400",
+        KanbanTaskStatus.Done       => "text-emerald-400",
+        _                           => "text-slate-400"
+    };
+
+    private static string DropBorder(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo       => "border-blue-500 ring-2 ring-blue-500/40 bg-blue-900/10",
+        KanbanTaskStatus.InProgress => "border-amber-500 ring-2 ring-amber-500/40 bg-amber-900/10",
+        KanbanTaskStatus.Review     => "border-purple-500 ring-2 ring-purple-500/40 bg-purple-900/10",
+        KanbanTaskStatus.Done       => "border-emerald-500 ring-2 ring-emerald-500/40 bg-emerald-900/10",
+        _                           => "border-slate-500"
+    };
+
+    private static string PriorityClass(KanbanTaskPriority p) => p switch
+    {
+        KanbanTaskPriority.High   => "bg-red-500/10 text-red-400 border border-red-500/20",
+        KanbanTaskPriority.Medium => "bg-amber-500/10 text-amber-400 border border-amber-500/20",
+        KanbanTaskPriority.Low    => "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
+        _                         => "bg-slate-500/10 text-slate-400 border border-slate-500/20"
+    };
+
+    private static string AvatarGradient(int userId) => (userId % 5) switch
+    {
+        1 => "bg-gradient-to-br from-blue-500 to-indigo-600",
+        2 => "bg-gradient-to-br from-amber-500 to-orange-600",
+        3 => "bg-gradient-to-br from-purple-500 to-pink-600",
+        4 => "bg-gradient-to-br from-teal-500 to-cyan-600",
+        0 => "bg-gradient-to-br from-emerald-500 to-green-600",
+        _ => "bg-gradient-to-br from-slate-500 to-slate-600"
+    };
+}

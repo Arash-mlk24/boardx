@@ -1,0 +1,96 @@
+using BoardX.Models;
+using MailKit.Net.Smtp;
+using MimeKit;
+using MailKit.Security;
+
+namespace BoardX.Services;
+
+public class EmailNotifierStrategy(EncryptionService encryptionService, ILogger<EmailNotifierStrategy> logger) : INotifierStrategy
+{
+    public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername)
+    {
+        var server = settings.EmailServer;
+        var portStr = settings.EmailPort;
+        var senderEmail = settings.EmailSenderEmail;
+        var senderPassword = encryptionService.Decrypt(settings.EmailSenderPassword) ?? string.Empty;
+        var useSsl = settings.EmailUseSSL;
+        
+        var receiversConfig = settings.EmailReceiverEmails?.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()) ?? [];
+        
+        var receiverEmails = new List<string>(receiversConfig);
+        
+        bool isAssigneeTheChanger = currentUsername != null && assignee != null && string.Equals(assignee.Username, currentUsername, StringComparison.OrdinalIgnoreCase);
+
+        if (isAssigneeTheChanger)
+        {
+            foreach (var associate in task.AssociatedUsers)
+            {
+                if (!string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
+                {
+                    receiverEmails.Add(associate.Email);
+                }
+            }
+        }
+        else
+        {
+            if (assignee != null && !string.IsNullOrWhiteSpace(assignee.Email) && !receiverEmails.Contains(assignee.Email))
+            {
+                receiverEmails.Add(assignee.Email);
+            }
+            
+            foreach (var associate in task.AssociatedUsers)
+            {
+                if (associate.Username != currentUsername && !string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
+                {
+                    receiverEmails.Add(associate.Email);
+                }
+            }
+        }
+
+        if (string.IsNullOrEmpty(server) || string.IsNullOrEmpty(senderEmail) || receiverEmails.Count == 0)
+        {
+            logger.LogWarning("Email configuration is incomplete or no receivers specified. Skipping email notification.");
+            return;
+        }
+
+        try
+        {
+            var message = new MimeMessage();
+            message.From.Add(new MailboxAddress("BoardX", senderEmail));
+            
+            foreach (var email in receiverEmails)
+            {
+                message.To.Add(new MailboxAddress("", email));
+            }
+
+            message.Subject = $"Task Status Updated: {task.Title}";
+            
+            var bodyBuilder = new BodyBuilder
+            {
+                HtmlBody = $@"
+                    <h2>Task Status Updated</h2>
+                    <p><strong>Task:</strong> {task.Title}</p>
+                    <p><strong>New Status:</strong> {task.Status}</p>
+                    <p><strong>Assignee:</strong> {assigneeName}</p>
+                ",
+                TextBody = $"Task '{task.Title}' status updated to {task.Status}.\nAssignee: {assigneeName}"
+            };
+
+            message.Body = bodyBuilder.ToMessageBody();
+
+            using var client = new SmtpClient();
+            var options = useSsl ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
+            
+            await client.ConnectAsync(server, portStr, options);
+            await client.AuthenticateAsync(senderEmail, senderPassword);
+            await client.SendAsync(message);
+            await client.DisconnectAsync(true);
+            
+            logger.LogInformation("Email notification sent for task {TaskId}", task.Id);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error sending Email notification for task {TaskId}", task.Id);
+        }
+    }
+}

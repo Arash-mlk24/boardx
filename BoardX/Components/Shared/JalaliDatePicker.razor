@@ -1,0 +1,165 @@
+@using System.Globalization
+
+<div class="relative w-full" @onclick:stopPropagation="true">
+    <button type="button" @onclick="Toggle"
+            class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg px-2.5 py-1.5 flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all">
+        <span class="truncate">@(Value.HasValue ? FormatJalali(Value.Value) : Placeholder)</span>
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+    </button>
+
+    @if (_isOpen)
+    {
+        <div class="fixed inset-0 z-40" @onclick="Close"></div>
+
+        <div class="absolute z-50 mt-2 bg-slate-800/95 backdrop-blur-xl border border-slate-700/60 rounded-lg shadow-2xl p-3 w-72 max-w-[calc(100vw-2rem)]">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-4">
+                <button type="button" @onclick="PrevMonth" class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <div class="text-sm font-bold text-slate-100">
+                    @DateHelper.MonthNames[_currentMonth - 1] @_currentYear
+                </div>
+                <button type="button" @onclick="NextMonth" class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+            <!-- Weekdays -->
+            <div class="grid grid-cols-7 gap-1 mb-2">
+                @foreach (var wd in WeekDayNames)
+                {
+                    <div class="text-[10px] font-bold text-slate-500 text-center uppercase">@wd</div>
+                }
+            </div>
+
+            <!-- Days -->
+            <div class="grid grid-cols-7 gap-1">
+                @for (int i = 0; i < _emptyDaysAtStart; i++)
+                {
+                    <div></div>
+                }
+                @for (int d = 1; d <= _daysInMonth; d++)
+                {
+                    var day = d;
+                    var date = _pc.ToDateTime(_currentYear, _currentMonth, day, 0, 0, 0, 0);
+                    var isSelected = Value.HasValue && Value.Value.Date == date.Date;
+                    var isToday = DateTime.Now.Date == date.Date;
+                    
+                    <button type="button" @onclick="() => SelectDate(date)"
+                            class="w-8 h-8 flex items-center justify-center text-xs rounded-lg transition-all
+                                   @(isSelected ? "bg-indigo-500 text-white font-bold shadow-md shadow-indigo-500/30" : 
+                                     isToday ? "bg-slate-700/50 text-indigo-400 font-bold border border-indigo-500/30" : 
+                                     "text-slate-300 hover:bg-slate-700 hover:text-white")">
+                        @day
+                    </button>
+                }
+            </div>
+            
+            <div class="mt-4 pt-3 border-t border-slate-700/50 flex justify-end">
+                <button type="button" @onclick="Clear" class="text-xs font-semibold text-rose-400 hover:text-rose-300 transition-colors">Clear</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Select a date...";
+
+    private bool _isOpen;
+    private PersianCalendar _pc = new();
+    private int _currentYear;
+    private int _currentMonth;
+    private int _daysInMonth;
+    private int _emptyDaysAtStart;
+    private static readonly string[] DayNames = { "Shanbe", "1-Shanbe", "2-Shanbe", "3-Shanbe", "4-Shanbe", "5-Shanbe", "Jomeh" };
+
+    private readonly string[] WeekDayNames = { "SH", "1SH", "2SH", "3SH", "4SH", "5SH", "JOM" };
+
+    protected override void OnInitialized()
+    {
+        var refDate = Value ?? DateTime.Now;
+        _currentYear = _pc.GetYear(refDate);
+        _currentMonth = _pc.GetMonth(refDate);
+        UpdateCalendar();
+    }
+
+    private void UpdateCalendar()
+    {
+        _daysInMonth = _pc.GetDaysInMonth(_currentYear, _currentMonth);
+        var firstDayOfMonth = _pc.ToDateTime(_currentYear, _currentMonth, 1, 0, 0, 0, 0);
+        _emptyDaysAtStart = GetIranianDayOfWeekIndex(firstDayOfMonth.DayOfWeek);
+    }
+
+    private int GetIranianDayOfWeekIndex(DayOfWeek dayOfWeek)
+    {
+        return dayOfWeek switch
+        {
+            DayOfWeek.Saturday => 0,
+            DayOfWeek.Sunday => 1,
+            DayOfWeek.Monday => 2,
+            DayOfWeek.Tuesday => 3,
+            DayOfWeek.Wednesday => 4,
+            DayOfWeek.Thursday => 5,
+            DayOfWeek.Friday => 6,
+            _ => 0
+        };
+    }
+
+    private string FormatJalali(DateTime date)
+    {
+        return DateHelper.FormatJalali(date);
+    }
+
+    private void Toggle()
+    {
+        _isOpen = !_isOpen;
+        if (_isOpen)
+        {
+            var refDate = Value ?? DateTime.Now;
+            _currentYear = _pc.GetYear(refDate);
+            _currentMonth = _pc.GetMonth(refDate);
+            UpdateCalendar();
+        }
+    }
+
+    private void Close() => _isOpen = false;
+
+    private async Task Clear()
+    {
+        Value = null;
+        _isOpen = false;
+        await ValueChanged.InvokeAsync(null);
+    }
+
+    private void PrevMonth()
+    {
+        _currentMonth--;
+        if (_currentMonth < 1)
+        {
+            _currentMonth = 12;
+            _currentYear--;
+        }
+        UpdateCalendar();
+    }
+
+    private void NextMonth()
+    {
+        _currentMonth++;
+        if (_currentMonth > 12)
+        {
+            _currentMonth = 1;
+            _currentYear++;
+        }
+        UpdateCalendar();
+    }
+
+    private async Task SelectDate(DateTime date)
+    {
+        Value = date;
+        _isOpen = false;
+        await ValueChanged.InvokeAsync(date);
+    }
+}

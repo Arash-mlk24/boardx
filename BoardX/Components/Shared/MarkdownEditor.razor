@@ -1,0 +1,46 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div @ref="_host" class="md-editor"></div>
+
+@code {
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = string.Empty;
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private ElementReference _host;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<MarkdownEditor>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./markdown-editor.js");
+        _self = DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("create", _host, _self, Value, Placeholder, ReadOnly);
+    }
+
+    [JSInvokable]
+    public async Task OnValueChanged(string value)
+    {
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("dispose", _host);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+
+        _self?.Dispose();
+    }
+}

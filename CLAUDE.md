@@ -1,0 +1,113 @@
+# BoardX — Claude Code Context
+
+## Project overview
+Blazor Web App (.NET 10, Interactive Server mode) implementing a lightweight Kanban board.
+SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is Blazor Server SignalR. The one exception is the EasyMDE markdown editor (CDN) wrapped by `Components/Shared/MarkdownEditor.razor` + `wwwroot/markdown-editor.js`.
+
+## Stack
+| Layer | Technology |
+|-------|-----------|
+| UI | Blazor Server (Interactive Server render mode) |
+| Styling | Tailwind CSS v3 via CDN (loaded in `App.razor`) |
+| ORM | EF Core 9 + `Microsoft.EntityFrameworkCore.Sqlite` |
+| DB | SQLite (`boardx.db`, schema applied at startup via `Database.Migrate()`; add a migration with `dotnet ef migrations add <Name>` for every model change) |
+| DI | `IDbContextFactory<AppDbContext>` (thread-safe for Blazor circuits) |
+
+## Key files
+| File | Purpose |
+|------|---------|
+| `Models/User.cs` | User entity (Id, Name, Username, PasswordHash) |
+| `Models/KanbanTask.cs` | Task entity (Id, Title, Description, Status, EstimatedDeliveryDate, UserId, Documents [many-to-many]) |
+| `Models/TaskShare.cs` | Per-user share of a private task (`TaskPermission` View/Edit). `KanbanTask.IsPrivate/OwnerId/Shares` plus `CanView/CanEdit/CanManage(userId)` hold the access rules |
+| `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done |
+| `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
+| `Models/Document.cs` | Uploaded file metadata (Id, Title, FileName, ContentType `text/markdown`\|`application/pdf`, Size, FolderId, Tasks [many-to-many]); bytes live in the separate `DocumentBlob` (1:1) so list queries never load file data. `DocumentTypes` holds the allowed types, 10 MB limit and content sniffing |
+| `Data/AppDbContext.cs` | EF Core context; seed data (blank `SystemSetting` row, "General" folder) in `OnModelCreating`; no users are seeded |
+| `Services/KanbanService.cs` | All task DB operations (GetTasksAsync, UpdateTaskStatusAsync, CreateTaskAsync, UpdateTaskAsync, DeleteTaskAsync, GetUsersAsync, GetUserByUsernameAsync) |
+| `Services/DocsService.cs` | All Docs-tab DB operations (GetFoldersAsync, GetAllDocumentsAsync, CreateFolderAsync, DeleteFolderAsync, CreateDocumentAsync, UpdateDocumentAsync, DeleteDocumentAsync) |
+| `Program.cs` | DI wiring, `AddDbContextFactory`, `EnsureCreated` on startup, cookie auth setup, `/Account/Login` + `/Account/Logout` minimal API endpoints |
+| `Components/Pages/Home.razor` | "Board" tab: 4-column kanban, drag-and-drop, user filter, add/edit/delete task. Gated by `@attribute [Authorize]` |
+| `Components/Pages/Docs.razor` | "Docs" tab: folders (one layer) containing uploaded `.md`/`.pdf` files (InputFile upload, rename, delete, search). Markdown renders inline; PDFs open/download via `GET /files/{id}`. Admin only |
+| `Components/Shared/MarkdownEditor.razor` | EasyMDE wrapper used for the task description (markdown); task cards show it as plain text via `MarkdownHelper.ToPlainText` |
+| `Helpers/MarkdownHelper.cs` | Markdig rendering with raw HTML disabled and `javascript:` links stripped — always use it instead of calling Markdig directly |
+| `Components/Pages/Login.razor` | Static SSR login page (no interactive render mode) posting to `/Account/Login` |
+| `Components/RedirectToLogin.razor` | Used by `Routes.razor`'s `AuthorizeRouteView.NotAuthorized` to force-navigate anonymous users to `/login` |
+| `Components/Shared/TaskModal.razor` | Shared add/edit task modal (title, description, assignee, estimated delivery date, status, linked documents) |
+| `Components/Shared/ConfirmDialog.razor` | Shared delete-confirmation modal, reused by task/folder/document deletion |
+| `Components/App.razor` | Root HTML shell; loads Tailwind CDN, strips Bootstrap |
+| `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
+| `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
+| `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
+| `appsettings.json` | `ConnectionStrings:DefaultConnection` → `Data Source=boardx.db` |
+
+## Architecture rules
+- Always inject `IDbContextFactory<AppDbContext>` (not `AppDbContext` directly) to avoid Blazor circuit lifetime issues.
+- `KanbanService` is registered as **Scoped** — one instance per Blazor circuit.
+- Status is stored as a **string** column (`HasConversion<string>()`), not an integer, for readability.
+- Seed data lives exclusively in `AppDbContext.OnModelCreating` via `HasData`.
+- Schema is managed with EF migrations (`Migrations/`), applied on startup. Data-preserving SQL goes inside the migration (see `DocumentFiles`, which converted old written docs into `.md` files).
+
+## Authentication
+- Simple ASP.NET Core **cookie authentication** — not full ASP.NET Core Identity. No registration UI, no roles.
+- No users are seeded. The first admin is created at startup from env vars (`BOARDX_ADMIN_*`, Phase 4) and flagged `User.IsBootstrapAdmin`, which cannot be deleted or demoted.
+- `Components/Pages/Login.razor` is deliberately **static SSR** (no `@rendermode`) — it must not be interactive, because its plain `<form method="post" action="Account/Login">` needs a real HTTP POST/redirect to let `HttpContext.SignInAsync` write the auth cookie before any Blazor circuit exists.
+- `Program.cs` defines `POST /Account/Login` (verifies via `PasswordHasher<User>.VerifyHashedPassword`, issues a cookie with `NameIdentifier`/`Name`/`DisplayName` claims) and `POST /Account/Logout` (`SignOutAsync`). Both use `.DisableAntiforgery()` — kept deliberately simple for this internal, lightweight tool rather than wiring Blazor's antiforgery token flow into hand-rolled minimal API endpoints.
+- `Components/Routes.razor` uses `AuthorizeRouteView` with `RedirectToLogin` in its `NotAuthorized` fragment (matches the standard Blazor Web App auth template pattern) so any component with `@attribute [Authorize]` (e.g. `Home.razor`, `Docs.razor`) redirects anonymous users to `/login`.
+- To display the current user or add more `[Authorize]`-gated pages, read the `DisplayName` claim via `<AuthorizeView>` (see `Components/Layout/Sidebar.razor`).
+
+## Private tasks
+- A private task is visible only to its owner (`OwnerId`) and users in `Shares`; admins get no special access. `KanbanService.GetTasksAsync(viewerId)` filters server-side — never load all tasks and filter in the UI.
+- View share = read-only modal; Edit share = can edit fields and move status; only the owner can delete, toggle privacy, or change shares. Private tasks hide Assignee/Associated Users (assignee = owner) and never trigger notifications (`NotifierService` returns early).
+- Every mutating `KanbanService` task method takes the acting `userId` and re-checks permissions.
+
+## Tabs, sidebar, and Docs
+- The app has two tabs: **Board** (`/`, `Home.razor`) and **Docs** (`/docs`, `Docs.razor`). Both are gated with `@attribute [Authorize]` and rendered inside `MainLayout`'s `Sidebar` + `@Body` when authenticated.
+- `Sidebar.razor`'s collapse is pure CSS (checkbox + Tailwind `peer`/`peer-checked`, shrinking the `<aside>` width with `overflow-hidden` so labels clip rather than needing JS or an interactive rendermode) — this works regardless of whether the current page is static or `@rendermode InteractiveServer`, which matters because `Login.razor` must stay static SSR (see Authentication above).
+- Docs are one layer deep: a `DocFolder` contains `Document`s directly — no nested folders. `Document.FolderId` cascades (`OnDelete(DeleteBehavior.Cascade)`), so deleting a folder deletes its documents.
+- `KanbanTask.Documents` / `Document.Tasks` is an EF Core implicit many-to-many (no explicit join entity) — a task can link to any number of documents and vice versa. Because `ExecuteUpdateAsync`'s bulk SQL can't manage navigation collections, `KanbanService.CreateTaskAsync`/`UpdateTaskAsync` use a tracked-entity load + `SaveChangesAsync` pattern instead (unlike `UpdateTaskStatusAsync`, which still uses the bulk `ExecuteUpdateAsync` pattern since it only touches a scalar column).
+- Document content is markdown, rendered via the `Markdig` NuGet package (`Markdig.Markdown.ToHtml(...)` wrapped in `MarkupString`) in `Docs.razor`'s Preview mode — pure C#, no JS, consistent with the project's no-JS-frameworks rule.
+
+## Drag-and-drop pattern (Home.razor)
+Three state fields drive the board:
+- `_draggingTaskId` (int?) — set by `@ondragstart` on a card, cleared by `@ondragend` / after drop.
+- `_dragOverStatus` (KanbanTaskStatus?) — set by `@ondragenter` on a column, cleared after drop.
+- Column divs need `@ondragover:preventDefault` to enable the drop event (browser default blocks it).
+- `OnDropAsync` performs an **optimistic update**: mutates `task.Status` in the local list before awaiting the service call, so the UI re-renders immediately.
+
+Do NOT introduce JSInterop or external libraries for drag-and-drop — native Blazor events are sufficient.
+
+## Tailwind usage
+- CDN is in `App.razor` (`<script src="https://cdn.tailwindcss.com">`). No build step needed.
+- Do not mix Bootstrap classes — Bootstrap CSS has been removed entirely.
+- Colour scheme: `slate-950` page background, `slate-900` column background, `slate-800` card background.
+- Status accent colours: blue = ToDo, amber = InProgress, purple = Review, emerald = Done.
+- Styling helpers are `private static string` methods at the bottom of the `@code` block in `Home.razor`.
+
+## Global namespace imports
+`Components/_Imports.razor` includes `@using BoardX.Models`, `@using BoardX.Services`, `@using BoardX.Components.Shared`, `@using Microsoft.AspNetCore.Authorization` and `@using Microsoft.AspNetCore.Components.Authorization` — do not repeat them in individual components.
+
+## Coding conventions
+- Primary constructors (`public class Foo(IBar bar)`) — do not revert to field injection.
+- Collection initialisers use `[]` not `new List<>()`.
+- All DB calls are `async`; suffix method names with `Async`.
+- No comments unless the WHY is non-obvious.
+- No summary XML docs on internal types.
+
+## Adding new features
+1. Add/modify entity in `Models/`.
+2. Update `AppDbContext` (add `DbSet`, update seed if needed).
+3. Add method to `KanbanService` (or a new service for a distinct domain).
+4. Register new services in `Program.cs`.
+5. Build Razor components under `Components/Pages/` or `Components/Shared/`.
+
+## Running the project
+```
+dotnet restore
+dotnet run --project BoardX
+```
+The SQLite file `boardx.db` is created automatically in the working directory on first run.
+
+## Out of scope (do not add without discussion)
+- Full ASP.NET Core Identity (registration, roles, password reset) — the simple cookie-auth pattern above covers current needs
+- JS-based drag-and-drop libraries
+- Multiple projects / boards
