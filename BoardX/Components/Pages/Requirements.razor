@@ -5,7 +5,7 @@
 
 <PageTitle>@L["Requirements"] - @AppOptions.OrganizationName</PageTitle>
 
-<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
     <header class="flex flex-wrap items-center gap-3 mb-1">
         <h1 class="text-lg md:text-xl font-bold text-white tracking-tight me-auto">@L["Requirements"]</h1>
         <input type="search" @bind="_search" @bind:event="oninput" placeholder="@L["Search requirements..."]" aria-label="@L["Search requirements..."]"
@@ -23,7 +23,7 @@
         <p class="text-sm text-slate-500 py-10 text-center">@L["No requirements match."]</p>
     }
 
-    <ul id="requirements-tree" class="flex flex-col gap-2 max-w-4xl" role="tree">
+    <ul id="requirements-tree" class="flex flex-col gap-2" role="tree">
         @foreach (var root in Roots)
         {
             <li role="treeitem" aria-expanded="@(IsOpen(root) ? "true" : "false")" class="bg-slate-900 border border-slate-800 rounded-xl">
@@ -35,7 +35,7 @@
     @if (Orphans.Any())
     {
         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-6 mb-2">@L["Product items without a business requirement"]</h2>
-        <ul class="flex flex-col gap-2 max-w-4xl" role="tree">
+        <ul class="flex flex-col gap-2" role="tree">
             @foreach (var item in Orphans)
             {
                 <li role="treeitem" aria-expanded="@(IsOpen(item) ? "true" : "false")" class="bg-slate-900/60 border border-slate-800 rounded-xl">
@@ -63,6 +63,13 @@
         _all = await KanbanService.GetTasksAsync(_userId);
         _byId = _all.ToDictionary(t => t.Id);
         _loaded = true;
+    }
+
+    private async Task ReloadAsync()
+    {
+        _all = await KanbanService.GetTasksAsync(_userId);
+        _byId = _all.ToDictionary(t => t.Id);
+        StateHasChanged();
     }
 
     private IEnumerable<KanbanTask> Roots => Filter(_all.Where(t => t.Type == WorkItemType.Business));
@@ -127,7 +134,7 @@
             }
             <TypeIcon Type="t.Type" />
             <span class="font-mono text-[11px] text-slate-500 shrink-0">@t.Key</span>
-            <a href="@($"board?board={t.BoardId}&item={t.Id}")" class="truncate text-sm @(n.Depth == 0 ? "font-semibold text-slate-100" : "text-slate-200") hover:text-indigo-300">@t.Title</a>
+            <ItemLink Task="t" OnChanged="ReloadAsync" Class="@($"truncate text-sm {(n.Depth == 0 ? "font-semibold text-slate-100" : "text-slate-200")} hover:text-indigo-300")">@t.Title</ItemLink>
             @if (t.IsBlocked)
             {
                 <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 bg-red-500/15 text-red-400">@L["Blocked"]</span>

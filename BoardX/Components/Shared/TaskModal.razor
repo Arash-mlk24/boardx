@@ -1,38 +1,11 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject KanbanService KanbanService
 
-@if (IsOpen)
+
+@if (IsOpen || _ghost)
 {
     @* A side panel rather than a centred dialog, so the board stays visible while an item is open. *@
-    <div class="fixed inset-0 z-50 flex justify-end bg-black/30">
-        <div id="item-panel" class="h-full w-full @(_wide ? "sm:max-w-4xl" : "sm:max-w-xl") bg-slate-900 border-s border-slate-800 shadow-2xl flex flex-col transition-[max-width] duration-200">
-            <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-800 shrink-0">
-                <h2 class="flex-1 min-w-0 flex items-center gap-2 text-base font-semibold text-white">
-                    <TypeIcon Type="_type" Class="w-4 h-4 text-slate-400" />
-                    @if (EditingTask is not null)
-                    {
-                        <span class="font-mono text-sm text-slate-400">@EditingTask.Key</span>
-                    }
-                    <span class="truncate">@(EditingTask is null ? L["New {0}", L[WorkItemLabels.For(_type)]] : _title)</span>
-                </h2>
-                <button type="button" @onclick="() => _wide = !_wide" title="@(_wide ? L["Narrow view"] : L["Wide view"])" aria-label="@(_wide ? L["Narrow view"] : L["Wide view"])"
-                        class="hidden sm:flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
-                    <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(_wide ? "M13 5l7 7-7 7M5 5l7 7-7 7" : "M11 19l-7-7 7-7M19 19l-7-7 7-7")"></path></svg>
-                </button>
-                <button type="button" @onclick="Close" aria-label="@L["Close"]" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-
-            @if (!_canEdit)
-            {
-                <div class="px-4 py-2 text-xs font-medium text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
-                    @L["View only: you can read this private task but not change it."]
-                </div>
-            }
-
-            <div class="flex-1 overflow-y-auto custom-scrollbar p-4">
-                <fieldset disabled="@(!_canEdit)" class="flex flex-col gap-3 min-w-0 border-0 p-0 m-0">
+    RenderFragment classification = @<div class="grid grid-cols-1 gap-3 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-slate-400 mb-1">@L["Type"]</label>
@@ -100,23 +73,102 @@
                             </div>
                         </div>
                     }
+    </div>;
 
+    <div class="fixed inset-0 z-50 flex justify-end bg-black/30 panel-backdrop @(_closing ? "is-closing" : "")" @onclick="Close">
+        <div id="item-panel" @onclick:stopPropagation="true" class="panel-slide h-full w-full @(_wide ? "sm:max-w-4xl" : "sm:max-w-xl") bg-slate-900 border-s border-slate-800 shadow-2xl flex flex-col transition-[max-width] duration-200">
+            <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-800 shrink-0">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold rounded-md px-2 py-1 bg-slate-800 text-slate-200">
+                    <TypeIcon Type="_type" Class="w-3.5 h-3.5 text-slate-400" />
+                    @L[WorkItemLabels.For(_type)]
+                </span>
+                @if (EditingTask is not null)
+                {
+                    <span class="font-mono text-xs text-slate-400">@EditingTask.Key</span>
+                    <span class="text-[11px] font-semibold rounded-full px-2 py-0.5 @StatusPill(EditingTask.Status)">@L[StatusLabels.For(EditingTask.Status)]</span>
+                }
+                else
+                {
+                    <span class="text-xs font-medium text-indigo-300">@L["New"]</span>
+                }
+                <span class="flex-1"></span>
+                <button type="button" @onclick="() => _wide = !_wide" title="@(_wide ? L["Narrow view"] : L["Wide view"])" aria-label="@(_wide ? L["Narrow view"] : L["Wide view"])"
+                        class="hidden sm:flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
+                    <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(_wide ? "M13 5l7 7-7 7M5 5l7 7-7 7" : "M11 19l-7-7 7-7M19 19l-7-7 7-7")"></path></svg>
+                </button>
+                <button type="button" @onclick="Close" aria-label="@L["Close"]" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            @if (!_canEdit)
+            {
+                <div class="px-4 py-2 text-xs font-medium text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
+                    @L["View only: you can read this private task but not change it."]
+                </div>
+            }
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-5">
+                <fieldset disabled="@(!_canEdit)" class="flex flex-col gap-6 min-w-0 border-0 p-0 m-0">
                     <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
-                        <input type="text" @bind="_title" @bind:event="oninput"
-                               class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label for="item-title" class="sr-only">@L["Title"]</label>
+                        <input id="item-title" type="text" @bind="_title" @bind:event="oninput" placeholder="@L["Title"]"
+                               class="w-full bg-transparent text-xl font-bold text-white placeholder-slate-600 border-0 border-b-2 border-transparent hover:border-slate-700 focus:border-indigo-500 focus:outline-none px-0 py-1.5 transition-colors" />
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Description"]</label>
-<MarkdownEditor @key="_editorKey" Value="@_description" ValueChanged="v => _description = v" Placeholder="@L["Details (markdown supported)..."]" ReadOnly="!_canEdit" />
+                    <PanelSection Title="@L["Details"]" Icon="M4 6h16M4 12h16M4 18h7">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
+                            
+                        @if (EditingTask is not null)
+                        {
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Status"]</label>
+                                <CustomSelect TValue="KanbanTaskStatus" @bind-Value="_status" Options="_statusOptions" />
+                            </div>
+                        }
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Priority"]</label>
+                            <CustomSelect TValue="KanbanTaskPriority" @bind-Value="_priority" Options="_priorityOptions" />
+                        </div>
+                        @if (!_isPrivate)
+                        {
+                                                <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Assignee"]</label>
+                        <CustomSelect TValue="int" Value="_assigneeId" ValueChanged="OnAssigneeChanged" Options="_assigneeOptions" />
                     </div>
+                        }
+                                                <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Due Date"]</label>
+                        <DatePicker @bind-Value="_estimatedDeliveryDate" Placeholder="@L["Select a due date..."]" />
+                    </div>
+                        </div>
+                    </PanelSection>
 
+                    @if (EditingTask is null)
+                    {
+                        <PanelSection Title="@L["Type and placement"]" Icon="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                            @classification
+                        </PanelSection>
+                    }
+
+                    <PanelSection Title="@L["Description"]" Icon="M4 6h16M4 10h16M4 14h10">
+<MarkdownEditor @key="_editorKey" Value="@_description" ValueChanged="v => _description = v" Placeholder="@L["Details (markdown supported)..."]" ReadOnly="!_canEdit" StartInPreview="EditingTask is not null" />
+                    </PanelSection>
+
+                    @if (EditingTask is not null)
+                    {
+                        <PanelSection Title="@L["Type and placement"]" Icon="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                            @classification
+                        </PanelSection>
+                    }
+
+                    <PanelSection Title="@L["Access"]" Icon="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
+                      <div class="flex flex-col gap-3 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
                     @if (_canManage)
                     {
                         <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer select-none">
                             <input type="checkbox" checked="@_isPrivate" @onchange="e => _isPrivate = (bool)e.Value!" class="w-4 h-4 accent-indigo-500" />
-                            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
+                            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                             @L["Private task (only you and people you share it with)"]
                         </label>
                     }
@@ -149,41 +201,16 @@
                     }
                     else
                     {
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Assignee"]</label>
-                        <CustomSelect TValue="int" Value="_assigneeId" ValueChanged="OnAssigneeChanged" Options="_assigneeOptions" />
-                    </div>
-
-                    <div>
+                                        <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">@L["Associated Users"]</label>
                         <CustomMultiSelect TValue="int" SelectedValues="_selectedAssociatedUserIds" SelectedValuesChanged="OnAssociatedUsersChanged" Options="_associateOptions" DisabledValues="_disabledAssociateIds" />
                     </div>
                     }
+                      </div>
+                    </PanelSection>
 
-                    <div>
-                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Due Date"]</label>
-                        <DatePicker @bind-Value="_estimatedDeliveryDate" Placeholder="@L["Select a due date..."]" />
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        @if (EditingTask is not null)
-                        {
-                            <div>
-                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Status"]</label>
-                                <CustomSelect TValue="KanbanTaskStatus" @bind-Value="_status" Options="_statusOptions" />
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="col-span-1 hidden"></div>
-                        }
-
-                        <div class="@(EditingTask is null ? "col-span-2" : "")">
-                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Priority"]</label>
-                            <CustomSelect TValue="KanbanTaskPriority" @bind-Value="_priority" Options="_priorityOptions" />
-                        </div>
-                    </div>
-
+                    <PanelSection Title="@L["Links"]" Icon="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1">
+                      <div class="flex flex-col gap-4 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">@L["Labels"]</label>
                         <div class="flex flex-wrap gap-1.5">
@@ -212,7 +239,7 @@
                                         <span class="font-mono text-[11px] text-slate-400">@blocker.Key</span>
                                         <span class="truncate text-slate-200">@blocker.Title</span>
                                         <span class="ms-auto text-[11px] text-slate-500">@L[StatusLabels.For(blocker.Status)]</span>
-                                        <button type="button" @onclick="() => _blockerIds.Remove(blocker.Id)" class="text-slate-500 hover:text-red-400" aria-label="@L["Remove"]">×</button>
+                                        <button type="button" @onclick="() => _blockerIds.Remove(blocker.Id)" class="text-slate-500 hover:text-red-400" aria-label="@L["Remove"]"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                                     </li>
                                 }
                             </ul>
@@ -289,6 +316,8 @@
                             }
                         </div>
                     }
+                      </div>
+                    </PanelSection>
 
                     @if (!string.IsNullOrEmpty(_error ?? ServerError))
                     {
@@ -306,17 +335,16 @@
                 {
                     var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId)).OrderBy(c => c.Number).ToList();
                     var hidden = EditingTask.Children.Count - visible.Count;
-                    <section class="mt-5 pt-4 border-t border-slate-800">
-                        <div class="flex items-center justify-between mb-2">
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                @L["Children"] · @DateHelper.Digits(EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done))/@DateHelper.Digits(EditingTask.Children.Count) @L["done"]
-                            </h3>
+                    <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Children"]" Icon="M4 6h16M4 12h16M4 18h16"
+                                  Count="@($"{DateHelper.Digits(EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done))}/{DateHelper.Digits(EditingTask.Children.Count)}")">
+                        <Aside>
                             @if (_canEdit)
                             {
                                 <button type="button" @onclick="() => OnAddChild.InvokeAsync(EditingTask)"
                                         class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">+ @L[WorkItemLabels.AddChild(childType)]</button>
                             }
-                        </div>
+                        </Aside>
+                        <ChildContent>
                         @if (EditingTask.Children.Count == 0)
                         {
                             <p class="text-xs text-slate-500">@L["No children yet. Its status follows its children once it has some."]</p>
@@ -336,18 +364,20 @@
                         {
                             <p class="text-xs text-slate-500 mt-1">@L["{0} private item(s) you can't see", DateHelper.Digits(hidden)]</p>
                         }
-                    </section>
+                        </ChildContent>
+                    </PanelSection>
                 }
 
                 @if (EditingTask is not null)
                 {
-                    <section id="item-comments" class="mt-5 pt-4 border-t border-slate-800">
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">@L["Comments"] @(_comments.Count > 0 ? $"· {DateHelper.Digits(_comments.Count)}" : "")</h3>
+                    <div id="item-comments">
+                    <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Comments"]" Icon="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                                  Count="@(_comments.Count > 0 ? DateHelper.Digits(_comments.Count) : null)">
                         <ul class="flex flex-col gap-3 mb-3">
                             @foreach (var c in _comments)
                             {
-                                <li class="flex gap-2">
-                                    <div class="w-6 h-6 shrink-0 rounded-full bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center justify-center">@(c.User?.Name.FirstOrDefault())</div>
+                                <li class="flex gap-2.5 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
+                                    <div class="w-7 h-7 shrink-0 rounded-full bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center justify-center">@(c.User?.Name.FirstOrDefault())</div>
                                     <div class="flex-1 min-w-0">
                                         <div class="flex items-center gap-2 text-xs">
                                             <span class="font-semibold text-slate-200">@c.User?.Name</span>
@@ -398,13 +428,13 @@
                                         class="bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-100 text-xs font-semibold rounded-md px-3 py-1.5">@L["Comment"]</button>
                             </div>
                         </div>
-                    </section>
+                    </PanelSection>
+                    </div>
                 }
 
                 @if (EditingTask is not null && _activity.Count > 0)
                 {
-                    <section class="mt-5 pt-4 border-t border-slate-800">
-                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">@L["Activity"]</h3>
+                    <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Activity"]" Icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z">
                         <ul class="flex flex-col gap-1.5">
                             @foreach (var a in _activity)
                             {
@@ -423,7 +453,7 @@
                                 </li>
                             }
                         </ul>
-                    </section>
+                    </PanelSection>
                 }
             </div>
 
@@ -817,5 +847,44 @@
         await OnSave.InvokeAsync((task, _selectedDocumentIds.ToList(), _selectedAssociatedUserIds.ToList(), shares));
     }
 
-    private async Task Close() => await OnClose.InvokeAsync();
+    private bool _closing;
+    private bool _ghost;
+    private bool _wasOpen;
+
+    private static string StatusPill(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.InProgress => "bg-amber-500/15 text-amber-400",
+        KanbanTaskStatus.Review => "bg-purple-500/15 text-purple-400",
+        KanbanTaskStatus.Done => "bg-emerald-500/15 text-emerald-400",
+        _ => "bg-blue-500/15 text-blue-400"
+    };
+
+    // When the parent closes the panel itself (after saving), keep it on screen long enough to slide out.
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen) (_closing, _ghost) = (false, false);
+        if (!IsOpen && _wasOpen && !_closing)
+        {
+            (_closing, _ghost) = (true, true);
+            _ = EndGhostAsync();
+        }
+        _wasOpen = IsOpen;
+    }
+
+    private async Task EndGhostAsync()
+    {
+        await Task.Delay(220);
+        _ghost = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // Plays the slide-out before the parent removes the panel.
+    private async Task Close()
+    {
+        if (_closing) return;
+        _closing = true;
+        StateHasChanged();
+        await Task.Delay(200);
+        await OnClose.InvokeAsync();
+    }
 }

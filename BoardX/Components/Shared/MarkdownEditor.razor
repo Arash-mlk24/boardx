@@ -8,6 +8,8 @@
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
     [Parameter] public string Placeholder { get; set; } = string.Empty;
     [Parameter] public bool ReadOnly { get; set; }
+    // Opens on the rendered view when there is text; the eye button switches to editing.
+    [Parameter] public bool StartInPreview { get; set; }
 
     private ElementReference _host;
     private IJSObjectReference? _module;
@@ -19,8 +21,11 @@
 
         _module = await JS.InvokeAsync<IJSObjectReference>("import", "./markdown-editor.js");
         _self = DotNetObjectReference.Create(this);
-        await _module.InvokeVoidAsync("create", _host, _self, Value, Placeholder, ReadOnly);
+        await _module.InvokeVoidAsync("create", _host, _self, Value, Placeholder, ReadOnly, StartInPreview);
     }
+
+    [JSInvokable]
+    public string Render(string markdown) => MarkdownHelper.ToHtml(markdown).Value;
 
     [JSInvokable]
     public async Task OnValueChanged(string value)

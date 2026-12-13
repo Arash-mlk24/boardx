@@ -5,7 +5,7 @@
 
 <PageTitle>@L["My work"] - @AppOptions.OrganizationName</PageTitle>
 
-<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
     @if (_data is null)
     {
         <div class="flex justify-center items-center h-48">
@@ -15,15 +15,73 @@
     else
     {
         <header class="mb-5">
-            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L[Greeting, _data.Me.Name]</h1>
-            <p class="text-sm text-slate-400 mt-0.5">@DateHelper.Format(DateTime.Today, Calendar) · @L["{0} open item(s) on your plate", DateHelper.Digits(Open.Count)]</p>
+            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">@DateHelper.Format(DateTime.Today, Calendar)</p>
+            <h1 class="text-2xl md:text-3xl font-bold text-white tracking-tight mt-1">@L[Greeting, _data.Me.Name]</h1>
+            <p class="text-sm text-slate-400 mt-1">@Summary</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                @Tile(L["Open items"], Open.Count, "open", "indigo")
+                @Tile(L["In progress"], _data.Mine.Count(t => t.Status == KanbanTaskStatus.InProgress), "progress", "amber")
+                @Tile(Overdue > 0 ? L["Overdue"] : L["Due soon"], Overdue > 0 ? Overdue : DueSoon.Count, "due", Overdue > 0 ? "red" : DueSoon.Count > 0 ? "amber" : "slate")
+                @Tile(L["Mentions"], _data.Mentions.Count, "mentions", _data.Mentions.Count > 0 ? "indigo" : "slate")
+            </div>
         </header>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 max-w-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <section id="mywork-assigned" class="lg:col-span-2 flex flex-col gap-4">
-                @foreach (var status in StatusOrder)
+                @if (_view != "")
                 {
-                    var items = _data.Mine.Where(t => t.Status == status && !Requirements.Contains(t)).ToList();
+                    <p class="flex items-center gap-2 text-xs text-slate-400">
+                        @L["Showing: {0}", ViewLabel]
+                        <button type="button" @onclick="ClearView" class="font-semibold text-indigo-400 hover:text-indigo-300">@L["Show everything"]</button>
+                    </p>
+                }
+                @if (_view == "due")
+                {
+                    @if (DueSoon.Count == 0)
+                    {
+                        <p class="text-sm text-slate-500">@L["Nothing due in the next 3 days."]</p>
+                    }
+                    else
+                    {
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var t in DueSoon)
+                            {
+                                <li><ItemRow Task="t" OnChanged="ReloadAsync" /></li>
+                            }
+                        </ul>
+                    }
+                }
+                else if (_view == "mentions")
+                {
+                    @if (_data.Mentions.Count == 0)
+                    {
+                        <p class="text-sm text-slate-500">@L["No one has mentioned you recently."]</p>
+                    }
+                    else
+                    {
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var c in _data.Mentions)
+                            {
+                                <li>
+                                    <ItemLink Task="c.Task!" OnChanged="ReloadAsync" Class="block px-3 py-2.5 hover:bg-slate-800/60">
+                                        <span class="flex items-center gap-2 text-[11px]">
+                                            <span class="font-semibold text-slate-200">@c.User?.Name</span>
+                                            <span class="font-mono text-slate-500">@c.Task!.Key</span>
+                                            <span class="ms-auto text-slate-500">@DateHelper.Format(c.CreatedAt.ToLocalTime(), Calendar)</span>
+                                        </span>
+                                        <span class="block text-sm text-slate-300 line-clamp-3">@MarkdownHelper.ToPlainText(c.Body)</span>
+                                    </ItemLink>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+                else
+                {
+                @foreach (var status in StatusOrder.Where(st => _view switch { "open" => st != KanbanTaskStatus.Done, "progress" => st == KanbanTaskStatus.InProgress, _ => true }))
+                {
+                    var items = _data.Mine.Where(t => t.Status == status && (_view != "" || !Requirements.Contains(t))).ToList();
                     if (items.Count == 0) continue;
                     <div>
                         <h2 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -34,13 +92,13 @@
                         <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
                             @foreach (var t in items)
                             {
-                                <li><ItemRow Task="t" /></li>
+                                <li><ItemRow Task="t" OnChanged="ReloadAsync" /></li>
                             }
                         </ul>
                     </div>
                 }
 
-                @if (Requirements.Count > 0)
+                @if (Requirements.Count > 0 && _view == "")
                 {
                     <div>
                         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Requirements I'm responsible for"]</h2>
@@ -49,7 +107,7 @@
                             {
                                 var done = t.Children.Count(c => c.Status == KanbanTaskStatus.Done);
                                 <li>
-                                    <a href="@Link(t)" class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800/60">
+                                    <ItemLink Task="t" OnChanged="ReloadAsync" Class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800/60">
                                         <TypeIcon Type="t.Type" Class="w-4 h-4 text-slate-400 shrink-0" />
                                         <span class="font-mono text-[11px] text-slate-500 shrink-0">@t.Key</span>
                                         <span class="text-sm text-slate-100 truncate flex-1">@t.Title</span>
@@ -57,11 +115,13 @@
                                             <span class="block h-full bg-emerald-500" style="width:@(t.Children.Count == 0 ? 0 : done * 100 / t.Children.Count)%"></span>
                                         </span>
                                         <span class="text-[11px] text-slate-400 w-10 text-end shrink-0">@DateHelper.Digits(done)/@DateHelper.Digits(t.Children.Count)</span>
-                                    </a>
+                                    </ItemLink>
                                 </li>
                             }
                         </ul>
                     </div>
+                }
+
                 }
 
                 @if (_data.Mine.Count == 0)
@@ -91,20 +151,14 @@
                     </a>
                 }
 
-                <div>
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Due soon and overdue"]</h2>
-                    @if (DueSoon.Count == 0)
-                    {
-                        <p class="text-sm text-slate-500">@L["Nothing due in the next 3 days."]</p>
-                    }
-                    else
-                    {
-                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                <Panel Id="mywork-due" Title="@L["Due soon and overdue"]" Tone="@(Overdue > 0 ? "red" : "amber")" Count="DueSoon.Count"
+                       Icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" Empty="@L["Nothing due in the next 3 days."]">
+                        <ul class="divide-y divide-slate-800">
                             @foreach (var t in DueSoon)
                             {
                                 var overdue = DateTime.Today > t.EstimatedDeliveryDate!.Value.Date;
                                 <li>
-                                    <a href="@Link(t)" class="block px-3 py-2 hover:bg-slate-800/60">
+                                    <ItemLink Task="t" OnChanged="ReloadAsync" Class="block px-3 py-2 hover:bg-slate-800/60">
                                         <span class="flex items-center gap-2">
                                             <span class="font-mono text-[11px] text-slate-500">@t.Key</span>
                                             <span class="ms-auto text-[11px] font-semibold @(overdue ? "text-red-400" : "text-amber-400")">
@@ -112,52 +166,38 @@
                                             </span>
                                         </span>
                                         <span class="block text-sm text-slate-100 truncate">@t.Title</span>
-                                    </a>
+                                    </ItemLink>
                                 </li>
                             }
                         </ul>
-                    }
-                </div>
+                </Panel>
 
-                <div>
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Mentions"]</h2>
-                    @if (_data.Mentions.Count == 0)
-                    {
-                        <p class="text-sm text-slate-500">@L["No one has mentioned you recently."]</p>
-                    }
-                    else
-                    {
-                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                <Panel Id="mywork-mentions" Title="@L["Mentions"]" Tone="indigo" Count="_data.Mentions.Count"
+                       Icon="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" Empty="@L["No one has mentioned you recently."]">
+                        <ul class="divide-y divide-slate-800">
                             @foreach (var c in _data.Mentions)
                             {
                                 <li>
-                                    <a href="@Link(c.Task!)" class="block px-3 py-2 hover:bg-slate-800/60">
+                                    <ItemLink Task="c.Task!" OnChanged="ReloadAsync" Class="block px-3 py-2 hover:bg-slate-800/60">
                                         <span class="flex items-center gap-2 text-[11px]">
                                             <span class="font-semibold text-slate-200">@c.User?.Name</span>
                                             <span class="font-mono text-slate-500">@c.Task!.Key</span>
                                             <span class="ms-auto text-slate-500">@DateHelper.Format(c.CreatedAt.ToLocalTime(), Calendar)</span>
                                         </span>
                                         <span class="block text-sm text-slate-300 line-clamp-2">@MarkdownHelper.ToPlainText(c.Body)</span>
-                                    </a>
+                                    </ItemLink>
                                 </li>
                             }
                         </ul>
-                    }
-                </div>
+                </Panel>
 
-                <div>
-                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Since your last visit"]</h2>
-                    @if (_data.Changes.Count == 0)
-                    {
-                        <p class="text-sm text-slate-500">@L["No changes by others on your items."]</p>
-                    }
-                    else
-                    {
-                        <ul class="flex flex-col gap-1.5">
+                <Panel Id="mywork-changes" Title="@L["Since your last visit"]" Tone="emerald" Count="_data.Changes.Count"
+                       Icon="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" Empty="@L["No changes by others on your items."]">
+                        <ul class="flex flex-col gap-1.5 px-3 py-2.5">
                             @foreach (var a in _data.Changes)
                             {
                                 <li class="text-xs text-slate-400">
-                                    <a href="@Link(a.Task!)" class="hover:text-slate-200">
+                                    <ItemLink Task="a.Task!" OnChanged="ReloadAsync" Class="hover:text-slate-200">
                                         <span class="font-medium text-slate-200">@(a.User?.Name ?? L["Automatic"])</span>
                                         @L[WorkItemLabels.ActivityKind(a.Kind)]
                                         <span class="font-mono text-slate-500">@a.Task!.Key</span>
@@ -165,12 +205,11 @@
                                         {
                                             <span>→ @L[StatusLabels.For(st)]</span>
                                         }
-                                    </a>
+                                    </ItemLink>
                                 </li>
                             }
                         </ul>
-                    }
-                </div>
+                </Panel>
             </aside>
         </div>
     }
@@ -196,6 +235,45 @@
         .OrderBy(t => t.EstimatedDeliveryDate)
         .ToList();
 
+    private int Overdue => DueSoon.Count(t => t.EstimatedDeliveryDate!.Value.Date < DateTime.Today);
+
+    private string Summary => Open.Count == 0
+        ? L["Nothing open on your plate."]
+        : Overdue > 0
+            ? L["{0} open item(s), {1} overdue.", DateHelper.Digits(Open.Count), DateHelper.Digits(Overdue)]
+            : L["{0} open item(s) on your plate", DateHelper.Digits(Open.Count)];
+
+    private string _view = "";
+
+    private void ClearView() => _view = "";
+
+    private void ToggleView(string view) => _view = _view == view ? "" : view;
+
+    private string ViewLabel => _view switch
+    {
+        "open" => L["Open items"],
+        "progress" => L["In progress"],
+        "due" => Overdue > 0 ? L["Overdue"] : L["Due soon"],
+        "mentions" => L["Mentions"],
+        _ => ""
+    };
+
+    private RenderFragment Tile(string label, int value, string view, string tone) => __builder =>
+    {
+        var accent = tone switch
+        {
+            "red" => "text-red-400 border-red-500/30",
+            "amber" => "text-amber-400 border-amber-500/30",
+            "indigo" => "text-indigo-400 border-indigo-500/30",
+            _ => "text-slate-400 border-slate-800"
+        };
+        <button type="button" @onclick="() => ToggleView(view)" aria-pressed="@(_view == view ? "true" : "false")"
+                class="block w-full text-start bg-slate-900 border rounded-xl px-3 py-2.5 hover:bg-slate-800/60 transition-colors @accent @(_view == view ? "ring-2 ring-indigo-500/60" : "")">
+            <span class="block text-2xl font-bold @(value == 0 ? "text-slate-500" : "text-slate-100")">@DateHelper.Digits(value)</span>
+            <span class="block text-xs font-medium mt-0.5">@label</span>
+        </button>
+    };
+
     private static string Greeting =>
         DateTime.Now.Hour >= 18 ? "Good evening, {0}" : DateTime.Now.Hour >= 12 ? "Good afternoon, {0}" : "Good morning, {0}";
 
@@ -203,7 +281,16 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         var userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _userId = userId;
         _data = await KanbanService.GetMyWorkAsync(userId);
+    }
+
+    private int _userId;
+
+    private async Task ReloadAsync()
+    {
+        _data = await KanbanService.GetMyWorkAsync(_userId);
+        StateHasChanged();
     }
 
     public static string Link(KanbanTask task) => $"board?board={task.BoardId}&item={task.Id}";

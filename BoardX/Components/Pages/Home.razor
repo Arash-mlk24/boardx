@@ -7,34 +7,78 @@
 
 <PageTitle>@L["Board"] - @AppOptions.OrganizationName</PageTitle>
 
-<div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
+<div class="page-h flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="relative z-50 flex flex-col xl:flex-row xl:items-center justify-between gap-2 xl:gap-3 mb-3">
-        <div class="flex items-center gap-3 shrink-0">
-            <div id="board-picker" class="w-44 md:w-52 z-30 relative">
-                <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
-            </div>
+    <header class="relative z-[45] flex flex-wrap items-center gap-x-3 gap-y-2 mb-2">
+        <div id="board-picker" class="w-44 md:w-52 z-30 relative">
+            <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
+        </div>
+        <div class="hidden lg:flex items-center gap-3 me-auto">
             <AuthorizeView Roles="Admin">
                 <a href="boards" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Manage boards"]</a>
             </AuthorizeView>
             <a href="@($"sprints?board={_boardId}")" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Plan sprints"]</a>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <div class="relative flex-1 min-w-[10rem] md:flex-none md:w-52">
-                <svg class="w-4 h-4 text-slate-500 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"></path></svg>
+        <div class="flex items-center gap-2 ms-auto">
+            <div class="relative flex-1 min-w-[9rem] md:flex-none md:w-56">
+                <svg class="w-4 h-4 text-slate-500 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 <input type="search" placeholder="@L["Search tasks..."]" @bind="_search" @bind:event="oninput"
                        class="w-full bg-slate-900/50 border border-slate-700/50 text-slate-200 text-sm rounded-lg ps-8 pe-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
             </div>
-            <div class="w-32 md:w-36 z-20 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="@L["All Assignees"]" />
-            </div>
-            <div class="w-28 md:w-40 z-20 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterType" Options="_typeFilterOptions" Placeholder="@L["All types"]" />
-            </div>
-            <div class="w-24 md:w-28 z-20 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="@L["Priority"]" />
+
+            <div class="relative">
+                <button type="button" id="board-filter-button" @onclick="() => _showFilters = !_showFilters" aria-haspopup="dialog" aria-expanded="@(_showFilters ? "true" : "false")"
+                        class="inline-flex items-center gap-1.5 text-sm font-medium rounded-lg px-3 py-1.5 border transition-colors @(_showFilters || ActiveTags.Count > 0 ? "border-indigo-500/50 bg-indigo-500/10 text-indigo-300" : "border-slate-700/60 text-slate-300 hover:text-slate-100 hover:border-slate-600")">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                    @L["Filters"]
+                    @if (ActiveTags.Count > 0)
+                    {
+                        <span class="text-[11px] font-bold rounded-full bg-indigo-500 text-onaccent px-1.5">@DateHelper.Digits(ActiveTags.Count)</span>
+                    }
+                </button>
+
+                @if (_showFilters)
+                {
+                    <button type="button" tabindex="-1" aria-hidden="true" class="fixed inset-0 cursor-default" @onclick="() => _showFilters = false"></button>
+                    <div role="dialog" aria-label="@L["Filters"]" class="absolute end-0 top-full mt-2 w-[min(22rem,calc(100vw-1.5rem))] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-4 z-10">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="relative z-[60]">
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Assignee"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="@L["All Assignees"]" />
+                            </div>
+                            <div class="relative z-[59]">
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Type"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_filterType" Options="_typeFilterOptions" Placeholder="@L["All types"]" />
+                            </div>
+                            <div class="relative z-[58]">
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Priority"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="@L["Priority"]" />
+                            </div>
+                            <div class="relative z-[57]">
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Discipline"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_filterDiscipline" Options="_disciplineFilterOptions" Placeholder="@L["Any discipline"]" />
+                            </div>
+                            @if (_labels.Count > 0)
+                            {
+                                <div class="col-span-2 relative z-[56]">
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Labels"]</label>
+                                    <CustomSelect TValue="int" @bind-Value="_filterLabel" Options="_labelFilterOptions" />
+                                </div>
+                            }
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-slate-800 relative z-[55]">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Group by"]</label>
+                            <CustomSelect TValue="int" @bind-Value="_groupBy" Options="_groupOptions" />
+                            <p class="text-[11px] text-slate-500 mt-1">@L["Grouping only changes how the board is shown."]</p>
+                        </div>
+                        <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-800">
+                            <button type="button" @onclick="ClearFilters" disabled="@(!AnyFilter)" class="text-sm text-slate-400 hover:text-slate-100 disabled:opacity-40 disabled:hover:text-slate-400">@L["Clear filters"]</button>
+                            <button type="button" @onclick="() => _showFilters = false" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Done"]</button>
+                        </div>
+                    </div>
+                }
             </div>
 
             <button type="button" @onclick="OpenAddTaskModal"
@@ -45,7 +89,7 @@
         </div>
     </header>
 
-    <!-- Quick filters -->
+    <!-- Quick filters and what is currently applied -->
     <div id="board-filters" class="relative z-40 flex flex-wrap items-center gap-1.5 mb-3 text-xs">
         @if (_activeSprint is not null || _hasSprints)
         {
@@ -56,27 +100,25 @@
                             class="px-2.5 py-1 font-medium @(_sprintView == value ? "bg-indigo-500/15 text-indigo-300" : "text-slate-400 hover:text-slate-100")">@label</button>
                 }
             </div>
+            <span class="w-px h-4 bg-slate-800 me-1" aria-hidden="true"></span>
         }
-        <button type="button" @onclick="() => _onlyMine = !_onlyMine" class="@Chip(_onlyMine)">@L["Mine"]</button>
-        <button type="button" @onclick="() => _onlyBugs = !_onlyBugs" class="@Chip(_onlyBugs)">@L["Bugs"]</button>
-        <button type="button" @onclick="() => _onlyOverdue = !_onlyOverdue" class="@Chip(_onlyOverdue)">@L["Due soon or overdue"]</button>
-        <div class="w-36 relative">
-            <CustomSelect TValue="int" @bind-Value="_filterDiscipline" Options="_disciplineFilterOptions" Placeholder="@L["Any discipline"]" />
-        </div>
-        @if (_labels.Count > 0)
+        <button type="button" @onclick="() => _onlyMine = !_onlyMine" aria-pressed="@(_onlyMine ? "true" : "false")" class="@Chip(_onlyMine)">@L["Mine"]</button>
+        <button type="button" @onclick="() => _onlyBugs = !_onlyBugs" aria-pressed="@(_onlyBugs ? "true" : "false")" class="@Chip(_onlyBugs)">@L["Bugs"]</button>
+        <button type="button" @onclick="() => _onlyOverdue = !_onlyOverdue" aria-pressed="@(_onlyOverdue ? "true" : "false")" class="@Chip(_onlyOverdue)">@L["Due soon or overdue"]</button>
+        <button type="button" @onclick="() => _onlyBlocked = !_onlyBlocked" aria-pressed="@(_onlyBlocked ? "true" : "false")" class="@Chip(_onlyBlocked)">@L["Blocked"]</button>
+
+        @foreach (var tag in ActiveTags)
         {
-            <div class="w-36 relative">
-                <CustomSelect TValue="int" @bind-Value="_filterLabel" Options="_labelFilterOptions" />
-            </div>
+            <span class="inline-flex items-center gap-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 ps-2.5 pe-1 py-0.5">
+                <span class="text-slate-400">@tag.Group:</span> @tag.Value
+                <button type="button" @onclick="tag.Clear" aria-label="@L["Remove"]" class="w-4 h-4 rounded-full text-slate-400 hover:text-white hover:bg-slate-700 flex items-center justify-center leading-none"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            </span>
         }
-        <button type="button" @onclick="() => _onlyBlocked = !_onlyBlocked" class="@Chip(_onlyBlocked)">@L["Blocked"]</button>
-        <div class="w-36 relative">
-            <CustomSelect TValue="int" @bind-Value="_groupBy" Options="_groupOptions" />
-        </div>
+
         @if (AnyFilter)
         {
-            <button type="button" @onclick="ClearFilters" class="text-slate-400 hover:text-slate-100 px-1">@L["Clear filters"]</button>
-            <span class="text-slate-500">@L["{0} shown", DateHelper.Digits(FilteredTasks.Count())]</span>
+            <span class="ms-auto text-slate-400">@L["{0} shown", DateHelper.Digits(FilteredTasks.Count())]</span>
+            <button type="button" @onclick="ClearFilters" class="text-indigo-400 hover:text-indigo-300 font-medium">@L["Clear filters"]</button>
         }
     </div>
 
@@ -192,7 +234,7 @@
                                     <h3 class="font-semibold text-slate-100 text-sm leading-snug">@task.Title</h3>
                                     @if (task.IsPrivate)
                                     {
-                                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4"></path></svg>
+                                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                                     }
                                     @if (task.CanManage(_currentUserId))
                                     {
@@ -401,6 +443,29 @@
 
     private bool AnyFilter => _onlyMine || _onlyBugs || _onlyOverdue || _filterDiscipline != 0 || _filterUserId != 0 || _filterLabel != 0 || _onlyBlocked
                               || _filterType != 0 || _filterPriority != 0 || !string.IsNullOrWhiteSpace(_search);
+
+    private bool _showFilters;
+
+    private sealed record FilterTag(string Group, string Value, Action Clear);
+
+    private List<FilterTag> ActiveTags
+    {
+        get
+        {
+            List<FilterTag> tags = [];
+            if (_filterUserId != 0)
+                tags.Add(new(L["Assignee"], _userFilterOptions.FirstOrDefault(o => o.Value == _filterUserId)?.Label ?? "", () => _filterUserId = 0));
+            if (_filterType != 0)
+                tags.Add(new(L["Type"], L[WorkItemLabels.For((WorkItemType)(_filterType - 1))], () => _filterType = 0));
+            if (_filterPriority != 0)
+                tags.Add(new(L["Priority"], L[((KanbanTaskPriority)(_filterPriority - 1)).ToString()], () => _filterPriority = 0));
+            if (_filterDiscipline != 0)
+                tags.Add(new(L["Discipline"], L[((Discipline)(_filterDiscipline - 1)).ToString()], () => _filterDiscipline = 0));
+            if (_filterLabel != 0)
+                tags.Add(new(L["Labels"], _labels.FirstOrDefault(l => l.Id == _filterLabel)?.Name ?? "", () => _filterLabel = 0));
+            return tags;
+        }
+    }
 
     private void ClearFilters()
     {

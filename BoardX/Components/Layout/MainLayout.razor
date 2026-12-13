@@ -4,13 +4,17 @@
     <Authorized>
         <div class="flex min-h-screen bg-slate-950">
             <Sidebar />
-            <main class="flex-1 min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-                @Body
-            </main>
+            <div class="flex-1 min-w-0 flex flex-col">
+                <AppHeader />
+                <main class="flex-1 min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+                    @Body
+                </main>
+            </div>
         </div>
         <BottomNav />
         <Tour />
         <Shortcuts />
+        <ItemPanelHost />
     </Authorized>
     <NotAuthorized>
         @Body

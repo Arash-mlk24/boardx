@@ -1,0 +1,44 @@
+@* A titled card for the My work side column: tinted icon, title, count, and an empty state inside the card. *@
+<section id="@Id" class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <header class="flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-800">
+        <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 @ToneClass">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@Icon"></path></svg>
+        </span>
+        <h2 class="text-sm font-semibold text-slate-100 me-auto">@Title</h2>
+        @if (Count > 0)
+        {
+            <span class="text-[11px] font-bold rounded-full px-2 py-0.5 @ToneClass">@DateHelper.Digits(Count)</span>
+        }
+    </header>
+    @if (Count == 0)
+    {
+        <p class="flex items-center gap-2 px-3 py-3 text-xs text-slate-500">
+            <svg class="w-4 h-4 shrink-0 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            @Empty
+        </p>
+    }
+    else
+    {
+        @ChildContent
+    }
+</section>
+
+@code {
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "";
+    [Parameter] public string Tone { get; set; } = "slate";
+    [Parameter] public int Count { get; set; }
+    [Parameter] public string Empty { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Full class strings so the Tailwind CDN picks them up.
+    private string ToneClass => Tone switch
+    {
+        "red" => "bg-red-500/15 text-red-400",
+        "amber" => "bg-amber-500/15 text-amber-400",
+        "indigo" => "bg-indigo-500/15 text-indigo-400",
+        "emerald" => "bg-emerald-500/15 text-emerald-400",
+        _ => "bg-slate-500/15 text-slate-400"
+    };
+}
