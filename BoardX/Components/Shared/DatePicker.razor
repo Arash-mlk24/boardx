@@ -42,7 +42,7 @@
 
                     <button type="button" @onclick="() => SelectDate(date)"
                             class="w-8 h-8 flex items-center justify-center text-xs rounded-lg transition-all
-                                   @(isSelected ? "bg-indigo-500 text-white font-bold shadow-md shadow-indigo-500/30" :
+                                   @(isSelected ? "bg-indigo-500 text-onaccent font-bold shadow-md shadow-indigo-500/30" :
                                      isToday ? "bg-slate-700/50 text-indigo-400 font-bold border border-indigo-500/30" :
                                      "text-slate-300 hover:bg-slate-700 hover:text-white")">
                         @DateHelper.Digits(d)

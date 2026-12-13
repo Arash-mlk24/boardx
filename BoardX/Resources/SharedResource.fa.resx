@@ -212,4 +212,60 @@
   <data name="renamed it" xml:space="preserve"><value>نامش را تغییر داد</value></data>
   <data name="{0} of {1} children done" xml:space="preserve"><value>{0} از {1} زیرمجموعه انجام شده</value></data>
   <data name="{0} private item(s) you can't see" xml:space="preserve"><value>{0} آیتم خصوصی که نمی‌توانید ببینید</value></data>
+  <data name="Any discipline" xml:space="preserve"><value>هر تخصصی</value></data>
+  <data name="Bugs" xml:space="preserve"><value>باگ‌ها</value></data>
+  <data name="Choose your language, calendar and a light or dark theme. You can replay this tour from there." xml:space="preserve"><value>زبان، تقویم و پوسته‌ی روشن یا تیره را اینجا انتخاب کنید. می‌توانید این راهنما را از همین‌جا دوباره ببینید.</value></data>
+  <data name="Clear filters" xml:space="preserve"><value>پاک کردن فیلترها</value></data>
+  <data name="Close" xml:space="preserve"><value>بستن</value></data>
+  <data name="Comment" xml:space="preserve"><value>ثبت نظر</value></data>
+  <data name="Comments" xml:space="preserve"><value>نظرها</value></data>
+  <data name="Dark" xml:space="preserve"><value>تیره</value></data>
+  <data name="Done this week" xml:space="preserve"><value>انجام‌شده در این هفته</value></data>
+  <data name="Due" xml:space="preserve"><value>موعد</value></data>
+  <data name="Due dates coming up, comments that mention you, and what others changed on your items since your last visit." xml:space="preserve"><value>موعدهای نزدیک، نظرهایی که از شما نام برده‌اند و تغییراتی که دیگران از آخرین بازدیدتان روی آیتم‌های شما داده‌اند.</value></data>
+  <data name="Due soon and overdue" xml:space="preserve"><value>موعد نزدیک و عقب‌افتاده</value></data>
+  <data name="Due soon or overdue" xml:space="preserve"><value>موعد نزدیک یا گذشته</value></data>
+  <data name="Each board has its own items and key prefix, like BX-12. Switch boards here." xml:space="preserve"><value>هر بورد آیتم‌ها و پیشوند کلید خودش را دارد، مثل BX-12. از اینجا بین بوردها جابه‌جا شوید.</value></data>
+  <data name="Filters" xml:space="preserve"><value>فیلترها</value></data>
+  <data name="Good afternoon, {0}" xml:space="preserve"><value>عصر بخیر، {0}</value></data>
+  <data name="Good evening, {0}" xml:space="preserve"><value>شب بخیر، {0}</value></data>
+  <data name="Good morning, {0}" xml:space="preserve"><value>صبح بخیر، {0}</value></data>
+  <data name="Items and their hierarchy" xml:space="preserve"><value>آیتم‌ها و سلسله‌مراتب آن‌ها</value></data>
+  <data name="Language, calendar and theme are separate: you can use any combination." xml:space="preserve"><value>زبان، تقویم و پوسته از هم جدا هستند: هر ترکیبی را می‌توانید استفاده کنید.</value></data>
+  <data name="Light" xml:space="preserve"><value>روشن</value></data>
+  <data name="Mentions" xml:space="preserve"><value>نام‌بردن‌ها</value></data>
+  <data name="Mine" xml:space="preserve"><value>مال من</value></data>
+  <data name="My work" xml:space="preserve"><value>کارهای من</value></data>
+  <data name="Narrow the board to your items, bugs, due dates or a discipline. The search box also matches keys." xml:space="preserve"><value>بورد را به آیتم‌های خودتان، باگ‌ها، موعدها یا یک تخصص محدود کنید. جست‌وجو کلیدها را هم پیدا می‌کند.</value></data>
+  <data name="Narrow view" xml:space="preserve"><value>نمای باریک</value></data>
+  <data name="Next" xml:space="preserve"><value>بعدی</value></data>
+  <data name="No changes by others on your items." xml:space="preserve"><value>دیگران تغییری روی آیتم‌های شما نداده‌اند.</value></data>
+  <data name="No one has mentioned you recently." xml:space="preserve"><value>اخیراً کسی از شما نام نبرده است.</value></data>
+  <data name="Nothing due in the next 3 days." xml:space="preserve"><value>در ۳ روز آینده موعدی ندارید.</value></data>
+  <data name="Nothing is assigned to you yet." xml:space="preserve"><value>هنوز کاری به شما سپرده نشده است.</value></data>
+  <data name="Only the author can change a comment." xml:space="preserve"><value>فقط نویسنده‌ی نظر می‌تواند آن را تغییر دهد.</value></data>
+  <data name="Open the board" xml:space="preserve"><value>باز کردن بورد</value></data>
+  <data name="Requirements I&#x27;m responsible for" xml:space="preserve"><value>نیازمندی‌هایی که مسئولشان هستم</value></data>
+  <data name="Show the tour again" xml:space="preserve"><value>نمایش دوباره‌ی راهنما</value></data>
+  <data name="Since your last visit" xml:space="preserve"><value>از آخرین بازدید شما</value></data>
+  <data name="Skip tour" xml:space="preserve"><value>رد شدن از راهنما</value></data>
+  <data name="Start your day on My work, and use @name in a comment to bring someone in." xml:space="preserve"><value>روزتان را با «کارهای من» شروع کنید و با @نام در نظرها دیگران را خبر کنید.</value></data>
+  <data name="Step {0} of {1}" xml:space="preserve"><value>مرحله‌ی {0} از {1}</value></data>
+  <data name="Task not found." xml:space="preserve"><value>وظیفه پیدا نشد.</value></data>
+  <data name="The comment is too long." xml:space="preserve"><value>نظر بیش از حد طولانی است.</value></data>
+  <data name="Theme" xml:space="preserve"><value>پوسته</value></data>
+  <data name="This short tour shows you around. It only explains: nothing is created or changed." xml:space="preserve"><value>این راهنمای کوتاه بخش‌های برنامه را نشانتان می‌دهد. فقط توضیح می‌دهد و چیزی ساخته یا تغییر داده نمی‌شود.</value></data>
+  <data name="Welcome to BoardX" xml:space="preserve"><value>به BoardX خوش آمدید</value></data>
+  <data name="What needs you" xml:space="preserve"><value>آنچه منتظر شماست</value></data>
+  <data name="Wide view" xml:space="preserve"><value>نمای پهن</value></data>
+  <data name="Work is split into Business requirements, Product items and Technical tasks. A parent&#x27;s status follows its children automatically. Click a card to open it in a side panel with comments and history." xml:space="preserve"><value>کارها به نیازمندی کسب‌وکار، آیتم محصول و وظیفه‌ی فنی تقسیم می‌شوند. وضعیت هر والد خودکار از فرزندانش پیروی می‌کند. روی هر کارت بزنید تا در پنل کناری با نظرها و تاریخچه باز شود.</value></data>
+  <data name="Write a comment first." xml:space="preserve"><value>اول نظرتان را بنویسید.</value></data>
+  <data name="Write a comment… type @ to mention someone" xml:space="preserve"><value>نظری بنویسید… برای نام‌بردن از کسی @ بزنید</value></data>
+  <data name="You&#x27;re all set" xml:space="preserve"><value>همه‌چیز آماده است</value></data>
+  <data name="Your home page: the items assigned to you, grouped by status. Click any item to open it." xml:space="preserve"><value>صفحه‌ی اصلی شما: آیتم‌هایی که به شما سپرده شده، به تفکیک وضعیت. روی هر آیتم بزنید تا باز شود.</value></data>
+  <data name="edited" xml:space="preserve"><value>ویرایش‌شده</value></data>
+  <data name="{0} open item(s) on your plate" xml:space="preserve"><value>{0} آیتم باز روی میز شماست</value></data>
+  <data name="{0} shown" xml:space="preserve"><value>{0} مورد نمایش داده شده</value></data>
+  <data name="commented" xml:space="preserve"><value>نظر داد</value></data>
+  <data name="Finish" xml:space="preserve"><value>پایان</value></data>
 </root>

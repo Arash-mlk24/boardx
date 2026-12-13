@@ -296,6 +296,125 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     private static void Log(AppDbContext db, int taskId, int? userId, string kind, string? oldValue, string? newValue) =>
         db.TaskActivities.Add(new TaskActivity { TaskId = taskId, UserId = userId, Kind = kind, OldValue = oldValue, NewValue = newValue });
 
+    public const int MaxCommentLength = 10_000;
+
+    public async Task<List<TaskComment>> GetCommentsAsync(int taskId, int viewerId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null || !task.CanView(viewerId)) return [];
+
+        return await db.TaskComments
+            .Include(c => c.User)
+            .Where(c => c.TaskId == taskId)
+            .OrderBy(c => c.CreatedAt)
+            .ToListAsync();
+    }
+
+    // Anyone who can see an item may discuss it, including read-only sharees; only the author edits or deletes.
+    public async Task<TaskSaveResult> AddCommentAsync(int taskId, string body, int actorId)
+    {
+        body = body.Trim();
+        if (body.Length == 0) return TaskSaveResult.Fail("Write a comment first.");
+        if (body.Length > MaxCommentLength) return TaskSaveResult.Fail("The comment is too long.");
+
+        await using var db = await factory.CreateDbContextAsync();
+        var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null || !task.CanView(actorId)) return TaskSaveResult.Fail("Task not found.");
+
+        var comment = new TaskComment { TaskId = taskId, UserId = actorId, Body = body };
+        db.TaskComments.Add(comment);
+        Log(db, taskId, actorId, ActivityKinds.Comment, null, Excerpt(body));
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(comment.Id);
+    }
+
+    public async Task<TaskSaveResult> UpdateCommentAsync(int commentId, string body, int actorId)
+    {
+        body = body.Trim();
+        if (body.Length == 0) return TaskSaveResult.Fail("Write a comment first.");
+        if (body.Length > MaxCommentLength) return TaskSaveResult.Fail("The comment is too long.");
+
+        await using var db = await factory.CreateDbContextAsync();
+        var comment = await db.TaskComments.FirstOrDefaultAsync(c => c.Id == commentId);
+        if (comment is null || comment.UserId != actorId) return TaskSaveResult.Fail("Only the author can change a comment.");
+
+        comment.Body = body;
+        comment.EditedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(comment.Id);
+    }
+
+    public async Task<bool> DeleteCommentAsync(int commentId, int actorId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.TaskComments.Where(c => c.Id == commentId && c.UserId == actorId).ExecuteDeleteAsync() > 0;
+    }
+
+    private static string Excerpt(string text)
+    {
+        var plain = MarkdownHelper.ToPlainText(text).ReplaceLineEndings(" ");
+        return plain.Length <= 80 ? plain : plain[..80] + "…";
+    }
+
+    public async Task<MyWorkData> GetMyWorkAsync(int userId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var me = await db.Users.FirstAsync(u => u.Id == userId);
+        var since = me.LastSeenMyWorkAt ?? DateTime.UtcNow.AddDays(-7);
+
+        var visible = db.KanbanTasks
+            .Include(t => t.Board)
+            .Include(t => t.Children).ThenInclude(c => c.Shares)
+            .AsSplitQuery()
+            .Where(t => !t.IsPrivate || t.OwnerId == userId || t.Shares.Any(s => s.UserId == userId));
+
+        var recentlyDone = DateTime.UtcNow.AddDays(-7);
+        var mine = await visible
+            .Where(t => t.UserId == userId || (t.IsPrivate && t.OwnerId == userId) || t.AssociatedUsers.Any(u => u.Id == userId))
+            .Where(t => t.Status != KanbanTaskStatus.Done || t.Activities.Any(a => a.CreatedAt >= recentlyDone))
+            .OrderBy(t => t.DisplayOrder)
+            .ToListAsync();
+
+        var mention = "@" + me.Username;
+        var mentionComments = await db.TaskComments
+            .Include(c => c.User)
+            .Include(c => c.Task!).ThenInclude(t => t.Board)
+            .Where(c => c.UserId != userId && c.Body.Contains(mention) && c.CreatedAt >= DateTime.UtcNow.AddDays(-30))
+            .Where(c => !c.Task!.IsPrivate || c.Task.OwnerId == userId || c.Task.Shares.Any(s => s.UserId == userId))
+            .OrderByDescending(c => c.CreatedAt)
+            .Take(50)
+            .ToListAsync();
+        // SQL Contains also matches "@ann" inside "@anna"; the helper checks the whole name.
+        mentionComments = mentionComments.Where(c => Mentions.IsMentioned(c.Body, me.Username)).Take(10).ToList();
+
+        var myIds = mine.Select(t => t.Id).ToList();
+        var changes = await db.TaskActivities
+            .Include(a => a.User)
+            .Include(a => a.Task!).ThenInclude(t => t.Board)
+            .Where(a => myIds.Contains(a.TaskId) && a.CreatedAt > since && a.UserId != userId)
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(15)
+            .ToListAsync();
+
+        me.LastSeenMyWorkAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        return new MyWorkData(me, mine, mentionComments, changes, since);
+    }
+
+    public async Task<bool> NeedsTourAsync(int userId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Users.AnyAsync(u => u.Id == userId && !u.HasSeenTour);
+    }
+
+    public async Task MarkTourSeenAsync(int userId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.HasSeenTour, true));
+    }
+
     public async Task<List<Board>> GetBoardsAsync(bool includeArchived = false)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -410,3 +529,5 @@ public record TaskSaveResult(bool Success, int TaskId, string? Error)
     public static TaskSaveResult Ok(int id) => new(true, id, null);
     public static TaskSaveResult Fail(string error) => new(false, 0, error);
 }
+
+public record MyWorkData(User Me, List<KanbanTask> Mine, List<TaskComment> Mentions, List<TaskActivity> Changes, DateTime ChangesSince);

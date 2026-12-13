@@ -321,6 +321,37 @@ namespace BoardX.Migrations
                     b.ToTable("TaskActivities");
                 });
 
+            modelBuilder.Entity("BoardX.Models.TaskComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TaskComments");
+                });
+
             modelBuilder.Entity("BoardX.Models.TaskShare", b =>
                 {
                     b.Property<int>("TaskId")
@@ -353,10 +384,16 @@ namespace BoardX.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasSeenTour")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsBootstrapAdmin")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Language")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastSeenMyWorkAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
@@ -369,6 +406,10 @@ namespace BoardX.Migrations
 
                     b.Property<int>("Role")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Theme")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -481,6 +522,25 @@ namespace BoardX.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BoardX.Models.TaskComment", b =>
+                {
+                    b.HasOne("BoardX.Models.KanbanTask", "Task")
+                        .WithMany("Comments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BoardX.Models.TaskShare", b =>
                 {
                     b.HasOne("BoardX.Models.KanbanTask", "Task")
@@ -550,6 +610,8 @@ namespace BoardX.Migrations
                     b.Navigation("Activities");
 
                     b.Navigation("Children");
+
+                    b.Navigation("Comments");
 
                     b.Navigation("Shares");
                 });

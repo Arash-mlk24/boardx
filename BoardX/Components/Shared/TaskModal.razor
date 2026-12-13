@@ -3,17 +3,25 @@
 
 @if (IsOpen)
 {
-    <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-4 sm:py-6">
-        <div class="w-full sm:max-w-2xl bg-slate-900 border border-slate-800 rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col max-h-[92dvh]">
-            <div class="px-4 py-3 border-b border-slate-800 shrink-0">
-                <h2 class="flex items-center gap-2 text-base font-semibold text-white">
+    @* A side panel rather than a centred dialog, so the board stays visible while an item is open. *@
+    <div class="fixed inset-0 z-50 flex justify-end bg-black/30">
+        <div id="item-panel" class="h-full w-full @(_wide ? "sm:max-w-4xl" : "sm:max-w-xl") bg-slate-900 border-s border-slate-800 shadow-2xl flex flex-col transition-[max-width] duration-200">
+            <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-800 shrink-0">
+                <h2 class="flex-1 min-w-0 flex items-center gap-2 text-base font-semibold text-white">
                     <TypeIcon Type="_type" Class="w-4 h-4 text-slate-400" />
                     @if (EditingTask is not null)
                     {
                         <span class="font-mono text-sm text-slate-400">@EditingTask.Key</span>
                     }
-                    @(EditingTask is null ? L["New {0}", L[WorkItemLabels.For(_type)]] : _canEdit ? L["Edit Task"] : L["Task"])
+                    <span class="truncate">@(EditingTask is null ? L["New {0}", L[WorkItemLabels.For(_type)]] : _title)</span>
                 </h2>
+                <button type="button" @onclick="() => _wide = !_wide" title="@(_wide ? L["Narrow view"] : L["Wide view"])" aria-label="@(_wide ? L["Narrow view"] : L["Wide view"])"
+                        class="hidden sm:flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
+                    <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(_wide ? "M13 5l7 7-7 7M5 5l7 7-7 7" : "M11 19l-7-7 7-7M19 19l-7-7 7-7")"></path></svg>
+                </button>
+                <button type="button" @onclick="Close" aria-label="@L["Close"]" class="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
             </div>
 
             @if (!_canEdit)
@@ -98,9 +106,9 @@
                                                 <button type="button" @onclick="() => SetShare(user.Id, null)"
                                                         class="px-2 py-1 @(level is null ? "bg-slate-700 text-white" : "text-slate-400 hover:bg-slate-800")">@L["None"]</button>
                                                 <button type="button" @onclick="() => SetShare(user.Id, TaskPermission.View)"
-                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.View ? "bg-sky-600 text-white" : "text-slate-400 hover:bg-slate-800")">@L["View"]</button>
+                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.View ? "bg-sky-600 text-onaccent" : "text-slate-400 hover:bg-slate-800")">@L["View"]</button>
                                                 <button type="button" @onclick="() => SetShare(user.Id, TaskPermission.Edit)"
-                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.Edit ? "bg-emerald-600 text-white" : "text-slate-400 hover:bg-slate-800")">@L["Edit"]</button>
+                                                        class="px-2 py-1 border-s border-slate-700 @(level == TaskPermission.Edit ? "bg-emerald-600 text-onaccent" : "text-slate-400 hover:bg-slate-800")">@L["Edit"]</button>
                                             </div>
                                         </div>
                                     }
@@ -226,6 +234,68 @@
                     </section>
                 }
 
+                @if (EditingTask is not null)
+                {
+                    <section id="item-comments" class="mt-5 pt-4 border-t border-slate-800">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">@L["Comments"] @(_comments.Count > 0 ? $"· {DateHelper.Digits(_comments.Count)}" : "")</h3>
+                        <ul class="flex flex-col gap-3 mb-3">
+                            @foreach (var c in _comments)
+                            {
+                                <li class="flex gap-2">
+                                    <div class="w-6 h-6 shrink-0 rounded-full bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center justify-center">@(c.User?.Name.FirstOrDefault())</div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center gap-2 text-xs">
+                                            <span class="font-semibold text-slate-200">@c.User?.Name</span>
+                                            <span class="text-slate-500">@DateHelper.Format(c.CreatedAt.ToLocalTime(), Calendar)@(c.EditedAt is not null ? $" · {L["edited"]}" : "")</span>
+                                            @if (c.UserId == CurrentUserId && _editingCommentId != c.Id)
+                                            {
+                                                <span class="ms-auto flex gap-2">
+                                                    <button type="button" @onclick="() => StartEditComment(c)" class="text-slate-500 hover:text-slate-200">@L["Edit"]</button>
+                                                    <button type="button" @onclick="() => DeleteCommentAsync(c)" class="text-slate-500 hover:text-red-400">@L["Delete"]</button>
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (_editingCommentId == c.Id)
+                                        {
+                                            <textarea @bind="_editCommentText" @bind:event="oninput" rows="3"
+                                                      class="mt-1 w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                                            <div class="flex gap-2 mt-1">
+                                                <button type="button" @onclick="SaveEditCommentAsync" class="bg-blue-600 hover:bg-blue-500 text-onaccent text-xs font-semibold rounded-md px-3 py-1">@L["Save"]</button>
+                                                <button type="button" @onclick="() => _editingCommentId = null" class="text-xs text-slate-400 hover:text-white px-2">@L["Cancel"]</button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="md-body prose prose-sm prose-invert max-w-none text-slate-200 text-sm">@MarkdownHelper.ToHtml(Mentions.Highlight(c.Body, _usernames))</div>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                        <div class="relative">
+                            <textarea @bind="_newComment" @bind:event="oninput" rows="2" placeholder="@L["Write a comment… type @ to mention someone"]"
+                                      class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                            @if (MentionSuggestions.Count > 0)
+                            {
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                    @foreach (var u in MentionSuggestions)
+                                    {
+                                        <button type="button" @onclick="() => CompleteMention(u)"
+                                                class="text-xs bg-slate-800 border border-slate-700 hover:border-indigo-500 text-slate-200 rounded-md px-2 py-0.5">
+                                            @u.Name <span class="text-slate-500">@@@u.Username</span>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            <div class="flex items-center justify-between mt-1">
+                                <span class="text-xs text-red-400">@_commentError</span>
+                                <button type="button" @onclick="AddCommentAsync" disabled="@string.IsNullOrWhiteSpace(_newComment)"
+                                        class="bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-100 text-xs font-semibold rounded-md px-3 py-1.5">@L["Comment"]</button>
+                            </div>
+                        </div>
+                    </section>
+                }
+
                 @if (EditingTask is not null && _activity.Count > 0)
                 {
                     <section class="mt-5 pt-4 border-t border-slate-800">
@@ -236,7 +306,11 @@
                                 <li class="text-xs text-slate-400">
                                     <span class="font-medium text-slate-200">@(a.User?.Name ?? L["Automatic"])</span>
                                     @L[WorkItemLabels.ActivityKind(a.Kind)]
-                                    @if (a.OldValue is not null || a.NewValue is not null)
+                                    @if (a.Kind == ActivityKinds.Comment)
+                                    {
+                                        <span>: “@a.NewValue”</span>
+                                    }
+                                    else if (a.OldValue is not null || a.NewValue is not null)
                                     {
                                         <span>: @ActivityValue(a.Kind, a.OldValue) → @ActivityValue(a.Kind, a.NewValue)</span>
                                     }
@@ -256,7 +330,7 @@
                 @if (_canEdit)
                 {
                     <button type="button" @onclick="SaveAsync"
-                            class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg px-4 py-2 transition-colors">
+                            class="bg-blue-600 hover:bg-blue-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-2 transition-colors">
                         @L["Save"]
                     </button>
                 }
@@ -290,6 +364,72 @@
     private bool _hasChildren;
     private bool _confirmUnchecked;
     private List<TaskActivity> _activity = [];
+    private List<TaskComment> _comments = [];
+    private List<string> _usernames = [];
+    private string _newComment = string.Empty;
+    private string? _commentError;
+    private int? _editingCommentId;
+    private string _editCommentText = string.Empty;
+    private bool _wide;
+
+    // The @word being typed at the end of the comment box, if any.
+    private List<User> MentionSuggestions
+    {
+        get
+        {
+            var at = _newComment.LastIndexOf('@');
+            if (at < 0 || (at > 0 && !char.IsWhiteSpace(_newComment[at - 1]))) return [];
+            var typed = _newComment[(at + 1)..];
+            if (typed.Any(char.IsWhiteSpace)) return [];
+            return Users.Where(u => u.Id != CurrentUserId
+                                    && (u.Username.StartsWith(typed, StringComparison.OrdinalIgnoreCase) || u.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
+                .Take(6).ToList();
+        }
+    }
+
+    private void CompleteMention(User user)
+    {
+        var at = _newComment.LastIndexOf('@');
+        _newComment = _newComment[..at] + "@" + user.Username + " ";
+    }
+
+    private async Task ReloadCommentsAsync()
+    {
+        if (EditingTask is null) return;
+        _comments = await KanbanService.GetCommentsAsync(EditingTask.Id, CurrentUserId);
+        _activity = await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
+    }
+
+    private async Task AddCommentAsync()
+    {
+        if (EditingTask is null) return;
+        var result = await KanbanService.AddCommentAsync(EditingTask.Id, _newComment, CurrentUserId);
+        if (!result.Success) { _commentError = L[result.Error!]; return; }
+        _newComment = string.Empty;
+        _commentError = null;
+        await ReloadCommentsAsync();
+    }
+
+    private void StartEditComment(TaskComment comment)
+    {
+        _editingCommentId = comment.Id;
+        _editCommentText = comment.Body;
+    }
+
+    private async Task SaveEditCommentAsync()
+    {
+        if (_editingCommentId is not { } id) return;
+        var result = await KanbanService.UpdateCommentAsync(id, _editCommentText, CurrentUserId);
+        if (!result.Success) { _commentError = L[result.Error!]; return; }
+        _editingCommentId = null;
+        await ReloadCommentsAsync();
+    }
+
+    private async Task DeleteCommentAsync(TaskComment comment)
+    {
+        await KanbanService.DeleteCommentAsync(comment.Id, CurrentUserId);
+        await ReloadCommentsAsync();
+    }
 
     private IEnumerable<CustomSelectOption<WorkItemType>> _typeOptions => Enum.GetValues<WorkItemType>()
         .Select(t => new CustomSelectOption<WorkItemType> { Value = t, Label = L[WorkItemLabels.For(t)] });
@@ -380,6 +520,12 @@
             _hasChildren = EditingTask?.Children.Count > 0;
             _confirmUnchecked = false;
             _activity = EditingTask is null ? [] : await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
+            _comments = EditingTask is null ? [] : await KanbanService.GetCommentsAsync(EditingTask.Id, CurrentUserId);
+            _usernames = Users.Select(u => u.Username).ToList();
+            _newComment = string.Empty;
+            _commentError = null;
+            _editingCommentId = null;
+            _wide = EditingTask is not null && EditingTask.Type != WorkItemType.Technical;
             _title = EditingTask?.Title ?? string.Empty;
             _description = EditingTask?.Description ?? WorkItemTemplates.For(_type);
             _assigneeId = EditingTask?.UserId ?? Users.FirstOrDefault()?.Id ?? 0;

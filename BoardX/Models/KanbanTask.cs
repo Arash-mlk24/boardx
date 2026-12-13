@@ -45,6 +45,7 @@ public class KanbanTask
     public bool StatusSetByRollup { get; set; }
 
     public ICollection<TaskActivity> Activities { get; set; } = [];
+    public ICollection<TaskComment> Comments { get; set; } = [];
 
     public string Key => Board is null ? $"#{Number}" : $"{Board.KeyPrefix}-{Number}";
 }

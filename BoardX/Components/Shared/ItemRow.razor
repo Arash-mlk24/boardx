@@ -1,0 +1,18 @@
+<a href="@Components.Pages.MyWork.Link(Task)" class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800/60">
+    <TypeIcon Type="Task.Type" Class="w-4 h-4 text-slate-400 shrink-0" />
+    <span class="font-mono text-[11px] text-slate-500 shrink-0">@Task.Key</span>
+    <span class="text-sm text-slate-100 truncate flex-1">@Task.Title</span>
+    @if (Task.IsBug)
+    {
+        <span class="text-[10px] font-semibold text-red-400 shrink-0">@L["Bug"]</span>
+    }
+    @if (Task.Priority == KanbanTaskPriority.High)
+    {
+        <span class="text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded px-1.5 shrink-0">@L["High"]</span>
+    }
+    <span class="text-[11px] text-slate-500 shrink-0 hidden sm:inline">@Task.Board?.Name</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public KanbanTask Task { get; set; } = null!;
+}
