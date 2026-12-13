@@ -1,0 +1,187 @@
+@page "/time"
+@attribute [Authorize(Policy = nameof(Permission.ViewTimeReport))]
+@inject WorkLogService WorkLogs
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Time"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="mb-4">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Time"]</h1>
+        <p class="text-xs text-slate-500 mt-1">@L["Working time people logged on items, by person and period."]</p>
+    </header>
+
+    <section aria-label="@L["Filters"]" class="flex flex-wrap items-end gap-3 mb-4">
+        <div class="w-52">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Person"]</label>
+            <CustomSelect TValue="int" Value="_personId" ValueChanged="SetPersonAsync" Options="_personOptions" />
+        </div>
+        <div class="w-44">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["From"]</label>
+            <DatePicker Value="_from" ValueChanged="SetFromAsync" />
+        </div>
+        <div class="w-44">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["To"]</label>
+            <DatePicker Value="_to" ValueChanged="SetToAsync" />
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+            @Preset("today", L["Today"])
+            @Preset("week", L["Last 7 days"])
+            @Preset("month", L["This month"])
+            @Preset("last", L["Last month"])
+        </div>
+    </section>
+
+    @if (_report is null)
+    {
+        <div class="flex justify-center items-center h-48">
+            <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-3 gap-3 mb-4">
+            @Tile(L["Total time"], Text(_report.TotalMinutes))
+            @Tile(L["People"], DateHelper.Digits(_report.People.Count))
+            @Tile(L["Entries"], DateHelper.Digits(_report.Rows.Count))
+        </div>
+
+        @if (_report.Rows.Count == 0)
+        {
+            <p class="text-sm text-slate-500 py-10 text-center bg-slate-900 border border-slate-800 rounded-xl">@L["No time logged in this period."]</p>
+        }
+        else
+        {
+            var max = Math.Max(1, _report.People.Max(p => p.Minutes));
+
+            <section aria-labelledby="by-person" class="mb-5">
+                <h2 id="by-person" class="text-sm font-semibold text-slate-100 mb-2">@L["By person"]</h2>
+                <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800/70 overflow-hidden">
+                    @foreach (var person in _report.People)
+                    {
+                        <li>
+                            <button type="button" @onclick="() => SetPersonAsync(person.UserId)" title="@L["Show only this person"]"
+                                    class="w-full flex items-center gap-3 px-3 py-2.5 text-start hover:bg-slate-800/60">
+                                <span class="w-7 h-7 shrink-0 rounded-full bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center justify-center">@(person.Name.FirstOrDefault())</span>
+                                <span class="text-sm text-slate-100 w-36 sm:w-48 truncate">@person.Name</span>
+                                <span class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
+                                    <span class="block h-full rounded-full bg-indigo-500" style="width:@(person.Minutes * 100 / max)%"></span>
+                                </span>
+                                <span class="text-[11px] text-slate-500 shrink-0 hidden sm:inline">@L["Entries: {0}", DateHelper.Digits(person.Entries)]</span>
+                                <span class="text-sm font-semibold text-slate-100 w-20 text-end shrink-0">@Text(person.Minutes)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section aria-labelledby="entries">
+                <h2 id="entries" class="text-sm font-semibold text-slate-100 mb-2">@L["Entries"]</h2>
+                <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800/70 overflow-hidden">
+                    @foreach (var row in _report.Rows)
+                    {
+                        var w = row.Log;
+                        <li class="px-3 py-2.5">
+                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span class="text-xs text-slate-400 w-28 shrink-0">@DateHelper.Format(w.StartedAt, Calendar)</span>
+                                <span class="text-xs text-slate-300 w-24 sm:w-28 shrink-0 truncate">@w.User?.Name</span>
+                                @if (row.CanViewItem)
+                                {
+                                    <ItemLink Task="w.Task!" Class="flex items-center gap-2 min-w-0 basis-full order-last sm:basis-0 sm:order-none sm:flex-1 hover:text-white">
+                                        <TypeIcon Type="w.Task!.Type" Class="w-4 h-4 text-slate-400 shrink-0" />
+                                        <span class="font-mono text-[11px] text-slate-500 shrink-0">@w.Task.Key</span>
+                                        <span class="text-sm text-slate-100 truncate">@w.Task.Title</span>
+                                    </ItemLink>
+                                }
+                                else
+                                {
+                                    <span class="flex items-center gap-2 min-w-0 basis-full order-last sm:basis-0 sm:order-none sm:flex-1 text-sm text-slate-500">
+                                        <span class="font-mono text-[11px] shrink-0">@w.Task!.Key</span>
+                                        <span class="truncate">@L["Private item"]</span>
+                                    </span>
+                                }
+                                <span class="text-xs text-slate-400 shrink-0">@DateHelper.Digits(w.StartedAt.ToString("HH:mm"))–@DateHelper.Digits(w.EndedAt.ToString("HH:mm"))</span>
+                                <span class="text-sm font-semibold text-indigo-400 w-20 text-end shrink-0 ms-auto sm:ms-0">@Text(WorkLogRules.Minutes(w))</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(w.Note))
+                            {
+                                <p class="text-xs text-slate-400 mt-1 break-words">@w.Note</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private TimeSummary? _report;
+    private List<User> _users = [];
+    private int _viewerId;
+    private int _personId;
+    private DateTime? _from, _to;
+    private string _preset = "month";
+
+    private IEnumerable<CustomSelectOption<int>> _personOptions => _users
+        .Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name })
+        .Prepend(new CustomSelectOption<int> { Value = 0, Label = L["Everyone"] });
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _viewerId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _users = await KanbanService.GetUsersAsync();
+        ApplyPreset("month");
+        await LoadAsync();
+    }
+
+    private string Text(int minutes) => WorkLogRules.Text(minutes, (key, args) => L[key, args]);
+
+    private async System.Threading.Tasks.Task LoadAsync()
+    {
+        if (_from is null || _to is null) return;
+        var (from, to) = _from.Value <= _to.Value ? (_from.Value, _to.Value) : (_to.Value, _from.Value);
+        _report = await WorkLogs.GetReportAsync(from, to, _personId == 0 ? null : _personId, _viewerId);
+    }
+
+    private async System.Threading.Tasks.Task SetPersonAsync(int id) { _personId = id; await LoadAsync(); }
+    private async System.Threading.Tasks.Task SetFromAsync(DateTime? d) { _from = d; _preset = ""; await LoadAsync(); }
+    private async System.Threading.Tasks.Task SetToAsync(DateTime? d) { _to = d; _preset = ""; await LoadAsync(); }
+
+    private async System.Threading.Tasks.Task ChoosePresetAsync(string preset)
+    {
+        ApplyPreset(preset);
+        await LoadAsync();
+    }
+
+    private void ApplyPreset(string preset)
+    {
+        var today = DateTime.Today;
+        _preset = preset;
+        (_from, _to) = preset switch
+        {
+            "today" => (today, today),
+            "week" => (today.AddDays(-6), today),
+            "last" => (DateHelper.MonthStart(today, Calendar, -1), DateHelper.MonthStart(today, Calendar).AddDays(-1)),
+            _ => (DateHelper.MonthStart(today, Calendar), today)
+        };
+    }
+
+    private RenderFragment Preset(string key, string label) => __builder =>
+    {
+        <button type="button" @onclick="() => ChoosePresetAsync(key)" aria-pressed="@(_preset == key ? "true" : "false")"
+                class="text-xs font-medium rounded-full border px-3 py-1.5 @(_preset == key ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-300" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500")">@label</button>
+    };
+
+    private RenderFragment Tile(string label, string value) => __builder =>
+    {
+        <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5">
+            <p class="text-xl font-bold text-white">@value</p>
+            <p class="text-xs text-slate-400">@label</p>
+        </div>
+    };
+}

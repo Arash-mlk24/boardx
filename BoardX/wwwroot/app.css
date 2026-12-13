@@ -215,3 +215,7 @@ aside .nav-tip::before, aside .nav-tip::after { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .fade-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+
+/* Native time inputs: dark picker icon and popup in the dark theme, light in the light theme. */
+input[type="time"].time-input { color-scheme: dark; }
+html.light input[type="time"].time-input { color-scheme: light; }

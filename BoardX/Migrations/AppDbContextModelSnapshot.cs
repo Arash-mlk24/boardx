@@ -556,6 +556,40 @@ namespace BoardX.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BoardX.Models.WorkLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EndedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId", "StartedAt");
+
+                    b.ToTable("WorkLogs");
+                });
+
             modelBuilder.Entity("DocumentKanbanTask", b =>
                 {
                     b.Property<int>("DocumentsId")
@@ -755,6 +789,25 @@ namespace BoardX.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BoardX.Models.WorkLog", b =>
+                {
+                    b.HasOne("BoardX.Models.KanbanTask", "Task")
+                        .WithMany("WorkLogs")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("DocumentKanbanTask", b =>
                 {
                     b.HasOne("BoardX.Models.Document", null)
@@ -843,6 +896,8 @@ namespace BoardX.Migrations
                     b.Navigation("MergeRequests");
 
                     b.Navigation("Shares");
+
+                    b.Navigation("WorkLogs");
                 });
 
             modelBuilder.Entity("BoardX.Models.Sprint", b =>

@@ -23,7 +23,9 @@ public enum Permission
     ManageDocs,
     ManageBoards,
     ManageUsers,
-    ManageSettings
+    ManageSettings,
+    LogTime,
+    ViewTimeReport
 }
 
 // Fixed roles in code. Each role is built from another one with inclusions and exclusions, so the
@@ -47,7 +49,7 @@ public static class RoleAccess
         var admin = Derive(Enum.GetValues<Permission>());
 
         // Same as before roles existed: everything except running the installation.
-        var member = Derive(admin, exclude: [Permission.ManageUsers, Permission.ManageSettings, Permission.ManageBoards, Permission.ManageDocs]);
+        var member = Derive(admin, exclude: [Permission.ManageUsers, Permission.ManageSettings, Permission.ManageBoards, Permission.ManageDocs, Permission.ViewTimeReport]);
 
         var productManager = Derive(member, include: [Permission.ManageDocs]);
 

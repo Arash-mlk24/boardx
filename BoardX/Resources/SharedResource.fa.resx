@@ -513,4 +513,33 @@
   <data name="Give the report a title." xml:space="preserve"><value>برای گزارش عنوان بنویسید.</value></data>
   <data name="Describe what happened." xml:space="preserve"><value>شرح دهید چه اتفاقی افتاد.</value></data>
   <data name="Could not save the report." xml:space="preserve"><value>گزارش ذخیره نشد.</value></data>
+  <data name="From" xml:space="preserve"><value>از</value></data>
+  <data name="To" xml:space="preserve"><value>تا</value></data>
+  <data name="Note" xml:space="preserve"><value>یادداشت</value></data>
+  <data name="Log time" xml:space="preserve"><value>ثبت زمان</value></data>
+  <data name="What did you work on? (optional)" xml:space="preserve"><value>روی چه کاری کار کردید؟ (اختیاری)</value></data>
+  <data name="No time logged yet." xml:space="preserve"><value>هنوز زمانی ثبت نشده است.</value></data>
+  <data name="Pick a start and end time." xml:space="preserve"><value>زمان شروع و پایان را انتخاب کنید.</value></data>
+  <data name="The end time must be after the start time." xml:space="preserve"><value>زمان پایان باید بعد از زمان شروع باشد.</value></data>
+  <data name="A time entry has to stay within one day." xml:space="preserve"><value>یک ثبت زمان باید در همان یک روز باشد.</value></data>
+  <data name="The note is too long." xml:space="preserve"><value>یادداشت خیلی طولانی است.</value></data>
+  <data name="You cannot log time on this task." xml:space="preserve"><value>شما نمی‌توانید روی این وظیفه زمان ثبت کنید.</value></data>
+  <data name="You cannot change this entry." xml:space="preserve"><value>شما نمی‌توانید این ثبت را تغییر دهید.</value></data>
+  <data name="{0}h {1}m" xml:space="preserve"><value>{0} ساعت و {1} دقیقه</value></data>
+  <data name="{0}h" xml:space="preserve"><value>{0} ساعت</value></data>
+  <data name="{0}m" xml:space="preserve"><value>{0} دقیقه</value></data>
+  <data name="Working time people logged on items, by person and period." xml:space="preserve"><value>زمان کاری که افراد روی آیتم‌ها ثبت کرده‌اند، به تفکیک فرد و بازه.</value></data>
+  <data name="Person" xml:space="preserve"><value>فرد</value></data>
+  <data name="Everyone" xml:space="preserve"><value>همه</value></data>
+  <data name="Today" xml:space="preserve"><value>امروز</value></data>
+  <data name="Last 7 days" xml:space="preserve"><value>۷ روز گذشته</value></data>
+  <data name="This month" xml:space="preserve"><value>این ماه</value></data>
+  <data name="Last month" xml:space="preserve"><value>ماه گذشته</value></data>
+  <data name="Total time" xml:space="preserve"><value>کل زمان</value></data>
+  <data name="People" xml:space="preserve"><value>افراد</value></data>
+  <data name="Entries" xml:space="preserve"><value>ثبت‌ها</value></data>
+  <data name="No time logged in this period." xml:space="preserve"><value>در این بازه زمانی ثبت نشده است.</value></data>
+  <data name="By person" xml:space="preserve"><value>به تفکیک فرد</value></data>
+  <data name="Show only this person" xml:space="preserve"><value>فقط این فرد را نشان بده</value></data>
+  <data name="Entries: {0}" xml:space="preserve"><value>ثبت‌ها: {0}</value></data>
 </root>

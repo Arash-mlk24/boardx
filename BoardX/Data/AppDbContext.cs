@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Board> Boards => Set<Board>();
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
+    public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
     public DbSet<Label> Labels => Set<Label>();
     public DbSet<MergeRequestLink> MergeRequestLinks => Set<MergeRequestLink>();
@@ -132,6 +133,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .WithMany()
             .HasForeignKey(c => c.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<WorkLog>()
+            .HasOne(w => w.Task)
+            .WithMany(t => t.WorkLogs)
+            .HasForeignKey(w => w.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<WorkLog>()
+            .HasOne(w => w.User)
+            .WithMany()
+            .HasForeignKey(w => w.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<WorkLog>()
+            .HasIndex(w => new { w.UserId, w.StartedAt });
 
         modelBuilder.Entity<User>()
             .Property(u => u.Calendar)

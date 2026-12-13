@@ -28,6 +28,8 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards, and set per-column WIP limits (`Board.WipLimits`, e.g. `InProgress=3`) |
 | `Models/Sprint.cs` / `Helpers/SprintRules.cs` | Sprints (Planned/Active/Closed, points snapshot at close) and their pure rules: point scale, eligibility, default dates, WIP parsing |
 | `Components/Pages/Support.razor` | `/support` (policy `CreateSupport`): structured form that files a Support report (description composed with the template headings, starts in Discovery, assigned to the filer) and a list of visible reports that open in the item panel |
+| `Models/WorkLog.cs` / `Helpers/WorkLogRules.cs` / `Services/WorkLogService.cs` | Time entries per item: wall-clock `StartedAt`/`EndedAt` within one day (no time zone), a note, the author. `WorkLogRules` holds validation, minutes, formatting and per-person totals. The service checks `LogTime` and `CanEdit(user, role)`; only the author changes an entry |
+| `Components/Pages/TimeReport.razor` | `/time` (policy `ViewTimeReport`, admins only): filter by person and From/To, presets follow the user's calendar, per-person totals and entries; private items show only their key |
 | `Components/Pages/Requirements.razor` | `/requirements`: Business → Product → Technical tree with leaf-based progress; private children count but stay unnamed |
 | `Components/Pages/SprintReportPage.razor` | `/sprints/{id}/report`: committed/finished points and an SVG burndown (`SprintRules.BuildBurndown`, fed by the status activity log and `Sprint.ScopeItemIds`) |
 | `Models/Label.cs` | Global coloured labels (`LabelColors` holds the fixed palette and full Tailwind class strings); managed on the Boards page |
@@ -114,6 +116,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Two layers must both allow an action on an item: the private-task sharing rules (`CanView/CanEdit/CanManage(userId)`) and the role (`CanView/CanEdit/CanDelete(userId, role)` on `KanbanTask`). Always use the role overloads.
 - The service never trusts the UI: `KanbanService` reads the actor's role from the database (`RoleOfAsync`), filters `GetTasksAsync`, My work, comments, activity and sprint report by viewable types, and refuses create/edit/delete/move and sprint management the role lacks. Sprint-management methods take `actorId`.
 - Pages are gated with `[Authorize(Policy = nameof(Permission.X))]` (one policy is registered per `Permission`); nav links use `<AuthorizeView Policy="@nameof(Permission.X)">`. Don't use `Roles="Admin"`. A signed-in user without access is sent to `/` by `RedirectToLogin`.
+- `LogTime` (everyone except support agents) and `ViewTimeReport` (admins only) cover the work log; see `WorkLogService`.
 - The cookie's role claim is refreshed from the database on every request (`OnValidatePrincipal`), so a role change applies at once and a deleted user's session ends.
 
 ## Board lists per type
