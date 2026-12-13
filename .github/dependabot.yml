@@ -15,6 +15,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Stay on the .NET LTS line (10); moving to a new major .NET version is a deliberate upgrade, not a bot PR.
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

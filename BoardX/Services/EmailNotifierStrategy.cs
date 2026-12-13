@@ -1,4 +1,5 @@
 using BoardX.Models;
+using MailKit;
 using MailKit.Net.Smtp;
 using MimeKit;
 using MailKit.Security;
@@ -83,7 +84,7 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
             
             await client.ConnectAsync(server, portStr, options);
             await client.AuthenticateAsync(senderEmail, senderPassword);
-            await client.SendAsync(message);
+            await client.SendAsync(new SendRequest(message));
             await client.DisconnectAsync(true);
             
             logger.LogInformation("Email notification sent for task {TaskId}", task.Id);

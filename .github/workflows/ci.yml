@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Explicit bash adds "pipefail", so a failing curl inside a pipe also fails the step.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,7 +23,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -30,6 +35,12 @@ jobs:
       - name: Build
         run: dotnet build BoardX.sln --no-restore -c Release
 
+      - name: Publish includes Blazor's framework script
+        run: |
+          dotnet --version
+          dotnet publish BoardX/BoardX.csproj -c Release -o publish-check --no-restore
+          ls publish-check/wwwroot/_framework/blazor.web*.js
+
       - name: Check for model changes without a migration
         run: |
           dotnet tool install --global dotnet-ef
@@ -39,10 +50,10 @@ jobs:
     name: Docker smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build image
-        run: docker build -t boardx:ci .
+        run: docker build --progress=plain -t boardx:ci .
 
       - name: Start container
         run: |
@@ -51,6 +62,7 @@ jobs:
             -e BOARDX_ADMIN_USERNAME=admin \
             -e BOARDX_ADMIN_PASSWORD=ci-password-123 \
             -e BOARDX_ORG_NAME="CI Test Org" \
+            -e Logging__LogLevel__Microsoft.AspNetCore=Information \
             -v boardx-ci-data:/app/data \
             boardx:ci
 
@@ -65,11 +77,25 @@ jobs:
 
       - name: Check login and Blazor assets
         run: |
-          curl -fs http://localhost:8080/login | grep -q "CI Test Org"
-          curl -fs -o /dev/null http://localhost:8080/_framework/blazor.web.js
+          # Print every status code so a failure shows exactly which request broke.
+          status() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
+          expect() { local code; code=$(status "$1"); echo "$1 -> $code"; [[ "$code" == "$2" ]]; }
+
+          expect http://localhost:8080/login 200
+          page=$(curl -s http://localhost:8080/login)
+          [[ "$page" == *"CI Test Org"* ]] || { echo "org name missing from login page"; exit 1; }
+
+          # The page links Blazor's script by its fingerprinted name (blazor.web.<hash>.js); fetch exactly that.
+          [[ "$page" =~ (_framework/blazor\.web\.[a-z0-9]+\.js) ]] || { echo "no Blazor script link in page"; exit 1; }
+          expect "http://localhost:8080/${BASH_REMATCH[1]}" 200
+
           # Right password logs in (redirect to /), wrong one is rejected (redirect back to login with an error).
-          test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
-          curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login | grep -q "error=1"
+          ok=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)
+          echo "good login -> $ok"
+          test "$ok" = "http://localhost:8080/"
+          bad=$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=wrong' http://localhost:8080/Account/Login)
+          echo "bad login -> $bad"
+          [[ "$bad" == *"error=1"* ]]
 
       - name: Data survives a restart
         run: |
@@ -79,6 +105,12 @@ jobs:
           # No admin variables this time: startup only succeeds because the admin was kept in the volume.
           test "$(curl -s -o /dev/null -w '%{redirect_url}' -d 'username=admin&password=ci-password-123' http://localhost:8080/Account/Login)" = "http://localhost:8080/"
 
-      - name: Show logs on failure
+      - name: Show diagnostics on failure
         if: failure()
-        run: docker logs boardx || true
+        run: |
+          echo "--- script/link tags on /login"
+          curl -s http://localhost:8080/login | grep -oE '<(script|link)[^>]*>' || true
+          echo "--- files in /app (static assets + manifest)"
+          docker run --rm --entrypoint sh boardx:ci -c 'ls -la /app | grep -iE "staticwebassets|wwwroot|BoardX"; ls /app/wwwroot; ls /app/wwwroot/_framework 2>&1 | head -20' || true
+          echo "--- container log"
+          docker logs boardx || true
