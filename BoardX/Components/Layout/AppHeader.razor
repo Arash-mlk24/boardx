@@ -1,0 +1,186 @@
+@using System.Globalization
+@implements IDisposable
+@inject NavigationManager Nav
+@inject KanbanService KanbanService
+@inject AvatarCatalog Avatars
+@inject AuthenticationStateProvider AuthStateProvider
+
+<header id="app-header" class="relative z-[47] h-14 shrink-0 flex items-center gap-3 px-3 md:px-5 bg-slate-900 border-b border-slate-800/60">
+    <a href="" class="md:hidden flex items-center gap-2 min-w-0" aria-label="@L["My work"]">
+        <span class="flex items-center justify-center w-8 h-8 shrink-0 shrink-0">
+            <img src="logo.png" alt="" class="w-8 h-8 object-contain" />
+        </span>
+        <span class="text-sm font-bold text-slate-100 truncate">@AppOptions.OrganizationName</span>
+    </a>
+
+    <span class="flex-1"></span>
+
+    <AuthorizeView>
+        <Authorized>
+            @{
+                var name = context.User.FindFirst("DisplayName")?.Value ?? context.User.Identity?.Name ?? "";
+                var username = context.User.Identity?.Name ?? "";
+                var role = context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Member";
+                var initial = (name.FirstOrDefault() == default ? 'U' : name.First()).ToString().ToUpper();
+                var theme = Localization.UserPreferences.NormalizeTheme(context.User.FindFirst("Theme")?.Value);
+                var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == Localization.AppCultures.Persian ? Localization.AppCultures.Persian : Localization.AppCultures.English;
+                var avatarUrl = Avatars.UrlFor(_avatar);
+            }
+            @* Opens on hover, and on focus so it also works from the keyboard and on touch screens. *@
+            <div id="profile-menu" class="group relative">
+                <button type="button" aria-haspopup="true"
+                        class="flex items-center gap-2 rounded-full ps-1 pe-2.5 py-1 hover:bg-slate-800/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 transition-colors">
+                    @if (avatarUrl is not null)
+                    {
+                        <img src="@avatarUrl" alt="" class="w-8 h-8 rounded-full object-cover" />
+                    }
+                    else
+                    {
+                        <span class="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-400 text-sm font-bold flex items-center justify-center">@initial</span>
+                    }
+                    <span class="hidden sm:block text-sm font-medium text-slate-200 max-w-[10rem] truncate">@name</span>
+                    <svg class="hidden sm:block w-4 h-4 text-slate-500 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <div class="absolute end-0 top-full pt-2 w-[19rem] invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition duration-150 z-10">
+                    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden">
+                        <div class="flex items-start gap-3 p-4">
+                            <div class="relative shrink-0">
+                                @if (avatarUrl is not null)
+                                {
+                                    <img src="@avatarUrl" alt="" class="w-14 h-14 rounded-full object-cover" />
+                                }
+                                else
+                                {
+                                    <span class="w-14 h-14 rounded-full bg-indigo-500/20 text-indigo-400 text-xl font-bold flex items-center justify-center">@initial</span>
+                                }
+                                <button type="button" @onclick="OpenPicker" title="@L["Change picture"]" aria-label="@L["Change picture"]"
+                                        class="absolute -bottom-1 -end-1 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-500 text-onaccent border-2 border-slate-900 flex items-center justify-center">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                </button>
+                            </div>
+                            <div class="min-w-0 flex-1 pt-0.5">
+                                <p class="text-sm font-semibold text-white truncate">@name</p>
+                                <p class="text-xs text-slate-400 truncate">@@@username</p>
+                            </div>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider rounded-md px-2 py-1 bg-indigo-500/15 text-indigo-400 shrink-0">@L[role]</span>
+                        </div>
+
+                        <div class="px-4 py-3 border-t border-slate-800 flex flex-col gap-3">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">@L["Preferences"]</p>
+                            @Segmented(L["Language"], "language", language, [(Localization.AppCultures.English, "English"), (Localization.AppCultures.Persian, "فارسی")])
+                            @Segmented(L["Calendar"], "calendar", Calendar.ToString(), [(nameof(CalendarType.Gregorian), L["Gregorian"]), (nameof(CalendarType.Jalali), L["Jalali"])])
+                            @Segmented(L["Theme"], "theme", theme, [(Localization.UserPreferences.DarkTheme, L["Dark"]), (Localization.UserPreferences.LightTheme, L["Light"])])
+                            <form method="post" action="Account/Preferences" data-enhance="false">
+                                <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                                <input type="hidden" name="language" value="@(_user?.Language ?? "")" />
+                                <input type="hidden" name="calendar" value="@(_user?.Calendar?.ToString() ?? "")" />
+                                <input type="hidden" name="theme" value="@(_user?.Theme ?? "")" />
+                                <button type="submit" name="showTour" value="true" class="text-xs font-medium text-slate-400 hover:text-indigo-300">@L["Show the tour again"]</button>
+                            </form>
+                        </div>
+
+                        <div class="p-2 border-t border-slate-800">
+                            <form method="post" action="Account/Logout">
+                                <button type="submit" class="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-rose-400 hover:bg-rose-500/10">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                                    @L["Logout"]
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Authorized>
+    </AuthorizeView>
+</header>
+
+@if (_picking)
+{
+    <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @onclick="() => _picking = false">
+        <div role="dialog" aria-modal="true" aria-labelledby="avatar-dialog-title" @onclick:stopPropagation="true"
+             class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl">
+            <div class="px-5 pt-5 pb-3">
+                <h2 id="avatar-dialog-title" class="text-lg font-semibold text-white">@L["Choose your picture"]</h2>
+                <p class="text-xs text-slate-400 mt-0.5">@L["Everyone sees this next to your name."]</p>
+            </div>
+            <div class="px-5 pb-4 grid grid-cols-5 gap-3 max-h-[60vh] overflow-y-auto custom-scrollbar" role="radiogroup" aria-label="@L["Choose your picture"]">
+                <button type="button" role="radio" aria-checked="@(_choice is null ? "true" : "false")" @onclick="() => _choice = null" title="@L["Use my initial"]"
+                        class="aspect-square rounded-full bg-indigo-500/20 text-indigo-400 text-lg font-bold flex items-center justify-center @Ring(_choice is null)">@_initialOfUser</button>
+                @foreach (var id in AvatarCatalog.Ids)
+                {
+                    var url = Avatars.UrlFor(id);
+                    if (url is null) continue;
+                    <button type="button" role="radio" aria-checked="@(_choice == id ? "true" : "false")" @onclick="() => _choice = id" aria-label="@L["Picture {0}", id]"
+                            class="aspect-square rounded-full overflow-hidden @Ring(_choice == id)">
+                        <img src="@url" alt="" class="w-full h-full object-cover" loading="lazy" />
+                    </button>
+                }
+            </div>
+            <div class="flex justify-end gap-2 px-5 py-3 border-t border-slate-800">
+                <button type="button" @onclick="() => _picking = false" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
+                <button type="button" @onclick="SaveAvatarAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Save"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private User? _user;
+    private string? _avatar;
+    private string? _choice;
+    private string _initialOfUser = "U";
+    private bool _picking;
+
+    // Each option is its own tiny form so the page reloads with the new cookie; the other two settings ride along unchanged.
+    private RenderFragment Segmented(string label, string field, string current, (string Value, string Label)[] options) => __builder =>
+    {
+        <form method="post" action="Account/Preferences" data-enhance="false" class="flex items-center gap-3">
+            <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+            @if (field != "language") { <input type="hidden" name="language" value="@(_user?.Language ?? "")" /> }
+            @if (field != "calendar") { <input type="hidden" name="calendar" value="@(_user?.Calendar?.ToString() ?? "")" /> }
+            @if (field != "theme") { <input type="hidden" name="theme" value="@(_user?.Theme ?? "")" /> }
+            <span class="text-xs text-slate-400 w-16 shrink-0">@label</span>
+            <span class="flex-1 flex p-0.5 rounded-lg bg-slate-800" role="radiogroup" aria-label="@label">
+                @foreach (var (value, text) in options)
+                {
+                    var on = value == current;
+                    <button type="submit" name="@field" value="@value" role="radio" aria-checked="@(on ? "true" : "false")"
+                            class="flex-1 text-xs font-medium rounded-md py-1.5 transition-colors @(on ? "bg-indigo-600 text-onaccent" : "text-slate-300 hover:text-white")">@text</button>
+                }
+            </span>
+        </form>
+    };
+
+    private string ReturnUrl => "/" + Nav.ToBaseRelativePath(Nav.Uri);
+
+    private static string Ring(bool on) => on ? "ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-900" : "opacity-80 hover:opacity-100 hover:ring-2 hover:ring-slate-600";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (auth.User.Identity?.Name is { } username) _user = await KanbanService.GetUserByUsernameAsync(username);
+        _avatar = _user?.Avatar;
+        var display = auth.User.FindFirst("DisplayName")?.Value ?? "";
+        _initialOfUser = (display.FirstOrDefault() == default ? 'U' : display.First()).ToString().ToUpper();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void OpenPicker()
+    {
+        _choice = _avatar;
+        _picking = true;
+    }
+
+    private async Task SaveAvatarAsync()
+    {
+        if (_user is not null && await KanbanService.SetAvatarAsync(_user.Id, _choice)) _avatar = _choice;
+        _picking = false;
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

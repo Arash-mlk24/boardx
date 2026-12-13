@@ -6,151 +6,194 @@
 
 <PageTitle>@L["Boards"] - @AppOptions.OrganizationName</PageTitle>
 
-<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4">
-    <header class="flex items-center justify-between mb-4">
-        <div>
-            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Boards"]</h1>
-            <p class="text-xs text-slate-400">@L["Each board has its own items, sprints and key prefix."]</p>
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-4 md:px-6 md:py-6">
+    <header class="flex flex-wrap items-end gap-3 mb-6">
+        <div class="me-auto">
+            <h1 class="text-2xl font-bold text-white tracking-tight">@L["Boards"]</h1>
+            <p class="text-sm text-slate-400 mt-0.5">@L["Each board has its own items, sprints and key prefix."]</p>
         </div>
         <button type="button" @onclick="StartNew"
-                class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">@L["New board"]</button>
+                class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3.5 py-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+            @L["New board"]
+        </button>
     </header>
 
-    @if (_editing is not null)
-    {
-        <div class="max-w-xl mb-5 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
-            <div class="grid grid-cols-3 gap-3">
-                <div class="col-span-2">
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
-                    <input type="text" @bind="_editing.Name" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
-                </div>
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+        <section class="xl:col-span-2" aria-label="@L["Boards"]">
+            <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @foreach (var board in _boards)
+                {
+                    var wip = SprintRules.ParseWipLimits(board.WipLimits).Count;
+                    <li class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 hover:border-slate-700 transition-colors @(board.IsArchived ? "opacity-60" : "")">
+                        <div class="flex items-start gap-3">
+                            <span class="shrink-0 w-12 h-12 rounded-xl bg-indigo-500/15 text-indigo-300 font-mono text-sm font-bold flex items-center justify-center">@board.KeyPrefix</span>
+                            <div class="min-w-0 flex-1">
+                                <a href="@($"board?board={board.Id}")" class="block text-base font-semibold text-white hover:text-indigo-300 truncate">@board.Name</a>
+                                <p class="text-xs text-slate-400 line-clamp-2 min-h-[2rem]">@(string.IsNullOrWhiteSpace(board.Description) ? L["No description"] : board.Description)</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                            @if (board.IsArchived)
+                            {
+                                <span class="rounded-full px-2 py-0.5 bg-slate-700/60 text-slate-300">@L["Archived"]</span>
+                            }
+                            @if (board.GitLabSecret.Length > 0)
+                            {
+                                <span class="rounded-full px-2 py-0.5 bg-emerald-500/15 text-emerald-400">GitLab</span>
+                            }
+                            @if (wip > 0)
+                            {
+                                <span class="rounded-full px-2 py-0.5 bg-amber-500/15 text-amber-400">@L["WIP limits"]</span>
+                            }
+                        </div>
+                        <div class="flex items-center gap-2 pt-3 border-t border-slate-800 mt-auto">
+                            <a href="@($"board?board={board.Id}")" class="text-sm font-medium text-indigo-400 hover:text-indigo-300 me-auto">@L["Open board"]</a>
+                            <button type="button" @onclick="() => Edit(board)" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1">@L["Edit"]</button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section id="labels" class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+            <h2 class="text-base font-semibold text-white">@L["Labels"]</h2>
+            <p class="text-xs text-slate-400 mt-0.5 mb-4">@L["Labels are shared by every board. Use them for things types don't cover, such as a customer or a release."]</p>
+
+            <div class="flex flex-col gap-3 pb-4 mb-4 border-b border-slate-800">
                 <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Key prefix"]</label>
-                    <input type="text" @bind="_editing.KeyPrefix" maxlength="6" placeholder="APP" class="w-full bg-slate-800 border border-slate-700 text-sm font-mono uppercase rounded-lg px-2.5 py-1.5" />
+                    <label for="label-name" class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
+                    <input id="label-name" type="text" @bind="_label.Name" maxlength="40" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
                 </div>
+                <div class="flex gap-1.5" role="radiogroup" aria-label="@L["Colour"]">
+                    @foreach (var color in LabelColors.All)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_label.Color == color ? "true" : "false")" aria-label="@L[color]" @onclick="() => _label.Color = color"
+                                class="w-7 h-7 rounded-full @LabelColors.Classes(color) @(_label.Color == color ? "ring-2 ring-offset-2 ring-offset-slate-900 ring-indigo-400" : "")"></button>
+                    }
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" @onclick="SaveLabelAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3.5 py-1.5">@(_label.Id == 0 ? L["Add label"] : L["Save"])</button>
+                    @if (_label.Id != 0)
+                    {
+                        <button type="button" @onclick="() => _label = new Label()" class="text-sm text-slate-300 hover:text-white px-2 py-1.5">@L["Cancel"]</button>
+                    }
+                </div>
+                @if (_labelError is not null)
+                {
+                    <p class="text-sm text-red-400">@_labelError</p>
+                }
             </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Description"]</label>
-                <input type="text" @bind="_editing.Description" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
-            </div>
-            @if (_editing.Id != 0)
+
+            @if (_labels.Count == 0)
             {
-                <label class="flex items-center gap-2 text-sm text-slate-200">
-                    <input type="checkbox" @bind="_editing.IsArchived" class="w-4 h-4 accent-indigo-500" />
-                    @L["Archived (hidden from the board switcher)"]
-                </label>
-                <p class="text-[11px] text-slate-500">@L["Changing the key prefix renames every key on this board."]</p>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Work-in-progress limits (optional)"]</label>
-                    <div class="grid grid-cols-4 gap-2">
-                        @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
+                <p class="text-sm text-slate-500">@L["No labels yet. Admins add them on the Boards page."]</p>
+            }
+            <div class="flex flex-wrap gap-2">
+                @foreach (var label in _labels)
+                {
+                    <span class="flex items-center gap-1.5 text-xs font-semibold rounded-full ps-2.5 pe-1 py-0.5 @LabelColors.Classes(label.Color)">
+                        @label.Name
+                        <button type="button" @onclick="() => { _label = new Label { Id = label.Id, Name = label.Name, Color = label.Color }; _labelError = null; }" class="opacity-70 hover:opacity-100" aria-label="@L["Edit"]"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                        <button type="button" @onclick="() => _deletingLabel = label" class="opacity-70 hover:opacity-100" aria-label="@L["Delete"]"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                    </span>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@if (_editing is not null)
+{
+    <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @onclick="() => _editing = null">
+        <div role="dialog" aria-modal="true" aria-labelledby="board-dialog-title" @onclick:stopPropagation="true"
+             class="w-full max-w-2xl max-h-[90vh] flex flex-col bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl">
+            <div class="px-5 pt-5 pb-3 shrink-0">
+                <h2 id="board-dialog-title" class="text-lg font-semibold text-white">@(_editing.Id == 0 ? L["New board"] : L["Edit board"])</h2>
+            </div>
+            <div class="px-5 pb-4 overflow-y-auto custom-scrollbar flex flex-col gap-6">
+                <PanelSection Title="@L["General"]" Icon="M4 6h16M4 12h16M4 18h7">
+                    <div class="flex flex-col gap-3">
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="col-span-2">
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
+                                <input type="text" @bind="_editing.Name" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-2" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Key prefix"]</label>
+                                <input type="text" @bind="_editing.KeyPrefix" maxlength="6" placeholder="APP" class="w-full bg-slate-800 border border-slate-700 text-sm font-mono uppercase rounded-lg px-2.5 py-2" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Description"]</label>
+                            <input type="text" @bind="_editing.Description" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-2" />
+                        </div>
+                        @if (_editing.Id != 0)
                         {
-                            <label class="text-[11px] text-slate-400">
-                                @L[StatusLabels.For(status)]
-                                <input type="number" min="0" max="99" value="@(_wip.TryGetValue(status, out var v) ? v : null)"
-                                       @onchange="e => SetWip(status, e.Value?.ToString())"
-                                       class="mt-0.5 w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2 py-1" />
+                            <p class="text-[11px] text-slate-500">@L["Changing the key prefix renames every key on this board."]</p>
+                            <label class="flex items-center gap-2 text-sm text-slate-200">
+                                <input type="checkbox" @bind="_editing.IsArchived" class="w-4 h-4 accent-indigo-500" />
+                                @L["Archived (hidden from the board switcher)"]
                             </label>
                         }
                     </div>
-                    <p class="text-[11px] text-slate-500 mt-1">@L["A soft limit: the column header turns amber when it has more items. Leave empty for no limit."]</p>
-                </div>
-                <div id="gitlab" class="border-t border-slate-800 pt-3">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-medium text-slate-400 me-auto">@L["GitLab / HamGit"]</span>
-                        <span class="text-[11px] font-semibold @(_gitLabConnected ? "text-emerald-400" : "text-slate-500")">@(_gitLabConnected ? L["Connected"] : L["Not connected"])</span>
-                    </div>
-                    <p class="text-[11px] text-slate-500 mt-1">@L["Merge requests that mention a key such as {0}-12 in their title, branch or description are linked to the item. Opening one moves the item to Review, merging it moves it to Done.", _editing.KeyPrefix]</p>
-                    @if (_newSecret is not null)
-                    {
-                        <div class="mt-2 bg-slate-800/60 rounded-lg p-3 text-xs text-slate-300 space-y-2">
-                            <p>@L["In your GitLab project, open Settings → Webhooks and add:"]</p>
-                            <p><span class="text-slate-500">@L["URL"]:</span> <code class="break-all text-slate-100 select-all">@WebhookUrl</code></p>
-                            <p><span class="text-slate-500">@L["Secret token"]:</span> <code class="break-all text-slate-100 select-all">@_newSecret</code></p>
-                            <p>@L["Tick Merge request events and Pipeline events. The secret is shown only now; create a new one if it is lost."]</p>
-                            <p class="text-slate-500">@L["Optional: under Settings → Integrations → Custom issue tracker, set the issue URL to {0} so keys in GitLab link back here.", Nav.BaseUri + "i/:id"]</p>
+                </PanelSection>
+
+                @if (_editing.Id != 0)
+                {
+                    <PanelSection Title="@L["Work-in-progress limits (optional)"]" Icon="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
+                            {
+                                <label class="text-[11px] font-medium text-slate-400">
+                                    @L[StatusLabels.For(status)]
+                                    <input type="number" min="0" max="99" value="@(_wip.TryGetValue(status, out var v) ? v : null)"
+                                           @onchange="e => SetWip(status, e.Value?.ToString())"
+                                           class="mt-1 w-full bg-slate-800 border border-slate-700 text-sm text-slate-100 rounded-lg px-2 py-1.5" />
+                                </label>
+                            }
                         </div>
-                    }
-                    <div class="flex gap-2 mt-2">
-                        <button type="button" @onclick="CreateSecretAsync" class="text-xs font-medium text-indigo-400 hover:underline">@(_gitLabConnected ? L["Create a new secret"] : L["Connect"])</button>
-                        @if (_gitLabConnected)
-                        {
-                            <button type="button" @onclick="DisconnectAsync" class="text-xs font-medium text-slate-400 hover:text-red-400">@L["Disconnect"]</button>
-                        }
-                    </div>
-                    <p class="text-[11px] text-slate-500 mt-1">@L["This BoardX server must be reachable from the GitLab server."]</p>
-                </div>
-            }
-            @if (_error is not null)
-            {
-                <p class="text-sm text-red-400">@_error</p>
-            }
-            <div class="flex justify-end gap-2">
+                        <p class="text-[11px] text-slate-500 mt-2">@L["A soft limit: the column header turns amber when it has more items. Leave empty for no limit."]</p>
+                    </PanelSection>
+
+                    <PanelSection id="gitlab" Title="@L["GitLab / HamGit"]" Icon="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1">
+                        <Aside><span class="text-[11px] font-semibold @(_gitLabConnected ? "text-emerald-400" : "text-slate-500")">@(_gitLabConnected ? L["Connected"] : L["Not connected"])</span></Aside>
+                        <ChildContent>
+                            <p class="text-xs text-slate-400">@L["Merge requests that mention a key such as {0}-12 in their title, branch or description are linked to the item. Opening one moves the item to Review, merging it moves it to Done.", _editing.KeyPrefix]</p>
+                            @if (_newSecret is not null)
+                            {
+                                <div class="mt-3 bg-slate-800/60 rounded-lg p-3 text-xs text-slate-300 space-y-2">
+                                    <p>@L["In your GitLab project, open Settings → Webhooks and add:"]</p>
+                                    <p><span class="text-slate-500">@L["URL"]:</span> <code class="break-all text-slate-100 select-all">@WebhookUrl</code></p>
+                                    <p><span class="text-slate-500">@L["Secret token"]:</span> <code class="break-all text-slate-100 select-all">@_newSecret</code></p>
+                                    <p>@L["Tick Merge request events and Pipeline events. The secret is shown only now; create a new one if it is lost."]</p>
+                                    <p class="text-slate-500">@L["Optional: under Settings → Integrations → Custom issue tracker, set the issue URL to {0} so keys in GitLab link back here.", Nav.BaseUri + "i/:id"]</p>
+                                </div>
+                            }
+                            <div class="flex gap-2 mt-3">
+                                <button type="button" @onclick="CreateSecretAsync" class="text-xs font-semibold text-indigo-400 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1.5">@(_gitLabConnected ? L["Create a new secret"] : L["Connect"])</button>
+                                @if (_gitLabConnected)
+                                {
+                                    <button type="button" @onclick="DisconnectAsync" class="text-xs font-semibold text-slate-400 hover:text-red-400 px-2 py-1.5">@L["Disconnect"]</button>
+                                }
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-2">@L["This BoardX server must be reachable from the GitLab server."]</p>
+                        </ChildContent>
+                    </PanelSection>
+                }
+
+                @if (_error is not null)
+                {
+                    <p class="text-sm text-red-400">@_error</p>
+                }
+            </div>
+            <div class="flex justify-end gap-2 px-5 py-3 border-t border-slate-800 shrink-0">
                 <button type="button" @onclick="() => _editing = null" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
-                <button type="button" @onclick="SaveAsync" class="bg-blue-600 hover:bg-blue-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Save"]</button>
+                <button type="button" @onclick="SaveAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Save"]</button>
             </div>
         </div>
-    }
-
-    <ul class="max-w-xl flex flex-col gap-2">
-        @foreach (var board in _boards)
-        {
-            <li class="flex items-center gap-3 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2 @(board.IsArchived ? "opacity-50" : "")">
-                <span class="font-mono text-xs font-semibold text-slate-400 w-14">@board.KeyPrefix</span>
-                <div class="flex-1 min-w-0">
-                    <a href="@($"board?board={board.Id}")"
-                       class="text-sm font-medium text-slate-100 hover:text-indigo-300">@board.Name</a>
-                    @if (!string.IsNullOrWhiteSpace(board.Description))
-                    {
-                        <p class="text-xs text-slate-500 truncate">@board.Description</p>
-                    }
-                </div>
-                @if (board.IsArchived)
-                {
-                    <span class="text-[10px] text-slate-500">@L["Archived"]</span>
-                }
-                <button type="button" @onclick="() => Edit(board)" class="text-xs text-slate-400 hover:text-slate-100">@L["Edit"]</button>
-            </li>
-        }
-    </ul>
-
-    <section id="labels" class="max-w-xl mt-8">
-        <h2 class="text-sm font-semibold text-slate-100">@L["Labels"]</h2>
-        <p class="text-xs text-slate-500 mb-3">@L["Labels are shared by every board. Use them for things types don't cover, such as a customer or a release."]</p>
-        <div class="flex flex-wrap items-end gap-2 mb-3">
-            <div class="flex-1 min-w-[10rem]">
-                <label for="label-name" class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
-                <input id="label-name" type="text" @bind="_label.Name" maxlength="40" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
-            </div>
-            <div class="flex gap-1" role="radiogroup" aria-label="@L["Colour"]">
-                @foreach (var color in LabelColors.All)
-                {
-                    <button type="button" role="radio" aria-checked="@(_label.Color == color ? "true" : "false")" aria-label="@L[color]" @onclick="() => _label.Color = color"
-                            class="w-7 h-7 rounded-full @LabelColors.Classes(color) @(_label.Color == color ? "ring-2 ring-indigo-400" : "")"></button>
-                }
-            </div>
-            <button type="button" @onclick="SaveLabelAsync" class="bg-blue-600 hover:bg-blue-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">@(_label.Id == 0 ? L["Add label"] : L["Save"])</button>
-            @if (_label.Id != 0)
-            {
-                <button type="button" @onclick="() => _label = new Label()" class="text-sm text-slate-300 hover:text-white px-2 py-1.5">@L["Cancel"]</button>
-            }
-        </div>
-        @if (_labelError is not null)
-        {
-            <p class="text-sm text-red-400 mb-2">@_labelError</p>
-        }
-        <div class="flex flex-wrap gap-2">
-            @foreach (var label in _labels)
-            {
-                <span class="flex items-center gap-1.5 text-xs font-semibold rounded-full ps-2.5 pe-1 py-0.5 @LabelColors.Classes(label.Color)">
-                    @label.Name
-                    <button type="button" @onclick="() => { _label = new Label { Id = label.Id, Name = label.Name, Color = label.Color }; _labelError = null; }" class="opacity-70 hover:opacity-100" aria-label="@L["Edit"]">✎</button>
-                    <button type="button" @onclick="() => _deletingLabel = label" class="opacity-70 hover:opacity-100" aria-label="@L["Delete"]">×</button>
-                </span>
-            }
-        </div>
-    </section>
-</div>
+    </div>
+}
 
 <ConfirmDialog IsOpen="_deletingLabel is not null"
                Message="@L["Remove the label {0} from every item?", _deletingLabel?.Name ?? ""]"

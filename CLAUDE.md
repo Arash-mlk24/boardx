@@ -52,11 +52,12 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/Shared/TaskModal.razor` | Item side panel (add/edit, children, comments, activity); wide view for long specs |
 | `Components/Shared/ConfirmDialog.razor` | Shared delete-confirmation modal, reused by task/folder/document deletion |
 | `Components/App.razor` | Root HTML shell; loads Tailwind CDN, strips Bootstrap |
+| `Components/Layout/AppHeader.razor` | Layout header: profile card (opens on hover/focus) with language, calendar and theme switches (each posts to `POST /Account/Preferences`), tour replay, logout, and the avatar picker modal. There is no preferences page |
+| `Services/AvatarCatalog.cs` + `wwwroot/avatars/` | 20 selectable pictures `avatar-01`…`avatar-20` (png/webp/jpg/svg, first found wins; placeholders are svg). `User.Avatar` holds the id |
 | `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
 | `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
 | `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
 | `Configuration/BoardXOptions.cs` | All runtime config, read from `BOARDX_*` env vars (admin credentials, org name, data path). Injected as a singleton; available in every component as `AppOptions` (`_Imports.razor`) |
-| `Components/Pages/Preferences.razor` | Per-user language, calendar and theme, plus "show the tour again"; posts to `POST /Account/Preferences`, which re-issues the login cookie |
 | `Helpers/DateHelper.cs` / `Components/Shared/DatePicker.razor` | Calendar-aware date display and picking (Gregorian/Jalali) with localized month/day names |
 | `Configuration/AdminBootstrapper.cs` | Creates the `IsBootstrapAdmin` user on first start from env vars; `BOARDX_ADMIN_RESET=true` resets its credentials |
 

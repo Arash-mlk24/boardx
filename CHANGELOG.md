@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Item panel opens in place on every page with a slide animation; click outside to close.
+- Profile card in a new top header: avatar picker (20 pictures), language, calendar and theme switches, tour replay and logout.
+- Clickable summary tiles on My work, a redesigned Sprints page with inline estimates, and a filter popover on the board.
+- New logo and favicon; collapsed sidebar icons show tooltips.
 - Requirements page: a tree of business requirements, product items and technical tasks with progress bars.
 - Sprint report with committed and finished points and a burndown chart.
 - Coloured labels (managed on the Boards page), label filter and search, and blocked-by links with a red Blocked marker on cards.
@@ -24,10 +28,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Discipline and bug flag on technical tasks; a warning before marking a product item Done with unchecked acceptance criteria.
 - My work home page (`/`): your items by status, requirements with child progress, due soon and overdue, mentions, and changes by others since your last visit. The board moved to `/board`.
 - Items open in a side panel (wide view for long specs) with comments; `@username` mentions are suggested while typing and listed on My work.
-- Light theme, chosen per user in Preferences alongside language and calendar.
+- Light theme, chosen per user in the profile card alongside language and calendar.
 - Quieter cards: priority only when High, a date only when due within 3 days.
 - Quick filters on the board: Mine, Bugs, Due soon or overdue, discipline, and Clear filters.
-- First-login tour that shows the main screens without changing anything; replay it from Preferences.
+- First-login tour that shows the main screens without changing anything; replay it from the profile card.
+
+### Changed
+- The Preferences page is gone; its settings live in the profile card.
+- Light theme has real contrast: grey page, white cards, visible borders. Sidebar and header are white.
+- Boards page redesigned as cards with an edit dialog.
+- Content now grows to fill the page when the sidebar collapses.
 
 ## [0.1.0] - 2026-12-13
 

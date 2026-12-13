@@ -637,6 +637,20 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return TaskSaveResult.Ok(task.Id);
     }
 
+    public async Task<TaskSaveResult> SetTaskEstimateAsync(int taskId, int? estimate, int actorId)
+    {
+        if (estimate is not null && !SprintRules.IsValidEstimate(estimate)) return TaskSaveResult.Fail("Estimates use 1, 2, 3, 5 or 8 points.");
+        await using var db = await factory.CreateDbContextAsync();
+        var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null || !task.CanEdit(actorId)) return TaskSaveResult.Fail("You cannot edit this task.");
+        if (task.Estimate == estimate) return TaskSaveResult.Ok(task.Id);
+
+        Log(db, task.Id, actorId, ActivityKinds.Estimate, task.Estimate?.ToString(), estimate?.ToString());
+        task.Estimate = estimate;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(task.Id);
+    }
+
     public async Task<TaskSaveResult> StartSprintAsync(int sprintId)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -910,6 +924,13 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         return await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+    }
+
+    public async Task<bool> SetAvatarAsync(int userId, string? avatar)
+    {
+        if (avatar is not null && !AvatarCatalog.Ids.Contains(avatar)) return false;
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Avatar, avatar)) > 0;
     }
 
     public async Task CreateUserAsync(User user)

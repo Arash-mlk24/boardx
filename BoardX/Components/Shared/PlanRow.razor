@@ -1,26 +1,78 @@
-<div class="flex items-center gap-2 px-3 py-2 @(CanMove ? "cursor-grab" : "")" draggable="@(CanMove ? "true" : "false")" @ondragstart="OnDragStart">
-    <TypeIcon Type="Task.Type" Class="w-3.5 h-3.5 text-slate-400 shrink-0" />
-    <span class="font-mono text-[11px] text-slate-500 shrink-0">@Task.Key</span>
-    <a href="@Components.Pages.MyWork.Link(Task)" class="text-sm text-slate-100 truncate flex-1 hover:underline">@Task.Title</a>
-    @if (Task.Status != KanbanTaskStatus.ToDo)
-    {
-        <span class="text-[10px] text-slate-400 shrink-0">@L[StatusLabels.For(Task.Status)]</span>
-    }
-    <span class="text-[11px] font-semibold rounded px-1.5 shrink-0 @(Task.Estimate is null ? "text-slate-500 border border-dashed border-slate-700" : "text-slate-200 bg-slate-800 border border-slate-700")"
-          title="@L["Story points"]">@(Task.Estimate is { } e ? DateHelper.Digits(e) : "–")</span>
+<div class="group flex items-center gap-2 px-3 py-2 hover:bg-slate-800/40 @(CanMove ? "cursor-grab active:cursor-grabbing" : "")"
+     draggable="@(CanMove ? "true" : "false")" @ondragstart="OnDragStart">
     @if (CanMove)
     {
-        <button type="button" @onclick="OnMove" aria-label="@(Direction > 0 ? L["Add to sprint"] : L["Move to backlog"])"
-                class="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">
+        <svg class="w-3.5 h-3.5 text-slate-600 group-hover:text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"></path></svg>
+    }
+    <TypeIcon Type="Task.Type" Class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+    <span class="font-mono text-[11px] text-slate-500 shrink-0">@Task.Key</span>
+    <ItemLink Task="Task" OnChanged="OnChanged" Class="text-sm text-slate-100 truncate flex-1 min-w-0 hover:text-indigo-300">@Task.Title</ItemLink>
+    @if (Task.IsBlocked)
+    {
+        <span class="text-[10px] font-bold uppercase text-red-400 shrink-0">@L["Blocked"]</span>
+    }
+    @if (Task.Priority == KanbanTaskPriority.High)
+    {
+        <span class="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" title="@L["High"]"></span>
+    }
+    @if (Task.Status != KanbanTaskStatus.ToDo)
+    {
+        <span class="text-[10px] font-medium shrink-0 @StatusText">@L[StatusLabels.For(Task.Status)]</span>
+    }
+    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 bg-slate-700 text-slate-200" title="@Task.User?.Name">@(Task.User?.Name is { Length: > 0 } n ? n[0] : '?')</span>
+
+    <span class="relative shrink-0">
+        <button type="button" @onclick="() => _picking = !_picking" disabled="@(!CanEdit)" aria-haspopup="true" aria-expanded="@(_picking ? "true" : "false")"
+                title="@L["Story points"]"
+                class="min-w-[1.75rem] text-[11px] font-semibold rounded-md px-1.5 py-0.5 @(Task.Estimate is null ? "text-slate-500 border border-dashed border-slate-600 hover:border-slate-400" : "text-slate-100 bg-slate-800 border border-slate-700 hover:border-slate-500")">
+            @(Task.Estimate is { } e ? DateHelper.Digits(e) : "?")
+        </button>
+        @if (_picking)
+        {
+            <span class="absolute z-30 top-full mt-1 end-0 flex gap-1 bg-slate-900 border border-slate-700 rounded-lg shadow-xl p-1.5" role="menu">
+                @foreach (var p in SprintRules.Points)
+                {
+                    <button type="button" role="menuitem" @onclick="() => PickAsync(p)"
+                            class="w-7 h-7 rounded-md text-xs font-semibold @(Task.Estimate == p ? "bg-indigo-600 text-onaccent" : "bg-slate-800 text-slate-200 hover:bg-slate-700")">@DateHelper.Digits(p)</button>
+                }
+                <button type="button" role="menuitem" @onclick="() => PickAsync(null)" title="@L["Not estimated"]"
+                        class="w-7 h-7 rounded-md text-xs text-slate-400 bg-slate-800 hover:bg-slate-700">–</button>
+            </span>
+        }
+    </span>
+
+    @if (CanMove)
+    {
+        <button type="button" @onclick="OnMove" title="@(Direction > 0 ? L["Add to sprint"] : L["Move to backlog"])" aria-label="@(Direction > 0 ? L["Add to sprint"] : L["Move to backlog"])"
+                class="p-1 rounded-md text-slate-500 hover:text-white hover:bg-indigo-600 shrink-0 transition-colors">
             <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(Direction > 0 ? "M9 5l7 7-7 7" : "M15 19l-7-7 7-7")"></path></svg>
         </button>
     }
 </div>
 
 @code {
+    [Parameter] public Func<System.Threading.Tasks.Task>? OnChanged { get; set; }
     [Parameter, EditorRequired] public KanbanTask Task { get; set; } = null!;
     [Parameter] public int Direction { get; set; }
     [Parameter] public bool CanMove { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
     [Parameter] public EventCallback OnMove { get; set; }
     [Parameter] public EventCallback OnDragStart { get; set; }
+    [Parameter] public EventCallback<int?> OnEstimate { get; set; }
+
+    private bool _picking;
+
+    private async System.Threading.Tasks.Task PickAsync(int? points)
+    {
+        _picking = false;
+        await OnEstimate.InvokeAsync(points);
+    }
+
+    private string StatusText => Task.Status switch
+    {
+        KanbanTaskStatus.InProgress => "text-amber-400",
+        KanbanTaskStatus.Review => "text-purple-400",
+        KanbanTaskStatus.Done => "text-emerald-400",
+        _ => "text-slate-400"
+    };
 }

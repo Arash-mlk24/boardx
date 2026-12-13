@@ -1,0 +1,27 @@
+<section class="@Class" @attributes="Extra">
+    <h3 class="flex items-center gap-2 text-sm font-semibold text-white mb-2.5">
+        <span class="w-6 h-6 rounded-md bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@Icon"></path></svg>
+        </span>
+        @Title
+        @if (!string.IsNullOrEmpty(Count))
+        {
+            <span class="text-[11px] font-bold rounded-full px-1.5 py-0.5 bg-slate-800 text-slate-300">@Count</span>
+        }
+        @if (Aside is not null)
+        {
+            <span class="ms-auto text-xs font-normal">@Aside</span>
+        }
+    </h3>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "";
+    [Parameter] public string? Count { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Extra { get; set; }
+    [Parameter] public RenderFragment? Aside { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

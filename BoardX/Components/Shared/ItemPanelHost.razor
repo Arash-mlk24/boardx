@@ -1,0 +1,100 @@
+@implements IDisposable
+@inject ItemPanelService Panel
+@inject KanbanService KanbanService
+@inject DocsService DocsService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<TaskModal IsOpen="_open"
+           CurrentUserId="_userId"
+           EditingTask="_editing"
+           Users="_users"
+           Boards="_boards"
+           AllTasks="_tasks"
+           CurrentBoardId="@(_editing?.BoardId ?? _parent?.BoardId ?? _boards.FirstOrDefault()?.Id ?? 0)"
+           NewItemParent="_parent"
+           ServerError="@_error"
+           OpenSprints="_sprints"
+           Labels="_labels"
+           OnAddChild="AddChild"
+           AllDocuments="_documents"
+           DefaultAssociatedUserIds="_defaultAssociates"
+           OnSave="SaveAsync"
+           OnClose="Close" />
+
+@code {
+    private bool _open;
+    private int _userId;
+    private KanbanTask? _editing;
+    private KanbanTask? _parent;
+    private string? _error;
+    private Func<Task>? _onChanged;
+
+    private List<User> _users = [];
+    private List<Board> _boards = [];
+    private List<KanbanTask> _tasks = [];
+    private List<Document> _documents = [];
+    private List<Sprint> _sprints = [];
+    private List<Label> _labels = [];
+    private List<int> _defaultAssociates = [];
+
+    protected override void OnInitialized() => Panel.OpenRequested += OpenAsync;
+
+    public void Dispose() => Panel.OpenRequested -= OpenAsync;
+
+    private async Task LoadAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        int.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out _userId);
+        _users = await KanbanService.GetUsersAsync();
+        _tasks = await KanbanService.GetTasksAsync(_userId);
+        _documents = await DocsService.GetAllDocumentsAsync();
+        _boards = await KanbanService.GetBoardsAsync();
+        _sprints = await KanbanService.GetOpenSprintsAsync();
+        _labels = await KanbanService.GetLabelsAsync();
+        var settings = await KanbanService.GetSystemSettingAsync();
+        _defaultAssociates = settings.DefaultAssociatedUserIds
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => int.TryParse(x, out var id) ? id : 0).Where(id => id > 0).ToList();
+    }
+
+    // Reloads every time so the panel never shows a stale copy of an item another page just changed.
+    private async Task OpenAsync(int taskId, Func<Task>? onChanged)
+    {
+        await LoadAsync();
+        _editing = _tasks.FirstOrDefault(t => t.Id == taskId);
+        if (_editing is null) return;
+        (_parent, _error, _onChanged, _open) = (null, null, onChanged, true);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void AddChild(KanbanTask parent)
+    {
+        (_editing, _parent, _error) = (null, parent, null);
+    }
+
+    private void Close() => _open = false;
+
+    private async Task SaveAsync((KanbanTask Task, List<int> DocumentIds, List<int> AssociatedUserIds, List<TaskShare> Shares) result)
+    {
+        TaskSaveResult saved;
+        if (_editing is null)
+        {
+            result.Task.DisplayOrder = _tasks.Count(t => t.BoardId == result.Task.BoardId && t.Status == result.Task.Status);
+            saved = await KanbanService.CreateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _userId);
+        }
+        else
+        {
+            var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+            saved = await KanbanService.UpdateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _userId, auth.User.Identity?.Name);
+        }
+
+        if (!saved.Success)
+        {
+            _error = L[saved.Error ?? "Could not save."];
+            return;
+        }
+
+        _open = false;
+        if (_onChanged is not null) await _onChanged();
+    }
+}

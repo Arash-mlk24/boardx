@@ -6,47 +6,45 @@
 
 <PageTitle>@L["Sprints"] - @AppOptions.OrganizationName</PageTitle>
 
-<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
-    <header class="flex flex-wrap items-center gap-3 mb-4">
-        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight me-auto">@L["Sprints"]</h1>
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <div>
+    <header class="flex flex-wrap items-end gap-3 mb-5">
+        <div class="me-auto">
+            <h1 class="text-2xl font-bold text-white tracking-tight">@L["Sprints"]</h1>
+            <p class="text-sm text-slate-400 mt-0.5">@L["Plan what the team takes on next, run it, and see how it went."]</p>
+        </div>
         <div class="w-48 relative z-30">
             <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
         </div>
         <button type="button" @onclick="NewSprintAsync"
-                class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">+ @L["New sprint"]</button>
+                class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3.5 py-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            @L["New sprint"]
+        </button>
     </header>
 
     @if (_error is not null)
     {
-        <p class="mb-3 text-sm text-red-400">@_error</p>
+        <p role="alert" class="mb-4 flex items-center gap-2 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            @_error
+        </p>
     }
 
-    @if (_editing is not null)
+    @if (_loaded && _sprints.Count == 0)
     {
-        <section class="mb-4 bg-slate-900 border border-slate-800 rounded-xl p-4 max-w-3xl">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
-                    <input @bind="_editing.Name" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Goal (optional)"]</label>
-                    <input @bind="_editing.Goal" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Start date"]</label>
-                    <DatePicker @bind-Value="_editStart" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["End date"]</label>
-                    <DatePicker @bind-Value="_editEnd" />
-                </div>
-            </div>
-            <p class="text-xs text-slate-500 mt-2">@L["Sprints are two weeks by default; pick any length that suits this one."]</p>
-            <div class="flex justify-end gap-2 mt-3">
-                <button type="button" @onclick="() => _editing = null" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
-                <button type="button" @onclick="SaveSprintAsync" class="bg-blue-600 hover:bg-blue-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Save"]</button>
-            </div>
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 mb-6 text-center">
+            <span class="mx-auto w-12 h-12 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+            </span>
+            <h2 class="text-lg font-semibold text-white mt-3">@L["No sprints on this board yet"]</h2>
+            <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">@L["A sprint is a short, fixed stretch of time (two weeks by default) with a set of items the team commits to. Teams that don't use sprints can ignore this page; the board works the same without them."]</p>
+            <ol class="flex flex-wrap justify-center gap-x-6 gap-y-2 mt-4 text-xs text-slate-400">
+                <li><b class="text-slate-200">1.</b> @L["Create a sprint"]</li>
+                <li><b class="text-slate-200">2.</b> @L["Move items in from the backlog"]</li>
+                <li><b class="text-slate-200">3.</b> @L["Start it, then close it at the end"]</li>
+            </ol>
+            <button type="button" @onclick="NewSprintAsync" class="mt-5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-2">@L["Create the first sprint"]</button>
         </section>
     }
 
@@ -55,147 +53,310 @@
         var tasks = BoardTasks.Where(t => t.SprintId == active.Id).ToList();
         var committed = SprintRules.SumPoints(tasks);
         var finished = SprintRules.FinishedPoints(tasks);
-        <section id="active-sprint" class="mb-5 bg-slate-900 border border-slate-800 rounded-xl p-4 max-w-6xl">
-            <div class="flex flex-wrap items-start gap-3">
+        var totalDays = Math.Max(1, (active.EndDate.Date - active.StartDate.Date).Days + 1);
+        var daysLeft = SprintRules.DaysLeft(DateTime.Today, active.EndDate);
+        var elapsedPct = Math.Clamp((totalDays - daysLeft) * 100 / totalDays, 0, 100);
+        var donePct = committed == 0 ? 0 : finished * 100 / committed;
+        <section id="active-sprint" class="mb-6 bg-slate-900 border border-emerald-500/30 rounded-2xl overflow-hidden">
+            <div class="flex flex-wrap items-start gap-3 p-4 md:p-5">
                 <div class="me-auto min-w-0">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">@L["Active sprint"]</p>
-                    <h2 class="text-base font-semibold text-white">@active.Name</h2>
-                    <p class="text-xs text-slate-400">@DateHelper.Format(active.StartDate, Calendar) – @DateHelper.Format(active.EndDate, Calendar) · @L["{0} day(s) left", DateHelper.Digits(SprintRules.DaysLeft(DateTime.Today, active.EndDate))]</p>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>@L["Active sprint"]
+                    </span>
+                    <h2 class="text-xl font-bold text-white mt-0.5">@active.Name</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">@DateHelper.Format(active.StartDate, Calendar) – @DateHelper.Format(active.EndDate, Calendar)</p>
                     @if (!string.IsNullOrWhiteSpace(active.Goal))
                     {
-                        <p class="text-sm text-slate-300 mt-1">@L["Goal"]: @active.Goal</p>
+                        <p class="mt-2 text-sm text-slate-200 flex items-start gap-1.5">
+                            <svg class="w-4 h-4 mt-0.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path></svg>
+                            @active.Goal
+                        </p>
                     }
                 </div>
-                <a href="@($"sprints/{active.Id}/report")" class="text-sm font-medium text-slate-300 hover:text-slate-100">@L["Report"]</a>
-                    <a href="@($"board?board={_boardId}&sprint=active")" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 px-2 py-1.5">@L["Open on the board"]</a>
-                <button type="button" @onclick="() => Edit(active)" class="text-sm text-slate-300 hover:text-white px-2 py-1.5">@L["Edit"]</button>
-                <button type="button" @onclick="OpenClose" class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm font-semibold rounded-lg px-3 py-1.5">@L["Close sprint"]</button>
-            </div>
-            <div class="mt-3 flex items-center gap-3">
-                <div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div class="h-full bg-emerald-500" style="width:@(committed == 0 ? 0 : finished * 100 / committed)%"></div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="@($"board?board={_boardId}&sprint=active")" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">@L["Open on the board"]</a>
+                    <a href="@($"sprints/{active.Id}/report")" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1.5">@L["Report"]</a>
+                    <button type="button" @onclick="() => Edit(active)" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1.5">@L["Edit"]</button>
+                    <button type="button" @onclick="OpenClose" class="text-sm font-semibold text-slate-100 bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5">@L["Close sprint"]</button>
                 </div>
-                <span class="text-xs text-slate-300 shrink-0">@L["{0} of {1} points done", DateHelper.Digits(finished), DateHelper.Digits(committed)]</span>
-                <span class="text-xs text-slate-500 shrink-0">@L["{0} of {1} items", DateHelper.Digits(tasks.Count(t => t.Status == KanbanTaskStatus.Done)), DateHelper.Digits(tasks.Count)]</span>
             </div>
-
-            @if (_closing)
-            {
-                var unfinished = tasks.Count(t => t.Status != KanbanTaskStatus.Done);
-                <div class="mt-4 pt-4 border-t border-slate-800">
-                    <p class="text-sm text-slate-200 mb-2">@L["{0} item(s) are not done. Where should they go?", DateHelper.Digits(unfinished)]</p>
-                    <div class="flex flex-col gap-1.5 mb-3">
-                        @foreach (var target in _sprints.Where(x => x.State == SprintState.Planned))
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-slate-800 border-t border-slate-800">
+                <div class="bg-slate-900 px-4 py-3">
+                    <span class="block text-xs text-slate-400">@L["Time"]</span>
+                    <span class="block text-lg font-bold text-slate-100">@L["{0} day(s) left", DateHelper.Digits(daysLeft)]</span>
+                    <span class="block h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5"><span class="block h-full bg-slate-500" style="width:@elapsedPct%"></span></span>
+                </div>
+                <div class="bg-slate-900 px-4 py-3">
+                    <span class="block text-xs text-slate-400">@L["Points done"]</span>
+                    <span class="block text-lg font-bold text-slate-100">@DateHelper.Digits(finished) <span class="text-sm font-medium text-slate-500">/ @DateHelper.Digits(committed)</span></span>
+                    <span class="block h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5"><span class="block h-full @(donePct >= elapsedPct ? "bg-emerald-500" : "bg-amber-500")" style="width:@donePct%"></span></span>
+                </div>
+                <div class="bg-slate-900 px-4 py-3">
+                    <span class="block text-xs text-slate-400">@L["Items by status"]</span>
+                    <span class="block text-lg font-bold text-slate-100">@L["{0} of {1} items", DateHelper.Digits(tasks.Count(t => t.Status == KanbanTaskStatus.Done)), DateHelper.Digits(tasks.Count)]</span>
+                    <span class="flex h-1.5 rounded-full overflow-hidden mt-1.5 bg-slate-800 gap-px" aria-hidden="true">
+                        @foreach (var st in Enum.GetValues<KanbanTaskStatus>())
                         {
-                            <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
-                                <input type="radio" name="close-target" checked="@(_closeTarget == target.Id)" @onchange="() => _closeTarget = target.Id" class="accent-indigo-500" />
-                                @L["Move to {0}", target.Name]
-                            </label>
+                            var n = tasks.Count(t => t.Status == st);
+                            if (n > 0)
+                            {
+                                <span class="h-full @StatusBar(st)" style="flex:@n" title="@L[StatusLabels.For(st)]: @n"></span>
+                            }
                         }
-                        <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
-                            <input type="radio" name="close-target" checked="@(_closeTarget == 0)" @onchange="() => _closeTarget = 0" class="accent-indigo-500" />
-                            @L["Back to the backlog"]
-                        </label>
-                    </div>
-                    <div class="flex gap-2">
-                        <button type="button" @onclick="CloseSprintAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Close sprint"]</button>
-                        <button type="button" @onclick="() => _closing = false" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
-                    </div>
+                    </span>
                 </div>
+            </div>
+            @if (donePct < elapsedPct && committed > 0)
+            {
+                <p class="px-4 py-2 text-xs text-amber-400 bg-amber-500/5 border-t border-slate-800">@L["Behind schedule: {0}% of the time has passed and {1}% of the points are done.", DateHelper.Digits(elapsedPct), DateHelper.Digits(donePct)]</p>
             }
         </section>
     }
 
-    <section id="sprint-planning" class="grid grid-cols-1 lg:grid-cols-2 gap-4 max-w-6xl mb-6">
+    @if (_sprints.Any(x => x.State != SprintState.Closed))
+    {
+        <nav id="sprint-strip" aria-label="@L["Sprints to plan"]" class="flex gap-2 overflow-x-auto pb-1 mb-3 custom-scrollbar">
+            @foreach (var x in _sprints.Where(x => x.State != SprintState.Closed).OrderBy(x => x.StartDate))
+            {
+                var pts = SprintRules.SumPoints(BoardTasks.Where(t => t.SprintId == x.Id));
+                var selected = _planSprint?.Id == x.Id;
+                <button type="button" @onclick="() => SelectPlanSprint(x.Id)" aria-pressed="@(selected ? "true" : "false")"
+                        class="shrink-0 text-start rounded-xl border px-3 py-2 min-w-[11rem] transition-colors @(selected ? "border-indigo-500 bg-indigo-500/10" : "border-slate-800 bg-slate-900 hover:border-slate-700")">
+                    <span class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-slate-100 me-auto">@x.Name</span>
+                        <span class="text-[10px] font-semibold uppercase rounded px-1.5 py-0.5 @(x.State == SprintState.Active ? "bg-emerald-500/15 text-emerald-400" : "bg-slate-500/15 text-slate-400")">@L[x.State.ToString()]</span>
+                    </span>
+                    <span class="block text-[11px] text-slate-400 mt-0.5">@DateHelper.Format(x.StartDate, Calendar) – @DateHelper.Format(x.EndDate, Calendar)</span>
+                    <span class="block text-[11px] text-slate-500">@L["{0} points", DateHelper.Digits(pts)]</span>
+                </button>
+            }
+            <button type="button" @onclick="NewSprintAsync"
+                    class="shrink-0 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 hover:text-indigo-300 text-slate-400 text-sm font-medium px-4 min-w-[8rem]">+ @L["New sprint"]</button>
+        </nav>
+    }
+
+    @if (_sprints.Count > 0)
+    {
+    <section id="sprint-planning" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
         @{
-            var backlog = Eligible.Where(t => t.SprintId is null).ToList();
+            var backlogAll = Eligible.Where(t => t.SprintId is null).ToList();
+            var backlog = backlogAll.Where(MatchesSearch).ToList();
             var planned = _planSprint is { } ps ? Eligible.Where(t => t.SprintId == ps.Id).ToList() : [];
+            var plannedPoints = SprintRules.SumPoints(planned);
+            var unestimated = planned.Count(t => t.Estimate is null);
         }
-        <div class="bg-slate-900 border border-slate-800 rounded-xl flex flex-col min-h-[16rem] @(_dropTarget == 0 ? "ring-2 ring-indigo-500/50" : "")"
+        <div class="bg-slate-900 border rounded-2xl overflow-hidden flex flex-col min-h-[18rem] transition-colors @(_dropTarget == 0 ? "border-indigo-500 bg-indigo-500/5" : "border-slate-800")"
              @ondragover:preventDefault @ondragenter="() => _dropTarget = 0" @ondrop="() => DropAsync(null)">
-            <div class="flex items-center gap-2 px-3 py-2.5 border-b border-slate-800">
-                <h2 class="text-sm font-semibold text-white me-auto">@L["Backlog"]</h2>
-                <span class="text-xs text-slate-400">@L["{0} item(s) · {1} points", DateHelper.Digits(backlog.Count), DateHelper.Digits(SprintRules.SumPoints(backlog))]</span>
+            <div class="px-3 pt-3 pb-2 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-sm font-semibold text-white me-auto">@L["Backlog"]</h2>
+                    <span class="text-xs text-slate-400">@L["{0} item(s) · {1} points", DateHelper.Digits(backlogAll.Count), DateHelper.Digits(SprintRules.SumPoints(backlogAll))]</span>
+                </div>
+                <input type="search" @bind="_search" @bind:event="oninput" placeholder="@L["Filter the backlog..."]" aria-label="@L["Filter the backlog..."]"
+                       class="mt-2 w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
             </div>
-            <ul class="flex-1 divide-y divide-slate-800">
+            <ul class="flex-1 divide-y divide-slate-800/70">
                 @foreach (var t in backlog)
                 {
-                    <li><PlanRow Task="t" Direction="1" CanMove="@(_planSprint is not null && t.CanEdit(_userId))" OnMove="() => MoveAsync(t, _planSprint?.Id)" OnDragStart="() => _dragId = t.Id" /></li>
+                    <li><PlanRow Task="t" Direction="1" CanMove="@(_planSprint is not null && t.CanEdit(_userId))" CanEdit="@t.CanEdit(_userId)" OnChanged="ReloadAsync"
+                                 OnMove="() => MoveAsync(t, _planSprint?.Id)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                 }
                 @if (backlog.Count == 0)
                 {
-                    <li class="px-3 py-6 text-center text-sm text-slate-500">@L["The backlog is empty."]</li>
+                    <li class="px-3 py-10 text-center text-sm text-slate-500">@(backlogAll.Count == 0 ? L["The backlog is empty."] : L["No backlog items match."])</li>
                 }
             </ul>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-xl flex flex-col min-h-[16rem] @(_dropTarget == 1 ? "ring-2 ring-indigo-500/50" : "")"
+        <div class="bg-slate-900 border rounded-2xl overflow-hidden flex flex-col min-h-[18rem] transition-colors @(_dropTarget == 1 ? "border-indigo-500 bg-indigo-500/5" : "border-slate-800")"
              @ondragover:preventDefault @ondragenter="() => _dropTarget = 1" @ondrop="() => DropAsync(_planSprint?.Id)">
-            <div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-800">
-                @if (PlanOptions.Any())
-                {
-                    <div class="w-44 relative z-20">
-                        <CustomSelect TValue="int" Value="_planSprint?.Id ?? 0" ValueChanged="SelectPlanSprint" Options="PlanOptions" />
-                    </div>
-                    <span class="text-xs text-slate-400 me-auto">
-                        @L["{0} points", DateHelper.Digits(SprintRules.SumPoints(planned))]
-                        @if (_lastFinished is { } last)
-                        {
-                            <span class="@(SprintRules.SumPoints(planned) > last ? "text-amber-400" : "")"> · @L["last sprint finished {0}", DateHelper.Digits(last)]</span>
-                        }
-                    </span>
-                    @if (_planSprint is { State: SprintState.Planned } p)
-                    {
-                        <button type="button" @onclick="() => Edit(p)" class="text-xs text-slate-300 hover:text-white px-1.5">@L["Edit"]</button>
-                        <button type="button" @onclick="() => DeleteSprintAsync(p)" class="text-xs text-slate-400 hover:text-red-400 px-1.5">@L["Delete"]</button>
-                        <button type="button" @onclick="() => StartSprintAsync(p)" disabled="@(_active is not null)" title="@(_active is not null ? L["Close the active sprint before starting another."] : "")"
-                                class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-onaccent text-xs font-semibold rounded-md px-3 py-1.5">@L["Start sprint"]</button>
-                    }
-                }
-                else
-                {
-                    <h2 class="text-sm font-semibold text-white me-auto">@L["No sprint planned"]</h2>
-                    <button type="button" @onclick="NewSprintAsync" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">+ @L["New sprint"]</button>
-                }
-            </div>
-            @if (_planSprint is not null)
+            @if (_planSprint is { } plan)
             {
-                <ul class="flex-1 divide-y divide-slate-800">
+                var capacity = _lastFinished ?? 0;
+                var over = capacity > 0 && plannedPoints > capacity;
+                <div class="px-3 pt-3 pb-2.5 border-b border-slate-800">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-semibold text-white me-auto">@plan.Name</h2>
+                        @if (plan.State == SprintState.Planned)
+                        {
+                            <button type="button" @onclick="() => Edit(plan)" class="text-xs text-slate-400 hover:text-slate-100 px-1.5 py-1">@L["Edit"]</button>
+                            <button type="button" @onclick="() => _deleting = plan" class="text-xs text-slate-400 hover:text-red-400 px-1.5 py-1">@L["Delete"]</button>
+                            <button type="button" @onclick="() => StartSprintAsync(plan)" disabled="@(_active is not null)" title="@(_active is not null ? L["Close the active sprint before starting another."] : "")"
+                                    class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-onaccent text-xs font-semibold rounded-lg px-3 py-1.5">@L["Start sprint"]</button>
+                        }
+                    </div>
+                    <div class="mt-2">
+                        <div class="flex items-baseline gap-2 text-xs">
+                            <span class="font-semibold @(over ? "text-amber-400" : "text-slate-200")">@L["{0} points planned", DateHelper.Digits(plannedPoints)]</span>
+                            @if (capacity > 0)
+                            {
+                                <span class="text-slate-500">@L["last sprint finished {0}", DateHelper.Digits(capacity)]</span>
+                            }
+                            @if (unestimated > 0)
+                            {
+                                <span class="ms-auto text-slate-500">@L["{0} not estimated", DateHelper.Digits(unestimated)]</span>
+                            }
+                        </div>
+                        @if (capacity > 0)
+                        {
+                            <span class="block h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1.5" role="meter" aria-valuenow="@plannedPoints" aria-valuemin="0" aria-valuemax="@capacity">
+                                <span class="block h-full @(over ? "bg-amber-500" : "bg-indigo-500")" style="width:@Math.Min(100, plannedPoints * 100 / capacity)%"></span>
+                            </span>
+                            @if (over)
+                            {
+                                <p class="text-[11px] text-amber-400 mt-1">@L["More than the team finished last time. Consider moving something back."]</p>
+                            }
+                        }
+                    </div>
+                </div>
+                <ul class="flex-1 divide-y divide-slate-800/70">
                     @foreach (var t in planned)
                     {
-                        <li><PlanRow Task="t" Direction="-1" CanMove="@t.CanEdit(_userId)" OnMove="() => MoveAsync(t, null)" OnDragStart="() => _dragId = t.Id" /></li>
+                        <li><PlanRow Task="t" Direction="-1" CanMove="@t.CanEdit(_userId)" CanEdit="@t.CanEdit(_userId)" OnChanged="ReloadAsync"
+                                     OnMove="() => MoveAsync(t, null)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                     }
                     @if (planned.Count == 0)
                     {
-                        <li class="px-3 py-6 text-center text-sm text-slate-500">@L["Drag items here from the backlog, or use the arrows."]</li>
+                        <li class="px-3 py-10 text-center text-sm text-slate-500">
+                            <svg class="w-8 h-8 mx-auto mb-2 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"></path></svg>
+                            @L["Drag items here from the backlog, or use the arrows."]
+                        </li>
                     }
                 </ul>
             }
             else
             {
-                <p class="px-3 py-6 text-center text-sm text-slate-500">@L["Teams that don't use sprints can ignore this page; the board works the same without them."]</p>
+                <div class="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
+                    <p class="text-sm font-medium text-slate-200">@L["No sprint planned"]</p>
+                    <p class="text-xs text-slate-500 mt-1">@L["Create the next sprint to start moving items into it."]</p>
+                    <button type="button" @onclick="NewSprintAsync" class="mt-3 text-sm font-semibold text-indigo-400 hover:text-indigo-300">+ @L["New sprint"]</button>
+                </div>
             }
         </div>
     </section>
+    }
 
     @if (_sprints.Any(x => x.State == SprintState.Closed))
     {
-        <section class="max-w-6xl">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Closed sprints"]</h2>
-            <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+        <section>
+            <h2 class="text-sm font-semibold text-slate-100 mb-2">@L["Closed sprints"]</h2>
+            <ul class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800 overflow-hidden">
                 @foreach (var x in _sprints.Where(x => x.State == SprintState.Closed))
                 {
-                    <li class="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-                        <span class="font-medium text-slate-100 me-auto">@x.Name</span>
-                        <span class="text-xs text-slate-400">@DateHelper.Format(x.StartDate, Calendar) – @DateHelper.Format(x.EndDate, Calendar)</span>
-                        <span class="text-xs text-slate-300">@L["{0} of {1} points done", DateHelper.Digits(x.FinishedPoints ?? 0), DateHelper.Digits(x.CommittedPoints ?? 0)]</span>
-                        <a href="@($"sprints/{x.Id}/report")" class="text-xs font-medium text-indigo-400 hover:underline">@L["Report"]</a>
+                    var c = x.CommittedPoints ?? 0;
+                    var f = x.FinishedPoints ?? 0;
+                    var pct = c == 0 ? 0 : f * 100 / c;
+                    <li>
+                        <a href="@($"sprints/{x.Id}/report")" class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-slate-800/40">
+                            <span class="min-w-0 me-auto">
+                                <span class="block text-sm font-medium text-slate-100">@x.Name</span>
+                                <span class="block text-xs text-slate-500">@DateHelper.Format(x.StartDate, Calendar) – @DateHelper.Format(x.EndDate, Calendar)</span>
+                            </span>
+                            <span class="flex items-center gap-2 w-48">
+                                <span class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full @(pct >= 80 ? "bg-emerald-500" : "bg-amber-500")" style="width:@Math.Min(100, pct)%"></span></span>
+                                <span class="text-xs text-slate-300 w-24 text-end">@L["{0} of {1} points done", DateHelper.Digits(f), DateHelper.Digits(c)]</span>
+                            </span>
+                            <span class="text-xs font-medium text-indigo-400">@L["Report"] →</span>
+                        </a>
                     </li>
                 }
             </ul>
         </section>
     }
+    </div>
 </div>
+
+@if (_editing is not null)
+{
+    var length = _editStart is { } a && _editEnd is { } b ? (b.Date - a.Date).Days + 1 : 0;
+    <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @onclick="() => _editing = null">
+        <div role="dialog" aria-modal="true" aria-labelledby="sprint-dialog-title" class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl" @onclick:stopPropagation="true">
+            <div class="px-5 pt-5 pb-3">
+                <h2 id="sprint-dialog-title" class="text-lg font-semibold text-white">@(_editing.Id == 0 ? L["New sprint"] : L["Edit sprint"])</h2>
+                <p class="text-xs text-slate-400 mt-0.5">@L["Sprints are two weeks by default; pick any length that suits this one."]</p>
+            </div>
+            <div class="px-5 pb-4 flex flex-col gap-3">
+                <div>
+                    <label for="sprint-name" class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
+                    <input id="sprint-name" @bind="_editing.Name" class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label for="sprint-goal" class="block text-xs font-medium text-slate-400 mb-1">@L["Goal (optional)"]</label>
+                    <textarea id="sprint-goal" @bind="_editing.Goal" rows="2" placeholder="@L["What should be true at the end of this sprint?"]"
+                              class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Start date"]</label>
+                        <DatePicker @bind-Value="_editStart" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["End date"]</label>
+                        <DatePicker @bind-Value="_editEnd" />
+                    </div>
+                </div>
+                @if (length > 0)
+                {
+                    <p class="text-xs text-slate-400">@L["{0} day(s) long", DateHelper.Digits(length)]</p>
+                }
+                @if (_error is not null)
+                {
+                    <p class="text-sm text-red-400">@_error</p>
+                }
+            </div>
+            <div class="flex justify-end gap-2 px-5 py-3 border-t border-slate-800">
+                <button type="button" @onclick="() => _editing = null" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
+                <button type="button" @onclick="SaveSprintAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@(_editing.Id == 0 ? L["Create sprint"] : L["Save"])</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_closing && _active is { } closingSprint)
+{
+    var closingTasks = BoardTasks.Where(t => t.SprintId == closingSprint.Id).ToList();
+    var unfinished = closingTasks.Count(t => t.Status != KanbanTaskStatus.Done);
+    <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @onclick="() => _closing = false">
+        <div role="dialog" aria-modal="true" aria-labelledby="close-dialog-title" class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl" @onclick:stopPropagation="true">
+            <div class="px-5 pt-5 pb-3">
+                <h2 id="close-dialog-title" class="text-lg font-semibold text-white">@L["Close {0}", closingSprint.Name]</h2>
+                <p class="text-sm text-slate-400 mt-1">@L["{0} of {1} points done", DateHelper.Digits(SprintRules.FinishedPoints(closingTasks)), DateHelper.Digits(SprintRules.SumPoints(closingTasks))]</p>
+            </div>
+            <div class="px-5 pb-4">
+                @if (unfinished > 0)
+                {
+                    <p class="text-sm text-slate-200 mb-2">@L["{0} item(s) are not done. Where should they go?", DateHelper.Digits(unfinished)]</p>
+                    <div class="flex flex-col gap-2">
+                        @foreach (var target in _sprints.Where(x => x.State == SprintState.Planned))
+                        {
+                            <label class="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer border rounded-lg px-3 py-2 @(_closeTarget == target.Id ? "border-indigo-500 bg-indigo-500/10" : "border-slate-700")">
+                                <input type="radio" name="close-target" checked="@(_closeTarget == target.Id)" @onchange="() => _closeTarget = target.Id" class="accent-indigo-500" />
+                                @L["Move to {0}", target.Name]
+                            </label>
+                        }
+                        <label class="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer border rounded-lg px-3 py-2 @(_closeTarget == 0 ? "border-indigo-500 bg-indigo-500/10" : "border-slate-700")">
+                            <input type="radio" name="close-target" checked="@(_closeTarget == 0)" @onchange="() => _closeTarget = 0" class="accent-indigo-500" />
+                            @L["Back to the backlog"]
+                        </label>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-sm text-emerald-400">@L["Everything in this sprint is done."]</p>
+                }
+            </div>
+            <div class="flex justify-end gap-2 px-5 py-3 border-t border-slate-800">
+                <button type="button" @onclick="() => _closing = false" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">@L["Cancel"]</button>
+                <button type="button" @onclick="CloseSprintAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Close sprint"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+<ConfirmDialog IsOpen="_deleting is not null"
+               Message="@L["Delete {0}? Its items go back to the backlog.", _deleting?.Name ?? ""]"
+               OnConfirm="ConfirmDeleteAsync"
+               OnCancel="() => _deleting = null" />
 
 @code {
     [CascadingParameter] public CalendarType Calendar { get; set; }
@@ -217,6 +378,34 @@
     private string? _error;
     private int? _dragId;
     private int? _dropTarget;
+    private bool _loaded;
+    private string _search = "";
+    private Sprint? _deleting;
+
+    private bool MatchesSearch(KanbanTask t) => _search.Length == 0
+        || t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || t.Key.Contains(_search, StringComparison.OrdinalIgnoreCase);
+
+    private async Task EstimateAsync(KanbanTask task, int? points)
+    {
+        var result = await KanbanService.SetTaskEstimateAsync(task.Id, points, _userId);
+        _error = result.Success ? null : L[result.Error!];
+        await ReloadAsync();
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleting is { } sprint) await DeleteSprintAsync(sprint);
+        _deleting = null;
+    }
+
+    private static string StatusBar(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.InProgress => "bg-amber-500",
+        KanbanTaskStatus.Review => "bg-purple-500",
+        KanbanTaskStatus.Done => "bg-emerald-500",
+        _ => "bg-blue-500"
+    };
 
     private IEnumerable<CustomSelectOption<int>> _boardOptions =>
         _boards.Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name, SubLabel = b.KeyPrefix });
@@ -256,6 +445,8 @@
         _planSprint = _sprints.FirstOrDefault(x => x.Id == _planSprint?.Id && x.State != SprintState.Closed)
                       ?? _sprints.FirstOrDefault(x => x.State == SprintState.Planned)
                       ?? _active;
+        _loaded = true;
+        StateHasChanged();
     }
 
     private void SwitchBoard(int boardId) => Nav.NavigateTo($"sprints?board={boardId}");

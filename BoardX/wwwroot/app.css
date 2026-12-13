@@ -66,10 +66,12 @@ html[lang="fa"] body { font-family: 'Vazirmatn', 'Rubik', sans-serif; }
 }
 html.light {
     --s50: 2 6 23; --s100: 15 23 42; --s200: 30 41 59; --s300: 51 65 85; --s400: 71 85 105;
-    --s500: 100 116 139; --s600: 203 213 225; --s700: 226 232 240; --s800: 255 255 255; --s900: 248 250 252; --s950: 241 245 249;
+    --s500: 100 116 139; --s600: 176 188 204; --s700: 203 213 225; --s800: 226 232 240; --s900: 255 255 255; --s950: 233 238 245;
     --c-white: 15 23 42;
     color-scheme: light;
 }
+/* Cards sit on a grey page: white surface, visible border, a hint of lift. */
+html.light .bg-slate-900.border { box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04); }
 html.light .shadow-lg, html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 / .08); }
 
 /* Markdown editor (EasyMDE) dark theme */
@@ -96,3 +98,107 @@ html.light .prose {
     --tw-prose-invert-pre-code: rgb(226 232 240); --tw-prose-invert-pre-bg: rgb(30 41 59); --tw-prose-invert-th-borders: rgb(203 213 225);
     --tw-prose-invert-td-borders: rgb(226 232 240);
 }
+
+/* Blazor focuses the page's h1 after navigation for screen readers; it isn't interactive, so no outline. */
+h1:focus, h1:focus-visible { outline: none; }
+
+/* Edit mode: markdown headings only a little larger than text, so templates stay readable. */
+.md-editor .CodeMirror .cm-header-1 { font-size: 1.25rem; }
+.md-editor .CodeMirror .cm-header-2 { font-size: 1.125rem; }
+.md-editor .CodeMirror .cm-header-3, .md-editor .CodeMirror .cm-header-4 { font-size: 1rem; }
+
+/* Rendered markdown (editor preview). Tailwind's reset removes heading and list styles, so restore them here. */
+.md-editor .editor-preview { padding: .75rem 1rem; font-size: .875rem; line-height: 1.6; }
+.md-editor .editor-preview > :first-child { margin-top: 0; }
+.md-editor .editor-preview h1, .md-editor .editor-preview h2, .md-editor .editor-preview h3, .md-editor .editor-preview h4 {
+    color: rgb(var(--s100)); font-weight: 600; margin: 1rem 0 .375rem; line-height: 1.3; unicode-bidi: plaintext; text-align: start; }
+.md-editor .editor-preview h1 { font-size: 1.25rem; }
+.md-editor .editor-preview h2 { font-size: 1.0625rem; padding-bottom: .25rem; border-bottom: 1px solid rgb(var(--s700)); }
+.md-editor .editor-preview h3, .md-editor .editor-preview h4 { font-size: .9375rem; }
+.md-editor .editor-preview p { margin: .375rem 0; }
+.md-editor .editor-preview ul, .md-editor .editor-preview ol { margin: .375rem 0; padding-inline-start: 1.375rem; }
+.md-editor .editor-preview ul { list-style: disc; }
+.md-editor .editor-preview ol { list-style: decimal; }
+.md-editor .editor-preview li { margin: .125rem 0; }
+.md-editor .editor-preview li.task-list-item, .md-editor .editor-preview ul.contains-task-list { list-style: none; }
+.md-editor .editor-preview ul.contains-task-list { padding-inline-start: .25rem; }
+.md-editor .editor-preview .task-list-item-checkbox { margin-inline-end: .5rem; accent-color: #6366f1; vertical-align: -1px; }
+.md-editor .editor-preview a { color: #818cf8; text-decoration: underline; }
+.md-editor .editor-preview code { font-family: ui-monospace, monospace; font-size: .8125rem; background: rgb(var(--s800)); padding: .0625rem .3125rem; border-radius: .25rem; }
+.md-editor .editor-preview pre { background: rgb(var(--s800)); padding: .625rem .75rem; border-radius: .5rem; overflow-x: auto; margin: .5rem 0; }
+.md-editor .editor-preview pre code { background: none; padding: 0; }
+.md-editor .editor-preview blockquote { border-inline-start: 3px solid rgb(var(--s600)); padding-inline-start: .75rem; color: rgb(var(--s400)); margin: .5rem 0; }
+.md-editor .editor-preview table { border-collapse: collapse; margin: .5rem 0; font-size: .8125rem; }
+.md-editor .editor-preview th, .md-editor .editor-preview td { border: 1px solid rgb(var(--s700)); padding: .25rem .5rem; text-align: start; }
+.md-editor .editor-preview th { background: rgb(var(--s800)); font-weight: 600; }
+.md-editor .editor-preview hr { border-color: rgb(var(--s700)); margin: .75rem 0; }
+
+/* Item side panel: slides in from the inline-end edge (right in LTR, left in RTL). */
+@keyframes panel-slide-ltr { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes panel-slide-rtl { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes panel-fade { from { opacity: 0; } to { opacity: 1; } }
+.panel-backdrop { animation: panel-fade 200ms ease-out; }
+.panel-slide { animation: panel-slide-ltr 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+[dir="rtl"] .panel-slide { animation-name: panel-slide-rtl; }
+@media (prefers-reduced-motion: reduce) {
+    .panel-backdrop, .panel-slide { animation: none; }
+}
+@keyframes panel-slide-out-ltr { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes panel-slide-out-rtl { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+.panel-backdrop.is-closing { animation: panel-fade 200ms ease-in reverse forwards; }
+.panel-backdrop.is-closing .panel-slide { animation: panel-slide-out-ltr 200ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+[dir="rtl"] .panel-backdrop.is-closing .panel-slide { animation-name: panel-slide-out-rtl; }
+@media (prefers-reduced-motion: reduce) {
+    .panel-backdrop.is-closing, .panel-backdrop.is-closing .panel-slide { animation: none; }
+}
+
+/* Collapsed sidebar: labels become tooltips beside each icon. Overflow is opened up so they can leave the rail. */
+#sidebar-collapse:checked ~ aside,
+#sidebar-collapse:checked ~ aside #sidebar-nav { overflow: visible; }
+.nav-tip { position: relative; }
+@keyframes nav-tip-in { from { opacity: 0; transform: translate(-4px, -50%); } to { opacity: 1; transform: translate(0, -50%); } }
+#sidebar-collapse:checked ~ aside .nav-tip:hover::after,
+#sidebar-collapse:checked ~ aside .nav-tip:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    inset-inline-start: calc(100% + 14px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 60;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.6rem;
+    background: rgb(var(--s800));
+    color: rgb(var(--s100));
+    border: 1px solid rgb(var(--s700));
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: nav-tip-in 140ms ease-out;
+}
+#sidebar-collapse:checked ~ aside .nav-tip:hover::before,
+#sidebar-collapse:checked ~ aside .nav-tip:focus-visible::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(100% + 9px);
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    transform: translateY(-50%) rotate(45deg);
+    background: rgb(var(--s800));
+    border-inline-start: 1px solid rgb(var(--s700));
+    border-bottom: 1px solid rgb(var(--s700));
+    z-index: 61;
+    pointer-events: none;
+}
+/* Expanded, the logo is not a button, so it gets no tooltip. */
+aside .nav-tip::before, aside .nav-tip::after { display: none; }
+#sidebar-collapse:checked ~ aside .nav-tip:hover::before,
+#sidebar-collapse:checked ~ aside .nav-tip:hover::after,
+#sidebar-collapse:checked ~ aside .nav-tip:focus-visible::before,
+#sidebar-collapse:checked ~ aside .nav-tip:focus-visible::after { display: block; }
+
+/* Pages fill the space under the layout header (3.5rem), and above the bottom nav on phones. */
+.page-h { height: calc(100dvh - 7rem - env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .page-h { height: calc(100dvh - 3.5rem); } }

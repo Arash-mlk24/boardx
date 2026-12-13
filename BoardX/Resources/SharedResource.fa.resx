@@ -429,4 +429,57 @@
   <data name="rose" xml:space="preserve"><value>صورتی</value></data>
   <data name="violet" xml:space="preserve"><value>بنفش</value></data>
   <data name="slate" xml:space="preserve"><value>خاکستری</value></data>
+  <data name="Open items" xml:space="preserve"><value>آیتم‌های باز</value></data>
+  <data name="In progress" xml:space="preserve"><value>در حال انجام</value></data>
+  <data name="Due soon" xml:space="preserve"><value>موعد نزدیک</value></data>
+  <data name="Nothing open on your plate." xml:space="preserve"><value>کار بازی روی میزتان نیست.</value></data>
+  <data name="{0} open item(s), {1} overdue." xml:space="preserve"><value>{0} آیتم باز، {1} مورد عقب‌افتاده.</value></data>
+  <data name="Plan what the team takes on next, run it, and see how it went." xml:space="preserve"><value>برنامه‌ریزی کار بعدی تیم، اجرای آن و دیدن نتیجه.</value></data>
+  <data name="No sprints on this board yet" xml:space="preserve"><value>هنوز اسپرینتی در این برد نیست</value></data>
+  <data name="A sprint is a short, fixed stretch of time (two weeks by default) with a set of items the team commits to. Teams that don&#x27;t use sprints can ignore this page; the board works the same without them." xml:space="preserve"><value>اسپرینت بازه‌ای کوتاه و ثابت (به‌طور پیش‌فرض دو هفته) با مجموعه‌ای از آیتم‌هاست که تیم متعهد به انجامشان می‌شود. تیم‌هایی که از اسپرینت استفاده نمی‌کنند می‌توانند این صفحه را نادیده بگیرند؛ برد بدون آن هم همان‌طور کار می‌کند.</value></data>
+  <data name="Create a sprint" xml:space="preserve"><value>ساخت اسپرینت</value></data>
+  <data name="Move items in from the backlog" xml:space="preserve"><value>انتقال آیتم‌ها از بک‌لاگ</value></data>
+  <data name="Start it, then close it at the end" xml:space="preserve"><value>شروع آن و بستنش در پایان</value></data>
+  <data name="Create the first sprint" xml:space="preserve"><value>ساخت اولین اسپرینت</value></data>
+  <data name="Time" xml:space="preserve"><value>زمان</value></data>
+  <data name="Points done" xml:space="preserve"><value>امتیازهای انجام‌شده</value></data>
+  <data name="Items by status" xml:space="preserve"><value>آیتم‌ها بر اساس وضعیت</value></data>
+  <data name="Behind schedule: {0}% of the time has passed and {1}% of the points are done." xml:space="preserve"><value>عقب از برنامه: {0}٪ زمان گذشته و {1}٪ امتیازها انجام شده.</value></data>
+  <data name="Sprints to plan" xml:space="preserve"><value>اسپرینت‌های برنامه‌ریزی</value></data>
+  <data name="Filter the backlog..." xml:space="preserve"><value>فیلتر بک‌لاگ...</value></data>
+  <data name="No backlog items match." xml:space="preserve"><value>آیتمی در بک‌لاگ پیدا نشد.</value></data>
+  <data name="{0} points planned" xml:space="preserve"><value>{0} امتیاز برنامه‌ریزی‌شده</value></data>
+  <data name="{0} not estimated" xml:space="preserve"><value>{0} بدون تخمین</value></data>
+  <data name="More than the team finished last time. Consider moving something back." xml:space="preserve"><value>بیشتر از آنچه تیم دفعه قبل تمام کرد. شاید بهتر باشد چیزی را برگردانید.</value></data>
+  <data name="Create the next sprint to start moving items into it." xml:space="preserve"><value>اسپرینت بعدی را بسازید تا آیتم‌ها را به آن منتقل کنید.</value></data>
+  <data name="Edit sprint" xml:space="preserve"><value>ویرایش اسپرینت</value></data>
+  <data name="What should be true at the end of this sprint?" xml:space="preserve"><value>در پایان این اسپرینت چه چیزی باید محقق شده باشد؟</value></data>
+  <data name="{0} day(s) long" xml:space="preserve"><value>{0} روز</value></data>
+  <data name="Create sprint" xml:space="preserve"><value>ساخت اسپرینت</value></data>
+  <data name="Close {0}" xml:space="preserve"><value>بستن {0}</value></data>
+  <data name="Everything in this sprint is done." xml:space="preserve"><value>همه کارهای این اسپرینت انجام شده است.</value></data>
+  <data name="Delete {0}? Its items go back to the backlog." xml:space="preserve"><value>{0} حذف شود؟ آیتم‌های آن به بک‌لاگ برمی‌گردند.</value></data>
+  <data name="Details" xml:space="preserve"><value>جزئیات</value></data>
+  <data name="Type and placement" xml:space="preserve"><value>نوع و جایگاه</value></data>
+  <data name="Access" xml:space="preserve"><value>دسترسی</value></data>
+  <data name="Links" xml:space="preserve"><value>پیوندها</value></data>
+  <data name="New" xml:space="preserve"><value>جدید</value></data>
+  <data name="Group by" xml:space="preserve"><value>گروه‌بندی بر اساس</value></data>
+  <data name="Grouping only changes how the board is shown." xml:space="preserve"><value>گروه‌بندی فقط شیوه نمایش برد را تغییر می‌دهد.</value></data>
+  <data name="Expand sidebar" xml:space="preserve"><value>باز کردن نوار کناری</value></data>
+  <data name="Collapse sidebar" xml:space="preserve"><value>بستن نوار کناری</value></data>
+  <data name="New item" xml:space="preserve"><value>آیتم جدید</value></data>
+  <data name="Tour" xml:space="preserve"><value>تور معرفی</value></data>
+  <data name="General" xml:space="preserve"><value>عمومی</value></data>
+  <data name="Edit board" xml:space="preserve"><value>ویرایش برد</value></data>
+  <data name="No description" xml:space="preserve"><value>بدون توضیح</value></data>
+  <data name="WIP limits" xml:space="preserve"><value>محدودیت کار در جریان</value></data>
+  <data name="Open board" xml:space="preserve"><value>باز کردن برد</value></data>
+  <data name="Change picture" xml:space="preserve"><value>تغییر تصویر</value></data>
+  <data name="Choose your picture" xml:space="preserve"><value>تصویر خود را انتخاب کنید</value></data>
+  <data name="Everyone sees this next to your name." xml:space="preserve"><value>همه این تصویر را کنار نام شما می‌بینند.</value></data>
+  <data name="Use my initial" xml:space="preserve"><value>استفاده از حرف اول نام</value></data>
+  <data name="Picture {0}" xml:space="preserve"><value>تصویر {0}</value></data>
+  <data name="Showing: {0}" xml:space="preserve"><value>نمایش: {0}</value></data>
+  <data name="Show everything" xml:space="preserve"><value>نمایش همه</value></data>
 </root>

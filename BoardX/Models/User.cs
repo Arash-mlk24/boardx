@@ -15,6 +15,9 @@ public class User
     public CalendarType? Calendar { get; set; }
     public string Theme { get; set; } = "dark";
 
+    // Id of a picture from wwwroot/avatars (see AvatarCatalog); null shows the initial.
+    public string? Avatar { get; set; }
+
     public bool HasSeenTour { get; set; }
 
     // When the user last opened My work; drives "changed since your last visit".

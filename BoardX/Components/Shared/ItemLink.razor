@@ -1,0 +1,11 @@
+@inject ItemPanelService Panel
+@* Opens the item in the side panel here; the href still lets people open it on the board in a new tab. *@
+<a href="@Components.Pages.MyWork.Link(Task)" class="@Class" title="@Title" @onclick="() => Panel.OpenAsync(Task.Id, OnChanged)" @onclick:preventDefault="true">@ChildContent</a>
+
+@code {
+    [Parameter, EditorRequired] public KanbanTask Task { get; set; } = null!;
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public Func<System.Threading.Tasks.Task>? OnChanged { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
