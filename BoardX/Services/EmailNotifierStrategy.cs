@@ -1,3 +1,4 @@
+using BoardX.Helpers;
 using BoardX.Models;
 using MailKit;
 using MailKit.Net.Smtp;
@@ -92,6 +93,43 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
         catch (Exception ex)
         {
             logger.LogError(ex, "Error sending Email notification for task {TaskId}", task.Id);
+        }
+    }
+
+    public async Task SendDueRemindersAsync(IReadOnlyList<DueReminder> reminders, SystemSetting settings)
+    {
+        if (string.IsNullOrEmpty(settings.EmailServer) || string.IsNullOrEmpty(settings.EmailSenderEmail)) return;
+        var password = encryptionService.Decrypt(settings.EmailSenderPassword) ?? string.Empty;
+        var today = DateTime.Today;
+
+        // Each person gets only their own list.
+        var withEmail = reminders.Where(r => !string.IsNullOrWhiteSpace(r.Assignee.Email)).ToList();
+        if (withEmail.Count == 0) return;
+
+        try
+        {
+            using var client = new SmtpClient();
+            await client.ConnectAsync(settings.EmailServer, settings.EmailPort, settings.EmailUseSSL ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls);
+            await client.AuthenticateAsync(settings.EmailSenderEmail, password);
+            foreach (var reminder in withEmail)
+            {
+                var lines = reminder.Items.Select(i => DueReminders.Line(i, today)).ToList();
+                var message = new MimeMessage();
+                message.From.Add(new MailboxAddress(boardX.OrganizationName, settings.EmailSenderEmail));
+                message.To.Add(new MailboxAddress(reminder.Assignee.Name, reminder.Assignee.Email));
+                message.Subject = $"{lines.Count} item(s) due soon or overdue";
+                message.Body = new BodyBuilder
+                {
+                    TextBody = string.Join("\n", lines),
+                    HtmlBody = "<ul>" + string.Concat(lines.Select(l => $"<li>{System.Net.WebUtility.HtmlEncode(l)}</li>")) + "</ul>"
+                }.ToMessageBody();
+                await client.SendAsync(new SendRequest(message));
+            }
+            await client.DisconnectAsync(true);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error sending due reminder emails");
         }
     }
 }

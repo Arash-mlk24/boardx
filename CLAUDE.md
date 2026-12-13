@@ -2,7 +2,7 @@
 
 ## Project overview
 Blazor Web App (.NET 10, Interactive Server mode) implementing a lightweight Kanban board.
-SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is Blazor Server SignalR. The one exception is the EasyMDE markdown editor (CDN) wrapped by `Components/Shared/MarkdownEditor.razor` + `wwwroot/markdown-editor.js`.
+SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is Blazor Server SignalR. The one exception is the EasyMDE markdown editor (CDN) wrapped by `Components/Shared/MarkdownEditor.razor` + `wwwroot/markdown-editor.js`. Small plain-JS helpers (`tour.js`, `shortcuts.js`) only measure or read input; behaviour stays in Blazor.
 
 ## Stack
 | Layer | Technology |
@@ -26,6 +26,12 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Helpers/WorkItemLabels.cs` | Type/activity display text (also the translation keys) and the fixed per-type description templates |
 | `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards, and set per-column WIP limits (`Board.WipLimits`, e.g. `InProgress=3`) |
 | `Models/Sprint.cs` / `Helpers/SprintRules.cs` | Sprints (Planned/Active/Closed, points snapshot at close) and their pure rules: point scale, eligibility, default dates, WIP parsing |
+| `Components/Pages/Requirements.razor` | `/requirements`: Business → Product → Technical tree with leaf-based progress; private children count but stay unnamed |
+| `Components/Pages/SprintReportPage.razor` | `/sprints/{id}/report`: committed/finished points and an SVG burndown (`SprintRules.BuildBurndown`, fed by the status activity log and `Sprint.ScopeItemIds`) |
+| `Models/Label.cs` | Global coloured labels (`LabelColors` holds the fixed palette and full Tailwind class strings); managed on the Boards page |
+| `Helpers/GitLabEvents.cs` / `Models/MergeRequestLink.cs` | Parses GitLab/HamGit webhook payloads, finds item keys, decides forward-only status moves; links are stored per item |
+| `Helpers/DueReminders.cs` + `Services/DueReminderService.cs` | Daily (after 08:00) due-date reminders per assignee through the active notifier strategies; opt-in in Settings |
+| `Components/Shared/Shortcuts.razor` + `wwwroot/shortcuts.js` | Keyboard shortcuts (c, /, g m/b/s/r/d, ?); the JS only reads keys |
 | `Components/Pages/Sprints.razor` + `Shared/PlanRow.razor` | `/sprints?board=`: active sprint, two-pane planning (backlog \| sprint), close flow, closed-sprint list |
 | `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done |
 | `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
@@ -101,6 +107,12 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Only Technical items, and Product items without children, go into a sprint (`SprintRules.CanBeInSprint`). Estimates are optional story points 1, 2, 3, 5, 8.
 - Closing records committed/finished points, then moves unfinished items to a planned sprint or the backlog. Moving an item to another board clears its sprint.
 - The board's switcher (Active sprint / Backlog / All work, `?sprint=`) only appears while the board has an open sprint; it defaults to the active sprint. WIP limits are soft (amber header); grouping by assignee/parent/priority is a view setting only.
+
+## Labels, blockers and GitLab
+- `KanbanTask.BlockedBy`/`Blocking` is a self many-to-many (`TaskBlocks`); an item is blocked while any blocker isn't Done. `UpdateTaskAsync` refuses self-blocks and cycles.
+- The panel sends labels and blockers as id-only stubs on the task; the service swaps in tracked rows before saving.
+- Webhook: `POST /integrations/gitlab/{boardId}`, secret in `X-Gitlab-Token` compared in constant time against `Board.GitLabSecret` (encrypted). Handling must stay idempotent: links upsert by URL, statuses only move forward (open → Review, draft → In Progress, merged → Done), only childless items move and parents follow via roll-up. Changes are logged with a null user.
+- `GET /i/{key}` redirects a key such as `BX-42` to the item (used by GitLab's custom issue tracker setting).
 
 ## Drag-and-drop pattern (Home.razor)
 Three state fields drive the board:

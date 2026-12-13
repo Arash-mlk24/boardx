@@ -1,6 +1,8 @@
 @page "/boards"
 @attribute [Authorize(Roles = "Admin")]
 @inject KanbanService KanbanService
+@inject EncryptionService Encryption
+@inject NavigationManager Nav
 
 <PageTitle>@L["Boards"] - @AppOptions.OrganizationName</PageTitle>
 
@@ -53,6 +55,31 @@
                     </div>
                     <p class="text-[11px] text-slate-500 mt-1">@L["A soft limit: the column header turns amber when it has more items. Leave empty for no limit."]</p>
                 </div>
+                <div id="gitlab" class="border-t border-slate-800 pt-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium text-slate-400 me-auto">@L["GitLab / HamGit"]</span>
+                        <span class="text-[11px] font-semibold @(_gitLabConnected ? "text-emerald-400" : "text-slate-500")">@(_gitLabConnected ? L["Connected"] : L["Not connected"])</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">@L["Merge requests that mention a key such as {0}-12 in their title, branch or description are linked to the item. Opening one moves the item to Review, merging it moves it to Done.", _editing.KeyPrefix]</p>
+                    @if (_newSecret is not null)
+                    {
+                        <div class="mt-2 bg-slate-800/60 rounded-lg p-3 text-xs text-slate-300 space-y-2">
+                            <p>@L["In your GitLab project, open Settings → Webhooks and add:"]</p>
+                            <p><span class="text-slate-500">@L["URL"]:</span> <code class="break-all text-slate-100 select-all">@WebhookUrl</code></p>
+                            <p><span class="text-slate-500">@L["Secret token"]:</span> <code class="break-all text-slate-100 select-all">@_newSecret</code></p>
+                            <p>@L["Tick Merge request events and Pipeline events. The secret is shown only now; create a new one if it is lost."]</p>
+                            <p class="text-slate-500">@L["Optional: under Settings → Integrations → Custom issue tracker, set the issue URL to {0} so keys in GitLab link back here.", Nav.BaseUri + "i/:id"]</p>
+                        </div>
+                    }
+                    <div class="flex gap-2 mt-2">
+                        <button type="button" @onclick="CreateSecretAsync" class="text-xs font-medium text-indigo-400 hover:underline">@(_gitLabConnected ? L["Create a new secret"] : L["Connect"])</button>
+                        @if (_gitLabConnected)
+                        {
+                            <button type="button" @onclick="DisconnectAsync" class="text-xs font-medium text-slate-400 hover:text-red-400">@L["Disconnect"]</button>
+                        }
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">@L["This BoardX server must be reachable from the GitLab server."]</p>
+                </div>
             }
             @if (_error is not null)
             {
@@ -86,13 +113,96 @@
             </li>
         }
     </ul>
+
+    <section id="labels" class="max-w-xl mt-8">
+        <h2 class="text-sm font-semibold text-slate-100">@L["Labels"]</h2>
+        <p class="text-xs text-slate-500 mb-3">@L["Labels are shared by every board. Use them for things types don't cover, such as a customer or a release."]</p>
+        <div class="flex flex-wrap items-end gap-2 mb-3">
+            <div class="flex-1 min-w-[10rem]">
+                <label for="label-name" class="block text-xs font-medium text-slate-400 mb-1">@L["Name"]</label>
+                <input id="label-name" type="text" @bind="_label.Name" maxlength="40" class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
+            </div>
+            <div class="flex gap-1" role="radiogroup" aria-label="@L["Colour"]">
+                @foreach (var color in LabelColors.All)
+                {
+                    <button type="button" role="radio" aria-checked="@(_label.Color == color ? "true" : "false")" aria-label="@L[color]" @onclick="() => _label.Color = color"
+                            class="w-7 h-7 rounded-full @LabelColors.Classes(color) @(_label.Color == color ? "ring-2 ring-indigo-400" : "")"></button>
+                }
+            </div>
+            <button type="button" @onclick="SaveLabelAsync" class="bg-blue-600 hover:bg-blue-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">@(_label.Id == 0 ? L["Add label"] : L["Save"])</button>
+            @if (_label.Id != 0)
+            {
+                <button type="button" @onclick="() => _label = new Label()" class="text-sm text-slate-300 hover:text-white px-2 py-1.5">@L["Cancel"]</button>
+            }
+        </div>
+        @if (_labelError is not null)
+        {
+            <p class="text-sm text-red-400 mb-2">@_labelError</p>
+        }
+        <div class="flex flex-wrap gap-2">
+            @foreach (var label in _labels)
+            {
+                <span class="flex items-center gap-1.5 text-xs font-semibold rounded-full ps-2.5 pe-1 py-0.5 @LabelColors.Classes(label.Color)">
+                    @label.Name
+                    <button type="button" @onclick="() => { _label = new Label { Id = label.Id, Name = label.Name, Color = label.Color }; _labelError = null; }" class="opacity-70 hover:opacity-100" aria-label="@L["Edit"]">✎</button>
+                    <button type="button" @onclick="() => _deletingLabel = label" class="opacity-70 hover:opacity-100" aria-label="@L["Delete"]">×</button>
+                </span>
+            }
+        </div>
+    </section>
 </div>
 
+<ConfirmDialog IsOpen="_deletingLabel is not null"
+               Message="@L["Remove the label {0} from every item?", _deletingLabel?.Name ?? ""]"
+               OnConfirm="DeleteLabelAsync"
+               OnCancel="() => _deletingLabel = null" />
+
 @code {
+    private List<Label> _labels = [];
+    private Label _label = new();
+    private Label? _deletingLabel;
+    private string? _labelError;
+
+    private async Task SaveLabelAsync()
+    {
+        var error = await KanbanService.SaveLabelAsync(_label);
+        _labelError = error is null ? null : L[error];
+        if (error is not null) return;
+        _label = new Label();
+        _labels = await KanbanService.GetLabelsAsync();
+    }
+
+    private async Task DeleteLabelAsync()
+    {
+        if (_deletingLabel is null) return;
+        await KanbanService.DeleteLabelAsync(_deletingLabel.Id);
+        _deletingLabel = null;
+        _labels = await KanbanService.GetLabelsAsync();
+    }
+
     private List<Board> _boards = [];
     private Board? _editing;
     private string? _error;
     private Dictionary<KanbanTaskStatus, int> _wip = [];
+    private bool _gitLabConnected;
+    private string? _newSecret;
+
+    private string WebhookUrl => $"{Nav.BaseUri}integrations/gitlab/{_editing?.Id}";
+
+    private async Task CreateSecretAsync()
+    {
+        if (_editing is null) return;
+        _newSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+        await KanbanService.SetGitLabSecretAsync(_editing.Id, Encryption.Encrypt(_newSecret));
+        _gitLabConnected = true;
+    }
+
+    private async Task DisconnectAsync()
+    {
+        if (_editing is null) return;
+        await KanbanService.SetGitLabSecretAsync(_editing.Id, "");
+        (_gitLabConnected, _newSecret) = (false, null);
+    }
 
     private void SetWip(KanbanTaskStatus status, string? value)
     {
@@ -100,7 +210,11 @@
         else _wip.Remove(status);
     }
 
-    protected override async Task OnInitializedAsync() => _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
+    protected override async Task OnInitializedAsync()
+    {
+        _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
+        _labels = await KanbanService.GetLabelsAsync();
+    }
 
     private void StartNew()
     {
@@ -113,6 +227,8 @@
     {
         _editing = new Board { Id = board.Id, Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description, IsArchived = board.IsArchived };
         _wip = SprintRules.ParseWipLimits(board.WipLimits);
+        _gitLabConnected = board.GitLabSecret.Length > 0;
+        _newSecret = null;
         _error = null;
     }
 

@@ -32,6 +32,9 @@ public static class WorkItemLabels
         ActivityKinds.Comment => "commented",
         ActivityKinds.Sprint => "changed sprint",
         ActivityKinds.Estimate => "changed estimate",
+        ActivityKinds.Labels => "changed labels",
+        ActivityKinds.BlockedBy => "changed blockers",
+        ActivityKinds.MergeRequest => "linked a merge request",
         _ => kind
     };
 }

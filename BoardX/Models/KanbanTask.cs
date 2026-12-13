@@ -49,6 +49,15 @@ public class KanbanTask
     public Sprint? Sprint { get; set; }
     public int? Estimate { get; set; }
 
+    public ICollection<Label> Labels { get; set; } = [];
+
+    // Items this one waits for; it counts as blocked while any of them is not Done.
+    public ICollection<KanbanTask> BlockedBy { get; set; } = [];
+    public ICollection<KanbanTask> Blocking { get; set; } = [];
+    public bool IsBlocked => BlockedBy.Any(b => b.Status != KanbanTaskStatus.Done);
+
+    public ICollection<MergeRequestLink> MergeRequests { get; set; } = [];
+
     public ICollection<TaskActivity> Activities { get; set; } = [];
     public ICollection<TaskComment> Comments { get; set; } = [];
 

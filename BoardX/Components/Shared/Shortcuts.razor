@@ -1,0 +1,92 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@if (_help)
+{
+    <div class="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4" @onclick="() => _help = false">
+        <div role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-4" @onclick:stopPropagation="true">
+            <div class="flex items-center mb-3">
+                <h2 id="shortcuts-title" class="text-sm font-semibold text-slate-100 me-auto">@L["Keyboard shortcuts"]</h2>
+                <button type="button" @onclick="() => _help = false" class="text-slate-400 hover:text-slate-100" aria-label="@L["Close"]">×</button>
+            </div>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                @foreach (var (keys, text) in Rows)
+                {
+                    <dt class="flex gap-1">
+                        @foreach (var k in keys)
+                        {
+                            <kbd class="font-mono text-xs bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-slate-200">@k</kbd>
+                        }
+                    </dt>
+                    <dd class="text-slate-300">@text</dd>
+                }
+            </dl>
+        </div>
+    </div>
+}
+
+@code {
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<Shortcuts>? _ref;
+    private bool _help;
+
+    private IEnumerable<(string[] Keys, string Text)> Rows =>
+    [
+        (["c"], L["Create an item"]),
+        (["/"], L["Search this page"]),
+        (["g", "m"], L["Go to My work"]),
+        (["g", "b"], L["Go to the board"]),
+        (["g", "s"], L["Go to Sprints"]),
+        (["g", "r"], L["Go to Requirements"]),
+        (["g", "d"], L["Go to Docs"]),
+        (["?"], L["Show this list"]),
+    ];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./shortcuts.js");
+        _ref = DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("start", _ref);
+    }
+
+    [JSInvokable]
+    public void Create()
+    {
+        // The board opens the new-item panel for ?new=1 and keeps the board that is open.
+        var uri = Nav.ToBaseRelativePath(Nav.Uri);
+        var board = uri.StartsWith("board", StringComparison.OrdinalIgnoreCase)
+            ? System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query)["board"]
+            : null;
+        Nav.NavigateTo(board is null ? "board?new=1" : $"board?board={Uri.EscapeDataString(board)}&new=1");
+    }
+
+    [JSInvokable]
+    public void Go(string key)
+    {
+        var target = key switch { "m" => "", "b" => "board", "s" => "sprints", "r" => "requirements", "d" => "docs", _ => null };
+        if (target is not null) Nav.NavigateTo(target);
+    }
+
+    [JSInvokable]
+    public void Help()
+    {
+        _help = !_help;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("stop");
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

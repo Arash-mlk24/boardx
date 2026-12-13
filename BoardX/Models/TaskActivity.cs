@@ -28,4 +28,7 @@ public static class ActivityKinds
     public const string Comment = "Comment";
     public const string Sprint = "Sprint";
     public const string Estimate = "Estimate";
+    public const string Labels = "Labels";
+    public const string BlockedBy = "BlockedBy";
+    public const string MergeRequest = "MergeRequest";
 }

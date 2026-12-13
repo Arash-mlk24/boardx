@@ -335,4 +335,98 @@
   <data name="{0} points" xml:space="preserve"><value>{0} امتیاز</value></data>
   <data name="Estimates use 1, 2, 3, 5 or 8 points." xml:space="preserve"><value>تخمین‌ها ۱، ۲، ۳، ۵ یا ۸ امتیاز هستند.</value></data>
   <data name="Only technical tasks and product items without children go into a sprint." xml:space="preserve"><value>فقط وظایف فنی و آیتم‌های محصول بدون فرزند وارد اسپرینت می‌شوند.</value></data>
+  <data name="A label with that name already exists." xml:space="preserve"><value>برچسبی با این نام وجود دارد.</value></data>
+  <data name="Add an item this one waits for (key or title)" xml:space="preserve"><value>آیتمی که این یکی منتظرش است (کلید یا عنوان)</value></data>
+  <data name="Add label" xml:space="preserve"><value>افزودن برچسب</value></data>
+  <data name="An item cannot block itself." xml:space="preserve"><value>یک آیتم نمی‌تواند مانع خودش باشد.</value></data>
+  <data name="Any label" xml:space="preserve"><value>هر برچسبی</value></data>
+  <data name="Around 8:00, lists open items due tomorrow or overdue, per assignee, through the notification methods above. Private items are never included." xml:space="preserve"><value>حدود ساعت ۸، آیتم‌های باز با موعد فردا یا گذشته را برای هر مسئول از راه روش‌های اعلان بالا می‌فرستد. آیتم‌های خصوصی هرگز شامل نمی‌شوند.</value></data>
+  <data name="Blocked" xml:space="preserve"><value>مسدود</value></data>
+  <data name="Blocked by" xml:space="preserve"><value>منتظرِ</value></data>
+  <data name="Burndown" xml:space="preserve"><value>نمودار کاهش کار</value></data>
+  <data name="Closed" xml:space="preserve"><value>بسته</value></data>
+  <data name="Collapse all" xml:space="preserve"><value>بستن همه</value></data>
+  <data name="Colour" xml:space="preserve"><value>رنگ</value></data>
+  <data name="Committed" xml:space="preserve"><value>تعهدشده</value></data>
+  <data name="Completion" xml:space="preserve"><value>تکمیل</value></data>
+  <data name="Connect" xml:space="preserve"><value>اتصال</value></data>
+  <data name="Connected" xml:space="preserve"><value>متصل</value></data>
+  <data name="Create a new secret" xml:space="preserve"><value>ساخت رمز جدید</value></data>
+  <data name="Create an item" xml:space="preserve"><value>ساخت آیتم</value></data>
+  <data name="Day" xml:space="preserve"><value>روز</value></data>
+  <data name="Disconnect" xml:space="preserve"><value>قطع اتصال</value></data>
+  <data name="Each business requirement with its product items and technical tasks. Progress counts finished tasks at the bottom of each branch." xml:space="preserve"><value>هر نیازمندی کسب‌وکار با آیتم‌های محصول و وظایف فنی‌اش. پیشرفت، وظایف تمام‌شده در انتهای هر شاخه را می‌شمارد.</value></data>
+  <data name="Expand" xml:space="preserve"><value>باز کردن</value></data>
+  <data name="Expand all" xml:space="preserve"><value>باز کردن همه</value></data>
+  <data name="Finished" xml:space="preserve"><value>تمام‌شده</value></data>
+  <data name="GitLab / HamGit" xml:space="preserve"><value>گیت‌لب / هم‌گیت</value></data>
+  <data name="Give the label a name." xml:space="preserve"><value>برای برچسب نامی بنویسید.</value></data>
+  <data name="Go to Docs" xml:space="preserve"><value>رفتن به اسناد</value></data>
+  <data name="Go to My work" xml:space="preserve"><value>رفتن به کارهای من</value></data>
+  <data name="Go to Requirements" xml:space="preserve"><value>رفتن به نیازمندی‌ها</value></data>
+  <data name="Go to Sprints" xml:space="preserve"><value>رفتن به اسپرینت‌ها</value></data>
+  <data name="Go to the board" xml:space="preserve"><value>رفتن به بورد</value></data>
+  <data name="Ideal" xml:space="preserve"><value>ایده‌آل</value></data>
+  <data name="In your GitLab project, open Settings → Webhooks and add:" xml:space="preserve"><value>در پروژه‌ی گیت‌لب، تنظیمات ← Webhooks را باز کنید و اضافه کنید:</value></data>
+  <data name="Items" xml:space="preserve"><value>آیتم‌ها</value></data>
+  <data name="Items done" xml:space="preserve"><value>آیتم‌های انجام‌شده</value></data>
+  <data name="Keep label names under 40 characters." xml:space="preserve"><value>نام برچسب باید کمتر از ۴۰ نویسه باشد.</value></data>
+  <data name="Keyboard shortcuts" xml:space="preserve"><value>میان‌برهای صفحه‌کلید</value></data>
+  <data name="Label not found." xml:space="preserve"><value>برچسب پیدا نشد.</value></data>
+  <data name="Labels" xml:space="preserve"><value>برچسب‌ها</value></data>
+  <data name="Labels are shared by every board. Use them for things types don&#x27;t cover, such as a customer or a release." xml:space="preserve"><value>برچسب‌ها میان همه‌ی بوردها مشترک‌اند. برای چیزهایی که نوع آیتم پوشش نمی‌دهد، مثل مشتری یا نسخه، از آن‌ها استفاده کنید.</value></data>
+  <data name="Merge requests" xml:space="preserve"><value>درخواست‌های ادغام</value></data>
+  <data name="Merge requests that mention a key such as {0}-12 in their title, branch or description are linked to the item. Opening one moves the item to Review, merging it moves it to Done." xml:space="preserve"><value>درخواست‌های ادغامی که کلیدی مثل {0}-12 را در عنوان، شاخه یا توضیح بیاورند به آیتم وصل می‌شوند. باز شدن آن آیتم را به بازبینی و ادغامش آن را به انجام‌شده می‌برد.</value></data>
+  <data name="Merged" xml:space="preserve"><value>ادغام‌شده</value></data>
+  <data name="No labels yet. Admins add them on the Boards page." xml:space="preserve"><value>هنوز برچسبی نیست. مدیران در صفحه‌ی بوردها اضافه‌شان می‌کنند.</value></data>
+  <data name="No requirements match." xml:space="preserve"><value>نیازمندی‌ای پیدا نشد.</value></data>
+  <data name="Not connected" xml:space="preserve"><value>متصل نیست</value></data>
+  <data name="Not finished" xml:space="preserve"><value>تمام‌نشده</value></data>
+  <data name="Nothing in this sprint is estimated, so the chart counts items." xml:space="preserve"><value>هیچ آیتمی در این اسپرینت تخمین ندارد، پس نمودار تعداد آیتم‌ها را می‌شمارد.</value></data>
+  <data name="Now in the backlog" xml:space="preserve"><value>اکنون در بک‌لاگ</value></data>
+  <data name="Now in {0}" xml:space="preserve"><value>اکنون در {0}</value></data>
+  <data name="Optional: under Settings → Integrations → Custom issue tracker, set the issue URL to {0} so keys in GitLab link back here." xml:space="preserve"><value>اختیاری: در تنظیمات ← Integrations ← Custom issue tracker، نشانی issue را {0} بگذارید تا کلیدها در گیت‌لب به اینجا پیوند شوند.</value></data>
+  <data name="Pipeline: {0}" xml:space="preserve"><value>پایپ‌لاین: {0}</value></data>
+  <data name="Private item" xml:space="preserve"><value>آیتم خصوصی</value></data>
+  <data name="Product items without a business requirement" xml:space="preserve"><value>آیتم‌های محصول بدون نیازمندی کسب‌وکار</value></data>
+  <data name="Remaining" xml:space="preserve"><value>باقی‌مانده</value></data>
+  <data name="Remaining story points at the end of each day." xml:space="preserve"><value>امتیازهای باقی‌مانده در پایان هر روز.</value></data>
+  <data name="Remove" xml:space="preserve"><value>حذف</value></data>
+  <data name="Remove the label {0} from every item?" xml:space="preserve"><value>برچسب {0} از همه‌ی آیتم‌ها برداشته شود؟</value></data>
+  <data name="Report" xml:space="preserve"><value>گزارش</value></data>
+  <data name="Requirements" xml:space="preserve"><value>نیازمندی‌ها</value></data>
+  <data name="Search requirements..." xml:space="preserve"><value>جستجوی نیازمندی‌ها...</value></data>
+  <data name="Search this page" xml:space="preserve"><value>جستجو در این صفحه</value></data>
+  <data name="Secret token" xml:space="preserve"><value>توکن رمز</value></data>
+  <data name="Send due-date reminders each morning" xml:space="preserve"><value>ارسال یادآوری موعدها هر صبح</value></data>
+  <data name="Show as table" xml:space="preserve"><value>نمایش به‌صورت جدول</value></data>
+  <data name="Show finished" xml:space="preserve"><value>نمایش تمام‌شده‌ها</value></data>
+  <data name="Show this list" xml:space="preserve"><value>نمایش این فهرست</value></data>
+  <data name="Sprint report" xml:space="preserve"><value>گزارش اسپرینت</value></data>
+  <data name="That would make two items wait for each other." xml:space="preserve"><value>این کار باعث می‌شود دو آیتم منتظر یکدیگر بمانند.</value></data>
+  <data name="This BoardX server must be reachable from the GitLab server." xml:space="preserve"><value>سرور BoardX باید از سرور گیت‌لب در دسترس باشد.</value></data>
+  <data name="This sprint has no items." xml:space="preserve"><value>این اسپرینت آیتمی ندارد.</value></data>
+  <data name="Tick Merge request events and Pipeline events. The secret is shown only now; create a new one if it is lost." xml:space="preserve"><value>گزینه‌های Merge request events و Pipeline events را تیک بزنید. رمز فقط همین حالا نشان داده می‌شود؛ اگر گم شد رمز تازه بسازید.</value></data>
+  <data name="URL" xml:space="preserve"><value>نشانی</value></data>
+  <data name="Waiting for {0}" xml:space="preserve"><value>منتظر {0}</value></data>
+  <data name="canceled" xml:space="preserve"><value>لغوشده</value></data>
+  <data name="changed blockers" xml:space="preserve"><value>موانع را تغییر داد</value></data>
+  <data name="changed labels" xml:space="preserve"><value>برچسب‌ها را تغییر داد</value></data>
+  <data name="created" xml:space="preserve"><value>ساخته‌شده</value></data>
+  <data name="failed" xml:space="preserve"><value>ناموفق</value></data>
+  <data name="ideal {0}" xml:space="preserve"><value>ایده‌آل {0}</value></data>
+  <data name="manual" xml:space="preserve"><value>دستی</value></data>
+  <data name="linked a merge request" xml:space="preserve"><value>درخواست ادغامی را پیوند داد</value></data>
+  <data name="not yet" xml:space="preserve"><value>هنوز نه</value></data>
+  <data name="pending" xml:space="preserve"><value>در انتظار</value></data>
+  <data name="running" xml:space="preserve"><value>در حال اجرا</value></data>
+  <data name="skipped" xml:space="preserve"><value>ردشده</value></data>
+  <data name="success" xml:space="preserve"><value>موفق</value></data>
+  <data name="{0} remaining" xml:space="preserve"><value>{0} باقی‌مانده</value></data>
+  <data name="sky" xml:space="preserve"><value>آسمانی</value></data>
+  <data name="emerald" xml:space="preserve"><value>سبز</value></data>
+  <data name="amber" xml:space="preserve"><value>کهربایی</value></data>
+  <data name="rose" xml:space="preserve"><value>صورتی</value></data>
+  <data name="violet" xml:space="preserve"><value>بنفش</value></data>
+  <data name="slate" xml:space="preserve"><value>خاکستری</value></data>
 </root>

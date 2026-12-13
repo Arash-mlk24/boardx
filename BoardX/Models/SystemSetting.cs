@@ -7,6 +7,10 @@ public class SystemSetting
     
     public string DefaultAssociatedUserIds { get; set; } = string.Empty;
 
+    // Morning reminders for items due tomorrow or overdue, sent through the active notification methods.
+    public bool DueRemindersEnabled { get; set; }
+    public DateTime? LastDueReminderOn { get; set; }
+
     // Telegram specific settings
     public bool TelegramNotifyGroup { get; set; } = true;
     public bool TelegramNotifyAssignee { get; set; } = false;

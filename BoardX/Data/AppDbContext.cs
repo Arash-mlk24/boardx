@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
+    public DbSet<Label> Labels => Set<Label>();
+    public DbSet<MergeRequestLink> MergeRequestLinks => Set<MergeRequestLink>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +28,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<KanbanTask>()
             .HasMany(t => t.Documents)
             .WithMany(d => d.Tasks);
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasMany(t => t.Labels)
+            .WithMany(l => l.Tasks)
+            .UsingEntity(j => j.ToTable("TaskLabels"));
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasMany(t => t.BlockedBy)
+            .WithMany(t => t.Blocking)
+            .UsingEntity<Dictionary<string, object>>("TaskBlocks",
+                r => r.HasOne<KanbanTask>().WithMany().HasForeignKey("BlockerId").OnDelete(DeleteBehavior.Cascade),
+                l => l.HasOne<KanbanTask>().WithMany().HasForeignKey("BlockedId").OnDelete(DeleteBehavior.Cascade));
+
+        modelBuilder.Entity<Label>().HasIndex(l => l.Name).IsUnique();
+
+        modelBuilder.Entity<MergeRequestLink>()
+            .HasOne(m => m.Task).WithMany(t => t.MergeRequests).HasForeignKey(m => m.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<MergeRequestLink>().HasIndex(m => new { m.TaskId, m.Url }).IsUnique();
 
         modelBuilder.Entity<KanbanTask>()
             .HasOne(t => t.User)

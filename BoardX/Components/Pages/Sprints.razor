@@ -66,7 +66,8 @@
                         <p class="text-sm text-slate-300 mt-1">@L["Goal"]: @active.Goal</p>
                     }
                 </div>
-                <a href="@($"board?board={_boardId}&sprint=active")" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 px-2 py-1.5">@L["Open on the board"]</a>
+                <a href="@($"sprints/{active.Id}/report")" class="text-sm font-medium text-slate-300 hover:text-slate-100">@L["Report"]</a>
+                    <a href="@($"board?board={_boardId}&sprint=active")" class="text-sm font-semibold text-indigo-400 hover:text-indigo-300 px-2 py-1.5">@L["Open on the board"]</a>
                 <button type="button" @onclick="() => Edit(active)" class="text-sm text-slate-300 hover:text-white px-2 py-1.5">@L["Edit"]</button>
                 <button type="button" @onclick="OpenClose" class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-sm font-semibold rounded-lg px-3 py-1.5">@L["Close sprint"]</button>
             </div>
@@ -188,6 +189,7 @@
                         <span class="font-medium text-slate-100 me-auto">@x.Name</span>
                         <span class="text-xs text-slate-400">@DateHelper.Format(x.StartDate, Calendar) – @DateHelper.Format(x.EndDate, Calendar)</span>
                         <span class="text-xs text-slate-300">@L["{0} of {1} points done", DateHelper.Digits(x.FinishedPoints ?? 0), DateHelper.Digits(x.CommittedPoints ?? 0)]</span>
+                        <a href="@($"sprints/{x.Id}/report")" class="text-xs font-medium text-indigo-400 hover:underline">@L["Report"]</a>
                     </li>
                 }
             </ul>
