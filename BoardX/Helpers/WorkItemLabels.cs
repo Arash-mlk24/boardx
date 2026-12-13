@@ -30,6 +30,8 @@ public static class WorkItemLabels
         ActivityKinds.Type => "changed type",
         ActivityKinds.Board => "moved it to another board",
         ActivityKinds.Comment => "commented",
+        ActivityKinds.Sprint => "changed sprint",
+        ActivityKinds.Estimate => "changed estimate",
         _ => kind
     };
 }

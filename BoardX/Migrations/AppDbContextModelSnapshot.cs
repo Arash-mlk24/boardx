@@ -41,6 +41,10 @@ namespace BoardX.Migrations
                     b.Property<int>("NextNumber")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("WipLimits")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeyPrefix")
@@ -56,7 +60,8 @@ namespace BoardX.Migrations
                             IsArchived = false,
                             KeyPrefix = "BX",
                             Name = "Main",
-                            NextNumber = 1
+                            NextNumber = 1,
+                            WipLimits = ""
                         });
                 });
 
@@ -146,6 +151,9 @@ namespace BoardX.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Estimate")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("EstimatedDeliveryDate")
                         .HasColumnType("TEXT");
 
@@ -165,6 +173,9 @@ namespace BoardX.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Priority")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SprintId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Status")
@@ -191,12 +202,57 @@ namespace BoardX.Migrations
 
                     b.HasIndex("ParentId");
 
+                    b.HasIndex("SprintId");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("BoardId", "Number")
                         .IsUnique();
 
                     b.ToTable("KanbanTasks");
+                });
+
+            modelBuilder.Entity("BoardX.Models.Sprint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BoardId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("CommittedPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FinishedPoints")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Goal")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BoardId");
+
+                    b.ToTable("Sprints");
                 });
 
             modelBuilder.Entity("BoardX.Models.SystemSetting", b =>
@@ -489,6 +545,11 @@ namespace BoardX.Migrations
                         .WithMany("Children")
                         .HasForeignKey("ParentId");
 
+                    b.HasOne("BoardX.Models.Sprint", "Sprint")
+                        .WithMany("Tasks")
+                        .HasForeignKey("SprintId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("BoardX.Models.User", "User")
                         .WithMany("Tasks")
                         .HasForeignKey("UserId")
@@ -501,7 +562,20 @@ namespace BoardX.Migrations
 
                     b.Navigation("Parent");
 
+                    b.Navigation("Sprint");
+
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoardX.Models.Sprint", b =>
+                {
+                    b.HasOne("BoardX.Models.Board", "Board")
+                        .WithMany("Sprints")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Board");
                 });
 
             modelBuilder.Entity("BoardX.Models.TaskActivity", b =>
@@ -592,6 +666,8 @@ namespace BoardX.Migrations
 
             modelBuilder.Entity("BoardX.Models.Board", b =>
                 {
+                    b.Navigation("Sprints");
+
                     b.Navigation("Tasks");
                 });
 
@@ -614,6 +690,11 @@ namespace BoardX.Migrations
                     b.Navigation("Comments");
 
                     b.Navigation("Shares");
+                });
+
+            modelBuilder.Entity("BoardX.Models.Sprint", b =>
+                {
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("BoardX.Models.User", b =>

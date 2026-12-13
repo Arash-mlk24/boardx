@@ -24,7 +24,9 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Models/TaskActivity.cs` | Per-item activity log; `UserId` null = automatic (roll-up). `ActivityKinds` holds the kind constants |
 | `Helpers/StatusRollup.cs` | Pure roll-up rule (`Compute`) and parent/child type mapping — keep roll-up logic here so it stays unit-testable |
 | `Helpers/WorkItemLabels.cs` | Type/activity display text (also the translation keys) and the fixed per-type description templates |
-| `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards |
+| `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards, and set per-column WIP limits (`Board.WipLimits`, e.g. `InProgress=3`) |
+| `Models/Sprint.cs` / `Helpers/SprintRules.cs` | Sprints (Planned/Active/Closed, points snapshot at close) and their pure rules: point scale, eligibility, default dates, WIP parsing |
+| `Components/Pages/Sprints.razor` + `Shared/PlanRow.razor` | `/sprints?board=`: active sprint, two-pane planning (backlog \| sprint), close flow, closed-sprint list |
 | `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done |
 | `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
 | `Models/Document.cs` | Uploaded file metadata (Id, Title, FileName, ContentType `text/markdown`\|`application/pdf`, Size, FolderId, Tasks [many-to-many]); bytes live in the separate `DocumentBlob` (1:1) so list queries never load file data. `DocumentTypes` holds the allowed types, 10 MB limit and content sniffing |
@@ -93,6 +95,12 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Parents and children may be on different boards. `GetTasksAsync(viewerId)` returns all boards; `Home.razor` filters by the `?board=` query. Private children are counted in progress but their titles stay hidden.
 - Mutating task methods return `TaskSaveResult` (error text is an English translation key) and write `TaskActivity` rows via `Log`.
 - New board numbers come from `Board.NextNumber`; moving an item to another board gives it a new number there.
+
+## Sprints
+- Optional per board: a sprint has dates (default 14 days), a goal and a state; at most one Active per board. `SprintId` null = backlog.
+- Only Technical items, and Product items without children, go into a sprint (`SprintRules.CanBeInSprint`). Estimates are optional story points 1, 2, 3, 5, 8.
+- Closing records committed/finished points, then moves unfinished items to a planned sprint or the backlog. Moving an item to another board clears its sprint.
+- The board's switcher (Active sprint / Backlog / All work, `?sprint=`) only appears while the board has an open sprint; it defaults to the active sprint. WIP limits are soft (amber header); grouping by assignee/parent/priority is a view setting only.
 
 ## Drag-and-drop pattern (Home.razor)
 Three state fields drive the board:

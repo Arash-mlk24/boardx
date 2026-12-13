@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Optional sprints per board: plan them by moving items from the backlog, start one, and close it, sending unfinished items to the next sprint or back to the backlog. Closed sprints keep their committed and finished points.
+- Optional story points (1, 2, 3, 5, 8) on technical tasks and childless product items, with a tooltip explaining them.
+- Board switcher for Active sprint / Backlog / All work, soft work-in-progress limits per column, and grouping cards by assignee, parent or priority.
+- Active sprint progress on My work.
 - Multiple boards, each with its own key prefix; admins manage them on the new Boards page.
 - Item types: Business requirement, Product item and Technical task, linked parent to child, with a template per type.
 - Automatic status roll-up: a parent follows its children (In Progress once any starts, Review when all reach Review or Done; Business and Product items stop at Review for a person to confirm).

@@ -9,5 +9,9 @@ public class Board
     public bool IsArchived { get; set; }
     public int NextNumber { get; set; } = 1;
 
+    // Soft per-column limits, e.g. "InProgress=3;Review=2"; parsed by SprintRules.ParseWipLimits.
+    public string WipLimits { get; set; } = string.Empty;
+
     public ICollection<KanbanTask> Tasks { get; set; } = [];
+    public ICollection<Sprint> Sprints { get; set; } = [];
 }

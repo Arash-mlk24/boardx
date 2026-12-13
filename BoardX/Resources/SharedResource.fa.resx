@@ -268,4 +268,71 @@
   <data name="{0} shown" xml:space="preserve"><value>{0} مورد نمایش داده شده</value></data>
   <data name="commented" xml:space="preserve"><value>نظر داد</value></data>
   <data name="Finish" xml:space="preserve"><value>پایان</value></data>
+  <data name="A soft limit: the column header turns amber when it has more items. Leave empty for no limit." xml:space="preserve"><value>محدودیت نرم: اگر ستون بیشتر از این آیتم داشته باشد، سرستون نارنجی می‌شود. برای بدون محدودیت خالی بگذارید.</value></data>
+  <data name="Active" xml:space="preserve"><value>فعال</value></data>
+  <data name="Active sprint" xml:space="preserve"><value>اسپرینت فعال</value></data>
+  <data name="Add to sprint" xml:space="preserve"><value>افزودن به اسپرینت</value></data>
+  <data name="All work" xml:space="preserve"><value>همه‌ی کارها</value></data>
+  <data name="Back to the backlog" xml:space="preserve"><value>بازگشت به بک‌لاگ</value></data>
+  <data name="Backlog" xml:space="preserve"><value>بک‌لاگ</value></data>
+  <data name="Close sprint" xml:space="preserve"><value>بستن اسپرینت</value></data>
+  <data name="Close the active sprint before starting another." xml:space="preserve"><value>پیش از شروع اسپرینت دیگر، اسپرینت فعال را ببندید.</value></data>
+  <data name="Closed sprints" xml:space="preserve"><value>اسپرینت‌های بسته‌شده</value></data>
+  <data name="Drag items here from the backlog, or use the arrows." xml:space="preserve"><value>آیتم‌ها را از بک‌لاگ به اینجا بکشید یا از فلش‌ها استفاده کنید.</value></data>
+  <data name="End date" xml:space="preserve"><value>تاریخ پایان</value></data>
+  <data name="Estimate" xml:space="preserve"><value>تخمین</value></data>
+  <data name="Give the sprint a name." xml:space="preserve"><value>برای اسپرینت نامی بنویسید.</value></data>
+  <data name="Goal" xml:space="preserve"><value>هدف</value></data>
+  <data name="Goal (optional)" xml:space="preserve"><value>هدف (اختیاری)</value></data>
+  <data name="Group by assignee" xml:space="preserve"><value>گروه‌بندی بر اساس مسئول</value></data>
+  <data name="Group by parent" xml:space="preserve"><value>گروه‌بندی بر اساس والد</value></data>
+  <data name="Group by priority" xml:space="preserve"><value>گروه‌بندی بر اساس اولویت</value></data>
+  <data name="Move to backlog" xml:space="preserve"><value>انتقال به بک‌لاگ</value></data>
+  <data name="Move to {0}" xml:space="preserve"><value>انتقال به {0}</value></data>
+  <data name="New sprint" xml:space="preserve"><value>اسپرینت جدید</value></data>
+  <data name="No grouping" xml:space="preserve"><value>بدون گروه‌بندی</value></data>
+  <data name="No sprint planned" xml:space="preserve"><value>اسپرینتی برنامه‌ریزی نشده</value></data>
+  <data name="Not estimated" xml:space="preserve"><value>بدون تخمین</value></data>
+  <data name="Only a planned sprint can be deleted." xml:space="preserve"><value>فقط اسپرینت برنامه‌ریزی‌شده را می‌توان حذف کرد.</value></data>
+  <data name="Only a planned sprint can start." xml:space="preserve"><value>فقط اسپرینت برنامه‌ریزی‌شده را می‌توان شروع کرد.</value></data>
+  <data name="Only the active sprint can be closed." xml:space="preserve"><value>فقط اسپرینت فعال را می‌توان بست.</value></data>
+  <data name="Open on the board" xml:space="preserve"><value>باز کردن در بورد</value></data>
+  <data name="Over the work-in-progress limit of {0}" xml:space="preserve"><value>بیش از محدودیت {0} کار در جریان</value></data>
+  <data name="Pick a planned sprint on the same board." xml:space="preserve"><value>یک اسپرینت برنامه‌ریزی‌شده از همین بورد انتخاب کنید.</value></data>
+  <data name="Pick a start and end date." xml:space="preserve"><value>تاریخ شروع و پایان را انتخاب کنید.</value></data>
+  <data name="Plan a sprint by moving items from the backlog, start it, and close it when the time is up. Teams that don&#x27;t use sprints can ignore this page." xml:space="preserve"><value>با انتقال آیتم‌ها از بک‌لاگ اسپرینت را برنامه‌ریزی کنید، شروعش کنید و در پایان زمان ببندید. تیم‌هایی که اسپرینت ندارند می‌توانند این صفحه را نادیده بگیرند.</value></data>
+  <data name="Plan sprints" xml:space="preserve"><value>برنامه‌ریزی اسپرینت</value></data>
+  <data name="Planned" xml:space="preserve"><value>برنامه‌ریزی‌شده</value></data>
+  <data name="Sprint" xml:space="preserve"><value>اسپرینت</value></data>
+  <data name="Sprint not found." xml:space="preserve"><value>اسپرینت پیدا نشد.</value></data>
+  <data name="Sprints" xml:space="preserve"><value>اسپرینت‌ها</value></data>
+  <data name="Sprints are two weeks by default; pick any length that suits this one." xml:space="preserve"><value>اسپرینت‌ها به‌طور پیش‌فرض دو هفته‌اند؛ هر طولی که برای این یکی مناسب است انتخاب کنید.</value></data>
+  <data name="Sprints, if you want them" xml:space="preserve"><value>اسپرینت‌ها، اگر بخواهید</value></data>
+  <data name="Start date" xml:space="preserve"><value>تاریخ شروع</value></data>
+  <data name="Start sprint" xml:space="preserve"><value>شروع اسپرینت</value></data>
+  <data name="Story points" xml:space="preserve"><value>امتیاز داستان</value></data>
+  <data name="Story points are optional" xml:space="preserve"><value>امتیاز داستان اختیاری است</value></data>
+  <data name="Teams that don&#x27;t use sprints can ignore this page; the board works the same without them." xml:space="preserve"><value>تیم‌هایی که اسپرینت ندارند می‌توانند این صفحه را نادیده بگیرند؛ بورد بدون آن هم همان‌طور کار می‌کند.</value></data>
+  <data name="The backlog is empty." xml:space="preserve"><value>بک‌لاگ خالی است.</value></data>
+  <data name="The end date must be on or after the start date." xml:space="preserve"><value>تاریخ پایان باید همان روز یا بعد از تاریخ شروع باشد.</value></data>
+  <data name="They say how big a piece of work is compared with others, not how many hours it takes." xml:space="preserve"><value>اندازه‌ی یک کار را در مقایسه با کارهای دیگر نشان می‌دهد، نه تعداد ساعت‌هایی که می‌برد.</value></data>
+  <data name="This sprint is closed." xml:space="preserve"><value>این اسپرینت بسته شده است.</value></data>
+  <data name="Work-in-progress limit: {0}" xml:space="preserve"><value>محدودیت کار در جریان: {0}</value></data>
+  <data name="Work-in-progress limits (optional)" xml:space="preserve"><value>محدودیت کار در جریان (اختیاری)</value></data>
+  <data name="a small change you could finish in a sitting" xml:space="preserve"><value>تغییری کوچک که در یک نشست تمام می‌شود</value></data>
+  <data name="a typical task" xml:space="preserve"><value>یک کار معمولی</value></data>
+  <data name="bigger, with some unknowns" xml:space="preserve"><value>بزرگ‌تر، با چند ناشناخته</value></data>
+  <data name="changed estimate" xml:space="preserve"><value>تخمین را تغییر داد</value></data>
+  <data name="changed sprint" xml:space="preserve"><value>اسپرینت را تغییر داد</value></data>
+  <data name="large; consider splitting it" xml:space="preserve"><value>بزرگ؛ بهتر است تقسیمش کنید</value></data>
+  <data name="last sprint finished {0}" xml:space="preserve"><value>اسپرینت قبلی {0} امتیاز تمام کرد</value></data>
+  <data name="simple, well understood" xml:space="preserve"><value>ساده و روشن</value></data>
+  <data name="{0} day(s) left" xml:space="preserve"><value>{0} روز مانده</value></data>
+  <data name="{0} item(s) are not done. Where should they go?" xml:space="preserve"><value>{0} آیتم انجام نشده است. به کجا منتقل شوند؟</value></data>
+  <data name="{0} item(s) · {1} points" xml:space="preserve"><value>{0} آیتم · {1} امتیاز</value></data>
+  <data name="{0} of {1} items" xml:space="preserve"><value>{0} از {1} آیتم</value></data>
+  <data name="{0} of {1} points done" xml:space="preserve"><value>{0} از {1} امتیاز انجام شد</value></data>
+  <data name="{0} points" xml:space="preserve"><value>{0} امتیاز</value></data>
+  <data name="Estimates use 1, 2, 3, 5 or 8 points." xml:space="preserve"><value>تخمین‌ها ۱، ۲، ۳، ۵ یا ۸ امتیاز هستند.</value></data>
+  <data name="Only technical tasks and product items without children go into a sprint." xml:space="preserve"><value>فقط وظایف فنی و آیتم‌های محصول بدون فرزند وارد اسپرینت می‌شوند.</value></data>
 </root>

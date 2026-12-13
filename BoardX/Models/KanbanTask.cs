@@ -44,6 +44,11 @@ public class KanbanTask
 
     public bool StatusSetByRollup { get; set; }
 
+    // Null sprint = backlog. Estimate is optional story points on the fixed scale in SprintRules.Points.
+    public int? SprintId { get; set; }
+    public Sprint? Sprint { get; set; }
+    public int? Estimate { get; set; }
+
     public ICollection<TaskActivity> Activities { get; set; } = [];
     public ICollection<TaskComment> Comments { get; set; } = [];
 

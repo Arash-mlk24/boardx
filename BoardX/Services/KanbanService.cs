@@ -16,6 +16,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.Documents)
             .Include(t => t.Shares)
             .Include(t => t.Board)
+            .Include(t => t.Sprint)
             .Include(t => t.Parent).ThenInclude(p => p!.Board)
             .Include(t => t.Children).ThenInclude(c => c.Shares)
             .Include(t => t.Children).ThenInclude(c => c.Board)
@@ -110,6 +111,9 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             }
         }
 
+        var sprintError = await ValidateSprintFieldsAsync(db, task, hasChildren: false);
+        if (sprintError is not null) return TaskSaveResult.Fail(sprintError);
+
         task.Number = board.NextNumber++;
         task.Activities.Add(new TaskActivity { UserId = actorId, Kind = ActivityKinds.Created });
         db.KanbanTasks.Add(task);
@@ -156,6 +160,21 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (existing.ParentId != task.ParentId)
         {
             Log(db, existing.Id, actorId, ActivityKinds.Parent, await KeyOfAsync(db, existing.ParentId), await KeyOfAsync(db, task.ParentId));
+        }
+
+        // A sprint belongs to one board: moving the item to another board sends it back to the backlog.
+        if (existing.BoardId != task.BoardId) task.SprintId = null;
+        var sprintError = await ValidateSprintFieldsAsync(db, task, existing.Children.Count > 0);
+        if (sprintError is not null) return TaskSaveResult.Fail(sprintError);
+        if (existing.SprintId != task.SprintId)
+        {
+            Log(db, existing.Id, actorId, ActivityKinds.Sprint, await SprintNameAsync(db, existing.SprintId), await SprintNameAsync(db, task.SprintId));
+            existing.SprintId = task.SprintId;
+        }
+        if (existing.Estimate != task.Estimate)
+        {
+            Log(db, existing.Id, actorId, ActivityKinds.Estimate, existing.Estimate?.ToString(), task.Estimate?.ToString());
+            existing.Estimate = task.Estimate;
         }
 
         if (existing.BoardId != task.BoardId)
@@ -397,10 +416,17 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Take(15)
             .ToListAsync();
 
+        var activeSprints = await db.Sprints
+            .Include(x => x.Board)
+            .Include(x => x.Tasks)
+            .Where(x => x.State == SprintState.Active && !x.Board.IsArchived)
+            .OrderBy(x => x.Board.Name)
+            .ToListAsync();
+
         me.LastSeenMyWorkAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        return new MyWorkData(me, mine, mentionComments, changes, since);
+        return new MyWorkData(me, mine, mentionComments, changes, since, activeSprints);
     }
 
     public async Task<bool> NeedsTourAsync(int userId)
@@ -413,6 +439,169 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.HasSeenTour, true));
+    }
+
+    private static async Task<string?> ValidateSprintFieldsAsync(AppDbContext db, KanbanTask task, bool hasChildren)
+    {
+        if (!SprintRules.IsValidEstimate(task.Estimate)) return "Estimates use 1, 2, 3, 5 or 8 points.";
+        if (task.SprintId is not { } sprintId) return null;
+        if (!SprintRules.CanBeInSprint(task.Type, hasChildren)) return "Only technical tasks and product items without children go into a sprint.";
+
+        var sprint = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprintId);
+        if (sprint is null || sprint.BoardId != task.BoardId) return "Sprint not found.";
+        return sprint.State == SprintState.Closed ? "This sprint is closed." : null;
+    }
+
+    private static async Task<string?> SprintNameAsync(AppDbContext db, int? sprintId) =>
+        sprintId is null ? null : await db.Sprints.Where(x => x.Id == sprintId).Select(x => x.Name).FirstOrDefaultAsync();
+
+    public async Task<List<Sprint>> GetSprintsAsync(int boardId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Sprints
+            .Include(x => x.Tasks)
+            .Where(x => x.BoardId == boardId)
+            .OrderBy(x => x.State == SprintState.Active ? 0 : x.State == SprintState.Planned ? 1 : 2)
+            .ThenByDescending(x => x.State == SprintState.Closed ? x.StartDate : DateTime.MinValue)
+            .ThenBy(x => x.StartDate)
+            .ToListAsync();
+    }
+
+    public async Task<List<Sprint>> GetOpenSprintsAsync()
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Sprints.Where(x => x.State != SprintState.Closed).OrderBy(x => x.StartDate).ToListAsync();
+    }
+
+    public async Task<Sprint?> GetActiveSprintAsync(int boardId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.BoardId == boardId && x.State == SprintState.Active);
+    }
+
+    public async Task<(string Name, DateTime Start, DateTime End)> SuggestSprintAsync(int boardId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var count = await db.Sprints.CountAsync(x => x.BoardId == boardId);
+        var latestEnd = await db.Sprints.Where(x => x.BoardId == boardId && x.State != SprintState.Closed)
+            .OrderByDescending(x => x.EndDate).Select(x => (DateTime?)x.EndDate).FirstOrDefaultAsync();
+        var (start, end) = SprintRules.DefaultDates(DateTime.Today, latestEnd);
+        return (SprintRules.DefaultName(count), start, end);
+    }
+
+    public async Task<TaskSaveResult> SaveSprintAsync(Sprint sprint)
+    {
+        sprint.Name = sprint.Name.Trim();
+        sprint.Goal = sprint.Goal.Trim();
+        if (sprint.Name.Length == 0) return TaskSaveResult.Fail("Give the sprint a name.");
+        if (SprintRules.ValidateDates(sprint.StartDate, sprint.EndDate) is { } dateError) return TaskSaveResult.Fail(dateError);
+
+        await using var db = await factory.CreateDbContextAsync();
+        if (sprint.Id == 0)
+        {
+            if (!await db.Boards.AnyAsync(b => b.Id == sprint.BoardId && !b.IsArchived)) return TaskSaveResult.Fail("Board not found.");
+            var created = new Sprint
+            {
+                BoardId = sprint.BoardId, Name = sprint.Name, Goal = sprint.Goal,
+                StartDate = sprint.StartDate.Date, EndDate = sprint.EndDate.Date, State = SprintState.Planned
+            };
+            db.Sprints.Add(created);
+            await db.SaveChangesAsync();
+            return TaskSaveResult.Ok(created.Id);
+        }
+
+        var existing = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprint.Id);
+        if (existing is null) return TaskSaveResult.Fail("Sprint not found.");
+        if (existing.State == SprintState.Closed) return TaskSaveResult.Fail("This sprint is closed.");
+        existing.Name = sprint.Name;
+        existing.Goal = sprint.Goal;
+        existing.StartDate = sprint.StartDate.Date;
+        existing.EndDate = sprint.EndDate.Date;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(existing.Id);
+    }
+
+    // Moves a planned item in or out of a sprint; used by the planning page.
+    public async Task<TaskSaveResult> SetTaskSprintAsync(int taskId, int? sprintId, int actorId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var task = await db.KanbanTasks.Include(t => t.Shares).Include(t => t.Children).FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null || !task.CanEdit(actorId)) return TaskSaveResult.Fail("You cannot edit this task.");
+        if (task.SprintId == sprintId) return TaskSaveResult.Ok(task.Id);
+
+        var probe = new KanbanTask { Type = task.Type, BoardId = task.BoardId, SprintId = sprintId, Estimate = task.Estimate };
+        if (await ValidateSprintFieldsAsync(db, probe, task.Children.Count > 0) is { } error) return TaskSaveResult.Fail(error);
+
+        Log(db, task.Id, actorId, ActivityKinds.Sprint, await SprintNameAsync(db, task.SprintId), await SprintNameAsync(db, sprintId));
+        task.SprintId = sprintId;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(task.Id);
+    }
+
+    public async Task<TaskSaveResult> StartSprintAsync(int sprintId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var sprint = await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
+        if (sprint is null || sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can start.");
+        if (await db.Sprints.AnyAsync(x => x.BoardId == sprint.BoardId && x.State == SprintState.Active))
+        {
+            return TaskSaveResult.Fail("Close the active sprint before starting another.");
+        }
+
+        sprint.State = SprintState.Active;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(sprint.Id);
+    }
+
+    // Unfinished items go to the chosen planned sprint, or back to the backlog when none is chosen.
+    public async Task<TaskSaveResult> CloseSprintAsync(int sprintId, int? moveToSprintId, int actorId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var sprint = await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
+        if (sprint is null || sprint.State != SprintState.Active) return TaskSaveResult.Fail("Only the active sprint can be closed.");
+
+        Sprint? target = null;
+        if (moveToSprintId is { } targetId)
+        {
+            target = await db.Sprints.FirstOrDefaultAsync(x => x.Id == targetId);
+            if (target is null || target.BoardId != sprint.BoardId || target.State != SprintState.Planned)
+            {
+                return TaskSaveResult.Fail("Pick a planned sprint on the same board.");
+            }
+        }
+
+        // Committed = everything in the sprint at its end, including items added after it started.
+        sprint.CommittedPoints = SprintRules.SumPoints(sprint.Tasks);
+        sprint.FinishedPoints = SprintRules.FinishedPoints(sprint.Tasks);
+
+        foreach (var task in sprint.Tasks.Where(t => t.Status != KanbanTaskStatus.Done).ToList())
+        {
+            Log(db, task.Id, actorId, ActivityKinds.Sprint, sprint.Name, target?.Name);
+            task.SprintId = target?.Id;
+        }
+
+        sprint.State = SprintState.Closed;
+        sprint.ClosedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(sprint.Id);
+    }
+
+    public async Task<TaskSaveResult> DeleteSprintAsync(int sprintId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var sprint = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprintId);
+        if (sprint is null || sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can be deleted.");
+        await db.KanbanTasks.Where(t => t.SprintId == sprintId).ExecuteUpdateAsync(u => u.SetProperty(t => t.SprintId, (int?)null));
+        db.Sprints.Remove(sprint);
+        await db.SaveChangesAsync();
+        return TaskSaveResult.Ok(sprintId);
+    }
+
+    public async Task SaveWipLimitsAsync(int boardId, Dictionary<KanbanTaskStatus, int> limits)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var text = SprintRules.FormatWipLimits(limits);
+        await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.WipLimits, text));
     }
 
     public async Task<List<Board>> GetBoardsAsync(bool includeArchived = false)
@@ -530,4 +719,5 @@ public record TaskSaveResult(bool Success, int TaskId, string? Error)
     public static TaskSaveResult Fail(string error) => new(false, 0, error);
 }
 
-public record MyWorkData(User Me, List<KanbanTask> Mine, List<TaskComment> Mentions, List<TaskActivity> Changes, DateTime ChangesSince);
+public record MyWorkData(User Me, List<KanbanTask> Mine, List<TaskComment> Mentions, List<TaskActivity> Changes, DateTime ChangesSince,
+    List<Sprint> ActiveSprints);
