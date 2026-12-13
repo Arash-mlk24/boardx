@@ -25,4 +25,5 @@ public static class ActivityKinds
     public const string Parent = "Parent";
     public const string Type = "Type";
     public const string Board = "Board";
+    public const string Comment = "Comment";
 }

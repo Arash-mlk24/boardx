@@ -9,6 +9,9 @@ namespace BoardX.Localization;
 public static class UserPreferences
 {
     public const string CalendarClaim = "Calendar";
+    public const string ThemeClaim = "Theme";
+    public const string DarkTheme = "dark";
+    public const string LightTheme = "light";
 
     public static ClaimsPrincipal BuildPrincipal(User user, BoardXOptions options)
     {
@@ -18,7 +21,8 @@ public static class UserPreferences
             new(ClaimTypes.Name, user.Username),
             new("DisplayName", user.Name),
             new(ClaimTypes.Role, user.Role.ToString()),
-            new(CalendarClaim, (user.Calendar ?? options.DefaultCalendar).ToString())
+            new(CalendarClaim, (user.Calendar ?? options.DefaultCalendar).ToString()),
+            new(ThemeClaim, NormalizeTheme(user.Theme))
         };
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
@@ -27,6 +31,10 @@ public static class UserPreferences
         Enum.TryParse<CalendarType>(principal.FindFirst(CalendarClaim)?.Value, out var calendar)
             ? calendar
             : options.DefaultCalendar;
+
+    public static string GetTheme(ClaimsPrincipal? principal) => NormalizeTheme(principal?.FindFirst(ThemeClaim)?.Value);
+
+    public static string NormalizeTheme(string? theme) => theme == LightTheme ? LightTheme : DarkTheme;
 
     public static void SetLanguageCookie(HttpResponse response, string language) =>
         response.Cookies.Append(

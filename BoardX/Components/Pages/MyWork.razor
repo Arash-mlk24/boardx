@@ -1,0 +1,201 @@
+@page "/"
+@attribute [Authorize]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["My work"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    @if (_data is null)
+    {
+        <div class="flex justify-center items-center h-48">
+            <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        </div>
+    }
+    else
+    {
+        <header class="mb-5">
+            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L[Greeting, _data.Me.Name]</h1>
+            <p class="text-sm text-slate-400 mt-0.5">@DateHelper.Format(DateTime.Today, Calendar) · @L["{0} open item(s) on your plate", DateHelper.Digits(Open.Count)]</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 max-w-6xl">
+            <section id="mywork-assigned" class="lg:col-span-2 flex flex-col gap-4">
+                @foreach (var status in StatusOrder)
+                {
+                    var items = _data.Mine.Where(t => t.Status == status && !Requirements.Contains(t)).ToList();
+                    if (items.Count == 0) continue;
+                    <div>
+                        <h2 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full @Dot(status)"></span>
+                            @(status == KanbanTaskStatus.Done ? L["Done this week"] : L[StatusLabels.For(status)])
+                            <span class="text-slate-500 font-normal">@DateHelper.Digits(items.Count)</span>
+                        </h2>
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var t in items)
+                            {
+                                <li><ItemRow Task="t" /></li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @if (Requirements.Count > 0)
+                {
+                    <div>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Requirements I'm responsible for"]</h2>
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var t in Requirements)
+                            {
+                                var done = t.Children.Count(c => c.Status == KanbanTaskStatus.Done);
+                                <li>
+                                    <a href="@Link(t)" class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800/60">
+                                        <TypeIcon Type="t.Type" Class="w-4 h-4 text-slate-400 shrink-0" />
+                                        <span class="font-mono text-[11px] text-slate-500 shrink-0">@t.Key</span>
+                                        <span class="text-sm text-slate-100 truncate flex-1">@t.Title</span>
+                                        <span class="w-24 h-1 rounded-full bg-slate-800 overflow-hidden shrink-0">
+                                            <span class="block h-full bg-emerald-500" style="width:@(t.Children.Count == 0 ? 0 : done * 100 / t.Children.Count)%"></span>
+                                        </span>
+                                        <span class="text-[11px] text-slate-400 w-10 text-end shrink-0">@DateHelper.Digits(done)/@DateHelper.Digits(t.Children.Count)</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @if (_data.Mine.Count == 0)
+                {
+                    <div class="bg-slate-900 border border-dashed border-slate-800 rounded-xl p-6 text-center">
+                        <p class="text-sm text-slate-300">@L["Nothing is assigned to you yet."]</p>
+                        <a href="board" class="inline-block mt-2 text-sm font-semibold text-indigo-400 hover:text-indigo-300">@L["Open the board"]</a>
+                    </div>
+                }
+            </section>
+
+            <aside id="mywork-side" class="flex flex-col gap-4">
+                <div>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Due soon and overdue"]</h2>
+                    @if (DueSoon.Count == 0)
+                    {
+                        <p class="text-sm text-slate-500">@L["Nothing due in the next 3 days."]</p>
+                    }
+                    else
+                    {
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var t in DueSoon)
+                            {
+                                var overdue = DateTime.Today > t.EstimatedDeliveryDate!.Value.Date;
+                                <li>
+                                    <a href="@Link(t)" class="block px-3 py-2 hover:bg-slate-800/60">
+                                        <span class="flex items-center gap-2">
+                                            <span class="font-mono text-[11px] text-slate-500">@t.Key</span>
+                                            <span class="ms-auto text-[11px] font-semibold @(overdue ? "text-red-400" : "text-amber-400")">
+                                                @(overdue ? L["Overdue"] : L["Due"]) · @DateHelper.Format(t.EstimatedDeliveryDate.Value, Calendar)
+                                            </span>
+                                        </span>
+                                        <span class="block text-sm text-slate-100 truncate">@t.Title</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Mentions"]</h2>
+                    @if (_data.Mentions.Count == 0)
+                    {
+                        <p class="text-sm text-slate-500">@L["No one has mentioned you recently."]</p>
+                    }
+                    else
+                    {
+                        <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800 overflow-hidden">
+                            @foreach (var c in _data.Mentions)
+                            {
+                                <li>
+                                    <a href="@Link(c.Task!)" class="block px-3 py-2 hover:bg-slate-800/60">
+                                        <span class="flex items-center gap-2 text-[11px]">
+                                            <span class="font-semibold text-slate-200">@c.User?.Name</span>
+                                            <span class="font-mono text-slate-500">@c.Task!.Key</span>
+                                            <span class="ms-auto text-slate-500">@DateHelper.Format(c.CreatedAt.ToLocalTime(), Calendar)</span>
+                                        </span>
+                                        <span class="block text-sm text-slate-300 line-clamp-2">@MarkdownHelper.ToPlainText(c.Body)</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Since your last visit"]</h2>
+                    @if (_data.Changes.Count == 0)
+                    {
+                        <p class="text-sm text-slate-500">@L["No changes by others on your items."]</p>
+                    }
+                    else
+                    {
+                        <ul class="flex flex-col gap-1.5">
+                            @foreach (var a in _data.Changes)
+                            {
+                                <li class="text-xs text-slate-400">
+                                    <a href="@Link(a.Task!)" class="hover:text-slate-200">
+                                        <span class="font-medium text-slate-200">@(a.User?.Name ?? L["Automatic"])</span>
+                                        @L[WorkItemLabels.ActivityKind(a.Kind)]
+                                        <span class="font-mono text-slate-500">@a.Task!.Key</span>
+                                        @if (a.Kind == ActivityKinds.Status && Enum.TryParse<KanbanTaskStatus>(a.NewValue, out var st))
+                                        {
+                                            <span>→ @L[StatusLabels.For(st)]</span>
+                                        }
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private MyWorkData? _data;
+
+    private static readonly KanbanTaskStatus[] StatusOrder =
+        [KanbanTaskStatus.InProgress, KanbanTaskStatus.Review, KanbanTaskStatus.ToDo, KanbanTaskStatus.Done];
+
+    private List<KanbanTask> Open => _data!.Mine.Where(t => t.Status != KanbanTaskStatus.Done).ToList();
+
+    // Parents with children are shown with their progress instead of in the status lists.
+    private List<KanbanTask> Requirements => _data!.Mine
+        .Where(t => t.Type != WorkItemType.Technical && t.Children.Count > 0 && t.Status != KanbanTaskStatus.Done)
+        .ToList();
+
+    private List<KanbanTask> DueSoon => _data!.Mine
+        .Where(t => t.Status != KanbanTaskStatus.Done && t.EstimatedDeliveryDate is { } d && d.Date <= DateTime.Today.AddDays(3))
+        .OrderBy(t => t.EstimatedDeliveryDate)
+        .ToList();
+
+    private static string Greeting =>
+        DateTime.Now.Hour >= 18 ? "Good evening, {0}" : DateTime.Now.Hour >= 12 ? "Good afternoon, {0}" : "Good morning, {0}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        var userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _data = await KanbanService.GetMyWorkAsync(userId);
+    }
+
+    public static string Link(KanbanTask task) => $"board?board={task.BoardId}&item={task.Id}";
+
+    private static string Dot(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo => "bg-blue-400",
+        KanbanTaskStatus.InProgress => "bg-amber-400",
+        KanbanTaskStatus.Review => "bg-purple-400",
+        _ => "bg-emerald-400"
+    };
+}

@@ -1,0 +1,155 @@
+@implements IAsyncDisposable
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@* First-login tour. It only shows and explains: nothing here creates or changes data, except marking the tour as seen. *@
+@if (_active)
+{
+    var step = Steps[_step];
+    <div class="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+        @if (_rect is { } r)
+        {
+            <div class="absolute rounded-lg outline outline-2 outline-indigo-400 pointer-events-none transition-all duration-200"
+                 style="left:@Px(r.X - 4);top:@Px(r.Y - 4);width:@Px(r.Width + 8);height:@Px(r.Height + 8);box-shadow:0 0 0 9999px rgb(0 0 0 / .65)"></div>
+        }
+        else
+        {
+            <div class="absolute inset-0 bg-black/65"></div>
+        }
+
+        <div class="absolute w-[min(22rem,calc(100vw-1.5rem))] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-4"
+             style="@PopoverStyle()">
+            <p class="text-[11px] font-semibold text-indigo-400 mb-1">@L["Step {0} of {1}", DateHelper.Digits(_step + 1), DateHelper.Digits(Steps.Length)]</p>
+            <h2 id="tour-title" class="text-base font-semibold text-white mb-1">@L[step.Title]</h2>
+            <p class="text-sm text-slate-300 leading-relaxed">@L[step.Body]</p>
+            <div class="flex items-center gap-2 mt-4">
+                @if (_step < Steps.Length - 1)
+                {
+                    <button type="button" @onclick="FinishAsync" class="text-xs text-slate-400 hover:text-slate-100 me-auto">@L["Skip tour"]</button>
+                }
+                else
+                {
+                    <span class="me-auto"></span>
+                }
+                @if (_step > 0)
+                {
+                    <button type="button" @onclick="() => GoAsync(_step - 1)" class="text-sm font-semibold text-slate-300 hover:text-white rounded-lg px-3 py-1.5">@L["Back"]</button>
+                }
+                @if (_step < Steps.Length - 1)
+                {
+                    <button type="button" @onclick="() => GoAsync(_step + 1)" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Next"]</button>
+                }
+                else
+                {
+                    <button type="button" @onclick="FinishAsync" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Finish"]</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record TourStep(string Route, string? TargetId, string Title, string Body);
+    private sealed record TargetRect(double X, double Y, double Width, double Height, double ViewWidth, double ViewHeight);
+
+    private static readonly TourStep[] Steps =
+    [
+        new("", null, "Welcome to BoardX",
+            "This short tour shows you around. It only explains: nothing is created or changed."),
+        new("", "mywork-assigned", "My work",
+            "Your home page: the items assigned to you, grouped by status. Click any item to open it."),
+        new("", "mywork-side", "What needs you",
+            "Due dates coming up, comments that mention you, and what others changed on your items since your last visit."),
+        new("board", "board-picker", "Boards",
+            "Each board has its own items and key prefix, like BX-12. Switch boards here."),
+        new("board", "board-filters", "Filters",
+            "Narrow the board to your items, bugs, due dates or a discipline. The search box also matches keys."),
+        new("board", "board-columns", "Items and their hierarchy",
+            "Work is split into Business requirements, Product items and Technical tasks. A parent's status follows its children automatically. Click a card to open it in a side panel with comments and history."),
+        new("board", "nav-preferences", "Preferences",
+            "Choose your language, calendar and a light or dark theme. You can replay this tour from there."),
+        new("", null, "You're all set",
+            "Start your day on My work, and use @name in a comment to bring someone in.")
+    ];
+
+    private bool _active;
+    private int _step;
+    private int _userId;
+    private TargetRect? _rect;
+    private IJSObjectReference? _module;
+    private bool _measure;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _active = _userId != 0 && await KanbanService.NeedsTourAsync(_userId);
+        if (_active) await GoAsync(0);
+    }
+
+    private Task GoAsync(int step)
+    {
+        _step = step;
+        _rect = null;
+        var route = Steps[step].Route;
+        var current = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+        if (!string.Equals(current, route, StringComparison.OrdinalIgnoreCase)) Nav.NavigateTo(route);
+        _measure = true;
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_measure || !_active) return;
+        _measure = false;
+        if (Steps[_step].TargetId is not { } id) return;
+
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./tour.js");
+        // The target page may still be loading after navigation; retry briefly, then fall back to a centred popover.
+        var step = _step;
+        for (var attempt = 0; attempt < 15 && _rect is null && step == _step; attempt++)
+        {
+            _rect = await _module.InvokeAsync<TargetRect?>("rect", id);
+            if (_rect is null) await Task.Delay(150);
+        }
+        if (step == _step) StateHasChanged();
+    }
+
+    private async Task FinishAsync()
+    {
+        _active = false;
+        await KanbanService.MarkTourSeenAsync(_userId);
+    }
+
+    private static string Px(double value) => $"{value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}px";
+
+    // Below the target when there is room, otherwise above; beside it for tall targets such as the sidebar.
+    private string PopoverStyle()
+    {
+        const double width = 352, height = 190, gap = 12;
+        if (_rect is not { } r) return "left:50%;top:50%;transform:translate(-50%,-50%)";
+
+        double left, top;
+        if (r.Height > r.ViewHeight * 0.6 || (r.Width < 260 && r.Height < 60 && (r.X < 300 || r.X > r.ViewWidth - 300)))
+        {
+            left = r.X < r.ViewWidth / 2 ? r.X + r.Width + gap : r.X - width - gap;
+            top = Math.Clamp(r.Y, gap, r.ViewHeight - height - gap);
+        }
+        else
+        {
+            left = Math.Clamp(r.X, gap, r.ViewWidth - width - gap);
+            top = r.Y + r.Height + gap + height < r.ViewHeight ? r.Y + r.Height + gap : Math.Max(gap, r.Y - height - gap);
+            if (r.Height > r.ViewHeight * 0.45) top = Math.Clamp(r.Y + r.Height / 2 - height / 2, gap, r.ViewHeight - height - gap);
+        }
+        left = Math.Clamp(left, gap, Math.Max(gap, r.ViewWidth - width - gap));
+        return $"left:{Px(left)};top:{Px(top)}";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_module is not null) await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

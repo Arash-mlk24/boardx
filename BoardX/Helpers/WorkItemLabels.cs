@@ -29,6 +29,7 @@ public static class WorkItemLabels
         ActivityKinds.Parent => "changed parent",
         ActivityKinds.Type => "changed type",
         ActivityKinds.Board => "moved it to another board",
+        ActivityKinds.Comment => "commented",
         _ => kind
     };
 }

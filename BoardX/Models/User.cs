@@ -13,6 +13,12 @@ public class User
     // Null means "use the server default" (BOARDX_DEFAULT_LANGUAGE / BOARDX_DEFAULT_CALENDAR).
     public string? Language { get; set; }
     public CalendarType? Calendar { get; set; }
+    public string Theme { get; set; } = "dark";
+
+    public bool HasSeenTour { get; set; }
+
+    // When the user last opened My work; drives "changed since your last visit".
+    public DateTime? LastSeenMyWorkAt { get; set; }
 
     public ICollection<KanbanTask> Tasks { get; set; } = [];
 }

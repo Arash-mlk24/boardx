@@ -32,20 +32,23 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Services/KanbanService.cs` | All task DB operations (GetTasksAsync, UpdateTaskStatusAsync, CreateTaskAsync, UpdateTaskAsync, DeleteTaskAsync, GetUsersAsync, GetUserByUsernameAsync) |
 | `Services/DocsService.cs` | All Docs-tab DB operations (GetFoldersAsync, GetAllDocumentsAsync, CreateFolderAsync, DeleteFolderAsync, CreateDocumentAsync, UpdateDocumentAsync, DeleteDocumentAsync) |
 | `Program.cs` | DI wiring, `AddDbContextFactory`, `EnsureCreated` on startup, cookie auth setup, `/Account/Login` + `/Account/Logout` minimal API endpoints |
-| `Components/Pages/Home.razor` | "Board" tab: 4-column kanban, drag-and-drop, user filter, add/edit/delete task. Gated by `@attribute [Authorize]` |
+| `Components/Pages/Home.razor` | Board (`/board`): 4-column kanban, drag-and-drop, filters and quick-filter chips; `?board=` picks the board, `?item=` opens an item |
+| `Components/Pages/MyWork.razor` | Home page (`/`): the signed-in user's items, requirements progress, due dates, mentions and changes since `User.LastSeenMyWorkAt` (`KanbanService.GetMyWorkAsync`) |
+| `Models/TaskComment.cs` / `Helpers/Mentions.cs` | Item comments (markdown, author-only edit/delete, anyone who can view may comment) and `@username` parsing |
+| `Components/Shared/Tour.razor` + `wwwroot/tour.js` | First-login tour in `MainLayout`; steps target element ids; the JS only measures positions. `User.HasSeenTour` records completion |
 | `Components/Pages/Docs.razor` | "Docs" tab: folders (one layer) containing uploaded `.md`/`.pdf` files (InputFile upload, rename, delete, search). Markdown renders inline; PDFs open/download via `GET /files/{id}`. Admin only |
 | `Components/Shared/MarkdownEditor.razor` | EasyMDE wrapper used for the task description (markdown); task cards show it as plain text via `MarkdownHelper.ToPlainText` |
 | `Helpers/MarkdownHelper.cs` | Markdig rendering with raw HTML disabled and `javascript:` links stripped — always use it instead of calling Markdig directly |
 | `Components/Pages/Login.razor` | Static SSR login page (no interactive render mode) posting to `/Account/Login` |
 | `Components/RedirectToLogin.razor` | Used by `Routes.razor`'s `AuthorizeRouteView.NotAuthorized` to force-navigate anonymous users to `/login` |
-| `Components/Shared/TaskModal.razor` | Shared add/edit task modal (title, description, assignee, estimated delivery date, status, linked documents) |
+| `Components/Shared/TaskModal.razor` | Item side panel (add/edit, children, comments, activity); wide view for long specs |
 | `Components/Shared/ConfirmDialog.razor` | Shared delete-confirmation modal, reused by task/folder/document deletion |
 | `Components/App.razor` | Root HTML shell; loads Tailwind CDN, strips Bootstrap |
 | `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
 | `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
 | `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
 | `Configuration/BoardXOptions.cs` | All runtime config, read from `BOARDX_*` env vars (admin credentials, org name, data path). Injected as a singleton; available in every component as `AppOptions` (`_Imports.razor`) |
-| `Components/Pages/Preferences.razor` | Per-user language + calendar choice; posts to `POST /Account/Preferences`, which re-issues the login cookie |
+| `Components/Pages/Preferences.razor` | Per-user language, calendar and theme, plus "show the tour again"; posts to `POST /Account/Preferences`, which re-issues the login cookie |
 | `Helpers/DateHelper.cs` / `Components/Shared/DatePicker.razor` | Calendar-aware date display and picking (Gregorian/Jalali) with localized month/day names |
 | `Configuration/AdminBootstrapper.cs` | Creates the `IsBootstrapAdmin` user on first start from env vars; `BOARDX_ADMIN_RESET=true` resets its credentials |
 
@@ -77,7 +80,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Layout must work in both directions: use logical Tailwind classes (`ms-/me-/ps-/pe-/start-/end-/text-start/border-s`), never `ml-/mr-/pl-/pr-/left-/right-`; flip directional icons with `rtl:-scale-x-100`.
 
 ## Tabs, sidebar, and Docs
-- The app has two tabs: **Board** (`/`, `Home.razor`) and **Docs** (`/docs`, `Docs.razor`). Both are gated with `@attribute [Authorize]` and rendered inside `MainLayout`'s `Sidebar` + `@Body` when authenticated.
+- Main pages: **My work** (`/`, `MyWork.razor`, the home page), **Board** (`/board`, `Home.razor`) and **Docs** (`/docs`, `Docs.razor`). Link to the board as `board?board=…`, never `?board=…` (that resolves to My work). Both are gated with `@attribute [Authorize]` and rendered inside `MainLayout`'s `Sidebar` + `@Body` when authenticated.
 - `Sidebar.razor`'s collapse is pure CSS (checkbox + Tailwind `peer`/`peer-checked`, shrinking the `<aside>` width with `overflow-hidden` so labels clip rather than needing JS or an interactive rendermode) — this works regardless of whether the current page is static or `@rendermode InteractiveServer`, which matters because `Login.razor` must stay static SSR (see Authentication above).
 - Docs are one layer deep: a `DocFolder` contains `Document`s directly — no nested folders. `Document.FolderId` cascades (`OnDelete(DeleteBehavior.Cascade)`), so deleting a folder deletes its documents.
 - `KanbanTask.Documents` / `Document.Tasks` is an EF Core implicit many-to-many (no explicit join entity) — a task can link to any number of documents and vice versa. Because `ExecuteUpdateAsync`'s bulk SQL can't manage navigation collections, `KanbanService.CreateTaskAsync`/`UpdateTaskAsync` use a tracked-entity load + `SaveChangesAsync` pattern instead (unlike `UpdateTaskStatusAsync`, which still uses the bulk `ExecuteUpdateAsync` pattern since it only touches a scalar column).
@@ -99,6 +102,11 @@ Three state fields drive the board:
 - `OnDropAsync` performs an **optimistic update**: mutates `task.Status` in the local list before awaiting the service call, so the UI re-renders immediately.
 
 Do NOT introduce JSInterop or external libraries for drag-and-drop — native Blazor events are sufficient.
+
+## Themes
+- Dark (default) and light, stored on `User.Theme` and carried as the `Theme` claim; `App.razor` puts `class="light"` on `<html>`.
+- Tailwind's `slate-*` and `white` colours read CSS variables (`--s50`…`--s950`, `--c-white` in `wwwroot/app.css`), which the light theme swaps. Keep using the existing slate classes; don't add `dark:` variants.
+- Text that sits on a coloured button or badge must stay white in both themes: use `text-onaccent`, not `text-white`.
 
 ## Tailwind usage
 - CDN is in `App.razor` (`<script src="https://cdn.tailwindcss.com">`). No build step needed.

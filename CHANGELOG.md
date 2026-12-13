@@ -12,6 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Short item keys such as `BX-42`, shown on cards and searchable.
 - Activity log on each item, including automatic status changes.
 - Discipline and bug flag on technical tasks; a warning before marking a product item Done with unchecked acceptance criteria.
+- My work home page (`/`): your items by status, requirements with child progress, due soon and overdue, mentions, and changes by others since your last visit. The board moved to `/board`.
+- Items open in a side panel (wide view for long specs) with comments; `@username` mentions are suggested while typing and listed on My work.
+- Light theme, chosen per user in Preferences alongside language and calendar.
+- Quieter cards: priority only when High, a date only when due within 3 days.
+- Quick filters on the board: Mine, Bugs, Due soon or overdue, discipline, and Clear filters.
+- First-login tour that shows the main screens without changing anything; replay it from Preferences.
 
 ## [0.1.0] - 2026-12-13
 

@@ -56,17 +56,43 @@ html[lang="fa"] body { font-family: 'Vazirmatn', 'Rubik', sans-serif; }
     display: none;
 }
 
+/* Theme palette. Tailwind's slate scale and "white" read these variables (see App.razor),
+   so one set of classes serves both themes; html.light swaps the values. */
+:root {
+    --s50: 248 250 252; --s100: 241 245 249; --s200: 226 232 240; --s300: 203 213 225; --s400: 148 163 184;
+    --s500: 100 116 139; --s600: 71 85 105; --s700: 51 65 85; --s800: 30 41 59; --s900: 15 23 42; --s950: 2 6 23;
+    --c-white: 255 255 255;
+    color-scheme: dark;
+}
+html.light {
+    --s50: 2 6 23; --s100: 15 23 42; --s200: 30 41 59; --s300: 51 65 85; --s400: 71 85 105;
+    --s500: 100 116 139; --s600: 203 213 225; --s700: 226 232 240; --s800: 255 255 255; --s900: 248 250 252; --s950: 241 245 249;
+    --c-white: 15 23 42;
+    color-scheme: light;
+}
+html.light .shadow-lg, html.light .shadow-xl, html.light .shadow-2xl { --tw-shadow-color: rgb(15 23 42 / .08); }
+
 /* Markdown editor (EasyMDE) dark theme */
-.md-editor .EasyMDEContainer .CodeMirror { background: #0f172a; color: #e2e8f0; border-color: #334155; border-radius: 0 0 .5rem .5rem; font-size: .875rem; }
-.md-editor .EasyMDEContainer .CodeMirror-cursor { border-left-color: #e2e8f0; }
-.md-editor .EasyMDEContainer .CodeMirror-selected { background: #334155; }
-.md-editor .editor-toolbar { background: #1e293b; border-color: #334155; border-radius: .5rem .5rem 0 0; opacity: 1; }
-.md-editor .editor-toolbar button { color: #cbd5e1; }
-.md-editor .editor-toolbar button:hover, .md-editor .editor-toolbar button.active { background: #334155; border-color: #475569; }
-.md-editor .editor-toolbar i.separator { border-color: #475569; }
-.md-editor .editor-preview, .md-editor .editor-preview-side { background: #0f172a; color: #e2e8f0; }
+.md-editor .EasyMDEContainer .CodeMirror { background: rgb(var(--s900)); color: rgb(var(--s200)); border-color: rgb(var(--s700)); border-radius: 0 0 .5rem .5rem; font-size: .875rem; }
+.md-editor .EasyMDEContainer .CodeMirror-cursor { border-left-color: rgb(var(--s200)); }
+.md-editor .EasyMDEContainer .CodeMirror-selected { background: rgb(var(--s700)); }
+.md-editor .editor-toolbar { background: rgb(var(--s800)); border-color: rgb(var(--s700)); border-radius: .5rem .5rem 0 0; opacity: 1; }
+.md-editor .editor-toolbar button { color: rgb(var(--s300)); }
+.md-editor .editor-toolbar button:hover, .md-editor .editor-toolbar button.active { background: rgb(var(--s700)); border-color: rgb(var(--s600)); }
+.md-editor .editor-toolbar i.separator { border-color: rgb(var(--s600)); }
+.md-editor .editor-preview, .md-editor .editor-preview-side { background: rgb(var(--s900)); color: rgb(var(--s200)); }
 .md-editor .CodeMirror-line, .md-editor .editor-preview p, .md-editor .editor-preview li { unicode-bidi: plaintext; text-align: start; }
-.md-editor .CodeMirror-placeholder { color: #64748b !important; }
+.md-editor .CodeMirror-placeholder { color: rgb(var(--s500)) !important; }
 
 /* Rendered markdown: per-paragraph direction for Persian/English mix */
 .md-body p, .md-body li, .md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body blockquote { unicode-bidi: plaintext; text-align: start; }
+
+/* Rendered markdown uses prose-invert for the dark theme; give it dark text in the light theme. */
+html.light .prose {
+    --tw-prose-invert-body: rgb(51 65 85); --tw-prose-invert-headings: rgb(15 23 42); --tw-prose-invert-lead: rgb(71 85 105);
+    --tw-prose-invert-links: rgb(79 70 229); --tw-prose-invert-bold: rgb(15 23 42); --tw-prose-invert-counters: rgb(100 116 139);
+    --tw-prose-invert-bullets: rgb(148 163 184); --tw-prose-invert-hr: rgb(226 232 240); --tw-prose-invert-quotes: rgb(15 23 42);
+    --tw-prose-invert-quote-borders: rgb(226 232 240); --tw-prose-invert-captions: rgb(100 116 139); --tw-prose-invert-code: rgb(15 23 42);
+    --tw-prose-invert-pre-code: rgb(226 232 240); --tw-prose-invert-pre-bg: rgb(30 41 59); --tw-prose-invert-th-borders: rgb(203 213 225);
+    --tw-prose-invert-td-borders: rgb(226 232 240);
+}

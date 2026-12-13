@@ -135,6 +135,8 @@ app.MapPost("/Account/Login", async (
 app.MapPost("/Account/Preferences", async (
     [FromForm] string? language,
     [FromForm] string? calendar,
+    [FromForm] string? theme,
+    [FromForm] bool? showTour,
     [FromForm] string? returnUrl,
     HttpContext http,
     IDbContextFactory<AppDbContext> dbFactory) =>
@@ -146,6 +148,8 @@ app.MapPost("/Account/Preferences", async (
 
     user.Language = AppCultures.Normalize(language);
     user.Calendar = Enum.TryParse<CalendarType>(calendar, out var parsed) ? parsed : null;
+    user.Theme = UserPreferences.NormalizeTheme(theme);
+    if (showTour == true) user.HasSeenTour = false;
     await db.SaveChangesAsync();
 
     // Re-issue the login cookie so the new calendar claim applies immediately.
