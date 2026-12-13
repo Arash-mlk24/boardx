@@ -1,4 +1,5 @@
 using BoardX.Data;
+using BoardX.Helpers;
 using BoardX.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,16 +7,36 @@ namespace BoardX.Services;
 
 public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierService notifierService)
 {
-    public async Task<List<KanbanTask>> GetTasksAsync(int viewerId)
+    public async Task<List<KanbanTask>> GetTasksAsync(int viewerId, int? boardId = null)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.KanbanTasks
+        var query = db.KanbanTasks
             .Include(t => t.User)
             .Include(t => t.AssociatedUsers)
             .Include(t => t.Documents)
             .Include(t => t.Shares)
-            .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId))
-            .OrderBy(t => t.DisplayOrder)
+            .Include(t => t.Board)
+            .Include(t => t.Parent).ThenInclude(p => p!.Board)
+            .Include(t => t.Children).ThenInclude(c => c.Shares)
+            .Include(t => t.Children).ThenInclude(c => c.Board)
+            .AsSplitQuery()
+            .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId));
+
+        if (boardId is { } id) query = query.Where(t => t.BoardId == id);
+
+        return await query.OrderBy(t => t.DisplayOrder).ToListAsync();
+    }
+
+    public async Task<List<TaskActivity>> GetActivityAsync(int taskId, int viewerId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task is null || !task.CanView(viewerId)) return [];
+
+        return await db.TaskActivities
+            .Include(a => a.User)
+            .Where(a => a.TaskId == taskId)
+            .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
     }
 
@@ -29,27 +50,46 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Where(t => orderedTaskIds.Contains(t.Id))
             .ToListAsync();
 
+        var changedParents = new HashSet<int>();
+        var notify = new List<KanbanTask>();
+
         for (int i = 0; i < orderedTaskIds.Count; i++)
         {
             var t = tasksToUpdate.FirstOrDefault(x => x.Id == orderedTaskIds[i]);
             if (t is null || !t.CanEdit(actorId)) continue;
 
-            bool statusChanged = t.Status != status;
-            t.Status = status;
-            t.DisplayOrder = i;
-
-            if (statusChanged && (status == KanbanTaskStatus.Review || status == KanbanTaskStatus.Done))
+            if (t.Status != status)
             {
-                await notifierService.NotifyTaskStatusChangeAsync(t, t.User?.Name ?? "Unknown", t.User, currentUsername);
+                Log(db, t.Id, actorId, ActivityKinds.Status, t.Status.ToString(), status.ToString());
+                t.Status = status;
+                t.StatusSetByRollup = false;
+                if (t.ParentId is { } parentId) changedParents.Add(parentId);
+                if (status is KanbanTaskStatus.Review or KanbanTaskStatus.Done) notify.Add(t);
             }
+            t.DisplayOrder = i;
         }
         await db.SaveChangesAsync();
+
+        foreach (var parentId in changedParents) await RollUpAsync(db, parentId);
+
+        foreach (var t in notify)
+        {
+            await notifierService.NotifyTaskStatusChangeAsync(t, t.User?.Name ?? "Unknown", t.User, currentUsername);
+        }
     }
 
-    public async Task CreateTaskAsync(KanbanTask task, List<int> documentIds, List<int> associatedUserIds,
+    public async Task<TaskSaveResult> CreateTaskAsync(KanbanTask task, List<int> documentIds, List<int> associatedUserIds,
         List<TaskShare> shares, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
+
+        var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == task.BoardId && !b.IsArchived);
+        if (board is null) return TaskSaveResult.Fail("Board not found.");
+
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, null, actorId);
+        if (parentError is not null) return TaskSaveResult.Fail(parentError);
+        NormalizeTypeFields(task);
+
         if (documentIds.Count > 0)
         {
             task.Documents = await db.Documents.Where(d => documentIds.Contains(d.Id)).ToListAsync();
@@ -70,11 +110,16 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             }
         }
 
+        task.Number = board.NextNumber++;
+        task.Activities.Add(new TaskActivity { UserId = actorId, Kind = ActivityKinds.Created });
         db.KanbanTasks.Add(task);
         await db.SaveChangesAsync();
+
+        if (task.ParentId is { } parentId) await RollUpAsync(db, parentId);
+        return TaskSaveResult.Ok(task.Id);
     }
 
-    public async Task<bool> UpdateTaskAsync(KanbanTask task, List<int> documentIds, List<int> associatedUserIds,
+    public async Task<TaskSaveResult> UpdateTaskAsync(KanbanTask task, List<int> documentIds, List<int> associatedUserIds,
         List<TaskShare> shares, int actorId, string? currentUsername = null)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -83,19 +128,56 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.User)
             .Include(t => t.AssociatedUsers)
             .Include(t => t.Shares)
+            .Include(t => t.Children)
             .FirstAsync(t => t.Id == task.Id);
 
-        if (!existing.CanEdit(actorId)) return false;
+        if (!existing.CanEdit(actorId)) return TaskSaveResult.Fail("You cannot edit this task.");
+
+        if (task.Type != existing.Type && existing.Children.Count > 0)
+        {
+            return TaskSaveResult.Fail("Remove this item's children before changing its type.");
+        }
+
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, existing.Id, actorId);
+        if (parentError is not null) return TaskSaveResult.Fail(parentError);
+        NormalizeTypeFields(task);
+
+        var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == task.BoardId && !b.IsArchived);
+        if (board is null) return TaskSaveResult.Fail("Board not found.");
 
         bool statusChanged = existing.Status != task.Status;
-        bool isReviewOrDone = task.Status == KanbanTaskStatus.Review || task.Status == KanbanTaskStatus.Done;
+        bool isReviewOrDone = task.Status is KanbanTaskStatus.Review or KanbanTaskStatus.Done;
         bool canManage = existing.CanManage(actorId);
+        int? oldParentId = existing.ParentId;
+
+        if (statusChanged) Log(db, existing.Id, actorId, ActivityKinds.Status, existing.Status.ToString(), task.Status.ToString());
+        if (existing.Title != task.Title) Log(db, existing.Id, actorId, ActivityKinds.Title, existing.Title, task.Title);
+        if (existing.Type != task.Type) Log(db, existing.Id, actorId, ActivityKinds.Type, existing.Type.ToString(), task.Type.ToString());
+        if (existing.ParentId != task.ParentId)
+        {
+            Log(db, existing.Id, actorId, ActivityKinds.Parent, await KeyOfAsync(db, existing.ParentId), await KeyOfAsync(db, task.ParentId));
+        }
+
+        if (existing.BoardId != task.BoardId)
+        {
+            Log(db, existing.Id, actorId, ActivityKinds.Board, await KeyOfAsync(db, existing.Id), $"{board.KeyPrefix}-{board.NextNumber}");
+            existing.BoardId = board.Id;
+            existing.Number = board.NextNumber++;
+        }
 
         existing.Title = task.Title;
         existing.Description = task.Description;
         existing.EstimatedDeliveryDate = task.EstimatedDeliveryDate;
-        existing.Status = task.Status;
+        if (statusChanged)
+        {
+            existing.Status = task.Status;
+            existing.StatusSetByRollup = false;
+        }
         existing.Priority = task.Priority;
+        existing.Type = task.Type;
+        existing.ParentId = task.ParentId;
+        existing.Discipline = task.Discipline;
+        existing.IsBug = task.IsBug;
         existing.Documents = await db.Documents.Where(d => documentIds.Contains(d.Id)).ToListAsync();
 
         if (canManage)
@@ -110,6 +192,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             }
             else
             {
+                if (existing.UserId != task.UserId)
+                {
+                    Log(db, existing.Id, actorId, ActivityKinds.Assignee,
+                        await db.Users.Where(u => u.Id == existing.UserId).Select(u => u.Name).FirstOrDefaultAsync(),
+                        await db.Users.Where(u => u.Id == task.UserId).Select(u => u.Name).FirstOrDefaultAsync());
+                }
                 existing.OwnerId = null;
                 existing.Shares.Clear();
                 existing.UserId = task.UserId;
@@ -119,24 +207,134 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
 
         await db.SaveChangesAsync();
 
+        if (oldParentId is { } oldParent && oldParent != existing.ParentId) await RollUpAsync(db, oldParent);
+        if (existing.ParentId is { } newParent && (statusChanged || newParent != oldParentId)) await RollUpAsync(db, newParent);
+
         if (statusChanged && isReviewOrDone)
         {
             var user = existing.UserId == task.UserId ? existing.User : await db.Users.FindAsync(existing.UserId);
             await notifierService.NotifyTaskStatusChangeAsync(existing, user?.Name ?? "Unknown", user, currentUsername);
         }
 
-        return true;
+        return TaskSaveResult.Ok(existing.Id);
     }
 
     public async Task<bool> DeleteTaskAsync(int taskId, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
+        var task = await db.KanbanTasks
+            .Include(t => t.Shares)
+            .Include(t => t.Children)
+            .FirstOrDefaultAsync(t => t.Id == taskId);
         if (task is null || !task.CanManage(actorId)) return false;
 
+        foreach (var child in task.Children)
+        {
+            child.ParentId = null;
+            Log(db, child.Id, actorId, ActivityKinds.Parent, task.Key, null);
+        }
+
+        var parentId = task.ParentId;
         db.KanbanTasks.Remove(task);
         await db.SaveChangesAsync();
+
+        if (parentId is { } p) await RollUpAsync(db, p);
         return true;
+    }
+
+    // Walks up the hierarchy, applying StatusRollup at each level, inside the caller's context.
+    // Runs as the system: it may update a parent the acting user cannot edit.
+    private static async Task RollUpAsync(AppDbContext db, int parentId)
+    {
+        int? currentId = parentId;
+        var visited = new HashSet<int>();
+
+        while (currentId is { } id && visited.Add(id))
+        {
+            var parent = await db.KanbanTasks.FirstOrDefaultAsync(t => t.Id == id);
+            if (parent is null) return;
+
+            var childStatuses = await db.KanbanTasks.Where(t => t.ParentId == id).Select(t => t.Status).ToListAsync();
+            var next = StatusRollup.Compute(parent.Type, parent.Status, childStatuses);
+            if (next is not { } status) return;
+
+            Log(db, parent.Id, null, ActivityKinds.Status, parent.Status.ToString(), status.ToString());
+            parent.Status = status;
+            parent.StatusSetByRollup = true;
+            await db.SaveChangesAsync();
+
+            currentId = parent.ParentId;
+        }
+    }
+
+    private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int? selfId, int actorId)
+    {
+        if (parentId is not { } id) return null;
+        if (id == selfId) return "An item cannot be its own parent.";
+
+        var expected = StatusRollup.ParentTypeFor(type);
+        if (expected is null) return "Business requirements cannot have a parent.";
+
+        var parent = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == id);
+        if (parent is null || !parent.CanView(actorId)) return "Parent not found.";
+        if (parent.Type != expected) return "The parent must be one level up (Business → Product → Technical).";
+        return null;
+    }
+
+    private static void NormalizeTypeFields(KanbanTask task)
+    {
+        if (task.Type == WorkItemType.Technical) return;
+        task.Discipline = null;
+        task.IsBug = false;
+    }
+
+    private static async Task<string?> KeyOfAsync(AppDbContext db, int? taskId) =>
+        taskId is { } id
+            ? await db.KanbanTasks.Where(t => t.Id == id).Select(t => t.Board.KeyPrefix + "-" + t.Number).FirstOrDefaultAsync()
+            : null;
+
+    private static void Log(AppDbContext db, int taskId, int? userId, string kind, string? oldValue, string? newValue) =>
+        db.TaskActivities.Add(new TaskActivity { TaskId = taskId, UserId = userId, Kind = kind, OldValue = oldValue, NewValue = newValue });
+
+    public async Task<List<Board>> GetBoardsAsync(bool includeArchived = false)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Boards
+            .Where(b => includeArchived || !b.IsArchived)
+            .OrderBy(b => b.Name)
+            .ToListAsync();
+    }
+
+    public async Task<string?> SaveBoardAsync(Board board)
+    {
+        board.Name = board.Name.Trim();
+        board.KeyPrefix = board.KeyPrefix.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(board.Name)) return "Name is required.";
+        if (!System.Text.RegularExpressions.Regex.IsMatch(board.KeyPrefix, "^[A-Z][A-Z0-9]{1,5}$"))
+        {
+            return "Key prefix must be 2 to 6 letters or digits, starting with a letter.";
+        }
+
+        await using var db = await factory.CreateDbContextAsync();
+        if (await db.Boards.AnyAsync(b => b.KeyPrefix == board.KeyPrefix && b.Id != board.Id))
+        {
+            return "Another board already uses this key prefix.";
+        }
+
+        if (board.Id == 0)
+        {
+            db.Boards.Add(new Board { Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description.Trim() });
+        }
+        else
+        {
+            var existing = await db.Boards.FirstAsync(b => b.Id == board.Id);
+            existing.Name = board.Name;
+            existing.KeyPrefix = board.KeyPrefix;
+            existing.Description = board.Description.Trim();
+            existing.IsArchived = board.IsArchived;
+        }
+        await db.SaveChangesAsync();
+        return null;
     }
 
     private static async Task<List<TaskShare>> BuildSharesAsync(AppDbContext db, List<TaskShare> requested, int ownerId)
@@ -205,4 +403,10 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         await using var db = await factory.CreateDbContextAsync();
         return await db.SystemSettings.FirstOrDefaultAsync() ?? new SystemSetting();
     }
+}
+
+public record TaskSaveResult(bool Success, int TaskId, string? Error)
+{
+    public static TaskSaveResult Ok(int id) => new(true, id, null);
+    public static TaskSaveResult Fail(string error) => new(false, 0, error);
 }

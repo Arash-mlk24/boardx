@@ -29,4 +29,22 @@ public class KanbanTask
     public bool CanManage(int userId) => !IsPrivate || OwnerId == userId;
 
     public ICollection<Document> Documents { get; set; } = [];
+
+    public int BoardId { get; set; }
+    public Board Board { get; set; } = null!;
+    public int Number { get; set; }
+
+    public WorkItemType Type { get; set; } = WorkItemType.Technical;
+    public int? ParentId { get; set; }
+    public KanbanTask? Parent { get; set; }
+    public ICollection<KanbanTask> Children { get; set; } = [];
+
+    public Discipline? Discipline { get; set; }
+    public bool IsBug { get; set; }
+
+    public bool StatusSetByRollup { get; set; }
+
+    public ICollection<TaskActivity> Activities { get; set; } = [];
+
+    public string Key => Board is null ? $"#{Number}" : $"{Board.KeyPrefix}-{Number}";
 }

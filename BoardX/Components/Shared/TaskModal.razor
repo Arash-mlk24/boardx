@@ -1,12 +1,18 @@
 @inject AuthenticationStateProvider AuthStateProvider
+@inject KanbanService KanbanService
 
 @if (IsOpen)
 {
     <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-0 sm:px-4 sm:py-6">
         <div class="w-full sm:max-w-2xl bg-slate-900 border border-slate-800 rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col max-h-[92dvh]">
             <div class="px-4 py-3 border-b border-slate-800 shrink-0">
-                <h2 class="text-base font-semibold text-white">
-                    @(EditingTask is null ? L["Add Task"] : _canEdit ? L["Edit Task"] : L["Task"])
+                <h2 class="flex items-center gap-2 text-base font-semibold text-white">
+                    <TypeIcon Type="_type" Class="w-4 h-4 text-slate-400" />
+                    @if (EditingTask is not null)
+                    {
+                        <span class="font-mono text-sm text-slate-400">@EditingTask.Key</span>
+                    }
+                    @(EditingTask is null ? L["New {0}", L[WorkItemLabels.For(_type)]] : _canEdit ? L["Edit Task"] : L["Task"])
                 </h2>
             </div>
 
@@ -19,6 +25,43 @@
 
             <div class="flex-1 overflow-y-auto custom-scrollbar p-4">
                 <fieldset disabled="@(!_canEdit)" class="flex flex-col gap-3 min-w-0 border-0 p-0 m-0">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Type"]</label>
+                            <CustomSelect TValue="WorkItemType" Value="_type" ValueChanged="OnTypeChanged" Options="_typeOptions" Disabled="@(_hasChildren || !_canEdit)" />
+                            @if (_hasChildren)
+                            {
+                                <p class="text-[11px] text-slate-500 mt-1">@L["Type is fixed while the item has children."]</p>
+                            }
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Board"]</label>
+                            <CustomSelect TValue="int" @bind-Value="_boardId" Options="_boardOptions" Disabled="!_canEdit" />
+                        </div>
+                    </div>
+
+                    @if (StatusRollup.ParentTypeFor(_type) is { } parentType)
+                    {
+                        <div>
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Parent ({0})", L[WorkItemLabels.For(parentType)]]</label>
+                            <CustomSelect TValue="int" @bind-Value="_parentId" Options="ParentOptions(parentType)" Disabled="!_canEdit" />
+                        </div>
+                    }
+
+                    @if (_type == WorkItemType.Technical)
+                    {
+                        <div class="grid grid-cols-2 gap-3 items-end">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Discipline"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_discipline" Options="_disciplineOptions" Disabled="!_canEdit" />
+                            </div>
+                            <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer select-none pb-2">
+                                <input type="checkbox" checked="@_isBug" @onchange="e => _isBug = (bool)e.Value!" class="w-4 h-4 accent-indigo-500" />
+                                @L["This is a bug"]
+                            </label>
+                        </div>
+                    }
+
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
                         <input type="text" @bind="_title" @bind:event="oninput"
@@ -134,11 +177,75 @@
                         </div>
                     }
 
-                    @if (!string.IsNullOrEmpty(_error))
+                    @if (!string.IsNullOrEmpty(_error ?? ServerError))
                     {
-                        <p class="text-sm text-red-400">@_error</p>
+                        <p class="text-sm text-red-400">@(_error ?? ServerError)</p>
+                    }
+                    @if (_confirmUnchecked)
+                    {
+                        <p class="text-sm text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                            @L["Some acceptance criteria are not checked yet. Save again to mark it Done anyway."]
+                        </p>
                     }
                 </fieldset>
+
+                @if (EditingTask is not null && StatusRollup.ChildTypeFor(EditingTask.Type) is { } childType)
+                {
+                    var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId)).OrderBy(c => c.Number).ToList();
+                    var hidden = EditingTask.Children.Count - visible.Count;
+                    <section class="mt-5 pt-4 border-t border-slate-800">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                @L["Children"] · @DateHelper.Digits(EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done))/@DateHelper.Digits(EditingTask.Children.Count) @L["done"]
+                            </h3>
+                            @if (_canEdit)
+                            {
+                                <button type="button" @onclick="() => OnAddChild.InvokeAsync(EditingTask)"
+                                        class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">+ @L[WorkItemLabels.AddChild(childType)]</button>
+                            }
+                        </div>
+                        @if (EditingTask.Children.Count == 0)
+                        {
+                            <p class="text-xs text-slate-500">@L["No children yet. Its status follows its children once it has some."]</p>
+                        }
+                        <ul class="flex flex-col gap-1">
+                            @foreach (var child in visible)
+                            {
+                                <li class="flex items-center gap-2 text-sm text-slate-200">
+                                    <TypeIcon Type="child.Type" Class="w-3.5 h-3.5 text-slate-500" />
+                                    <span class="font-mono text-[11px] text-slate-500">@child.Key</span>
+                                    <span class="truncate flex-1">@child.Title</span>
+                                    <span class="text-[11px] text-slate-400">@L[StatusLabels.For(child.Status)]</span>
+                                </li>
+                            }
+                        </ul>
+                        @if (hidden > 0)
+                        {
+                            <p class="text-xs text-slate-500 mt-1">@L["{0} private item(s) you can't see", DateHelper.Digits(hidden)]</p>
+                        }
+                    </section>
+                }
+
+                @if (EditingTask is not null && _activity.Count > 0)
+                {
+                    <section class="mt-5 pt-4 border-t border-slate-800">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">@L["Activity"]</h3>
+                        <ul class="flex flex-col gap-1.5">
+                            @foreach (var a in _activity)
+                            {
+                                <li class="text-xs text-slate-400">
+                                    <span class="font-medium text-slate-200">@(a.User?.Name ?? L["Automatic"])</span>
+                                    @L[WorkItemLabels.ActivityKind(a.Kind)]
+                                    @if (a.OldValue is not null || a.NewValue is not null)
+                                    {
+                                        <span>: @ActivityValue(a.Kind, a.OldValue) → @ActivityValue(a.Kind, a.NewValue)</span>
+                                    }
+                                    <span class="text-slate-500"> · @DateHelper.Format(a.CreatedAt.ToLocalTime(), Calendar)</span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
             </div>
 
             <div class="flex justify-end gap-2 px-4 py-3 border-t border-slate-800 shrink-0">
@@ -167,6 +274,60 @@
     [Parameter] public int CurrentUserId { get; set; }
     [Parameter] public EventCallback<(KanbanTask Task, List<int> DocumentIds, List<int> AssociatedUserIds, List<TaskShare> Shares)> OnSave { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<KanbanTask> OnAddChild { get; set; }
+    [Parameter] public List<Board> Boards { get; set; } = [];
+    [Parameter] public List<KanbanTask> AllTasks { get; set; } = [];
+    [Parameter] public int CurrentBoardId { get; set; }
+    [Parameter] public KanbanTask? NewItemParent { get; set; }
+    [Parameter] public string? ServerError { get; set; }
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private WorkItemType _type = WorkItemType.Technical;
+    private int _boardId;
+    private int _parentId;
+    private int _discipline;
+    private bool _isBug;
+    private bool _hasChildren;
+    private bool _confirmUnchecked;
+    private List<TaskActivity> _activity = [];
+
+    private IEnumerable<CustomSelectOption<WorkItemType>> _typeOptions => Enum.GetValues<WorkItemType>()
+        .Select(t => new CustomSelectOption<WorkItemType> { Value = t, Label = L[WorkItemLabels.For(t)] });
+
+    private IEnumerable<CustomSelectOption<int>> _boardOptions => Boards
+        .Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name, SubLabel = b.KeyPrefix });
+
+    private IEnumerable<CustomSelectOption<int>> _disciplineOptions =>
+    [
+        new() { Value = 0, Label = L["None"] },
+        .. Enum.GetValues<Discipline>().Select(d => new CustomSelectOption<int> { Value = (int)d + 1, Label = L[d.ToString()] })
+    ];
+
+    private IEnumerable<CustomSelectOption<int>> ParentOptions(WorkItemType parentType) =>
+    [
+        new() { Value = 0, Label = L["No parent"] },
+        .. AllTasks.Where(t => t.Type == parentType && t.Id != EditingTask?.Id)
+            .OrderBy(t => t.Board.Name).ThenBy(t => t.Number)
+            .Select(t => new CustomSelectOption<int> { Value = t.Id, Label = $"{t.Key} · {t.Title}", SubLabel = L[StatusLabels.For(t.Status)] })
+    ];
+
+    private string? ActivityValue(string kind, string? value) => kind switch
+    {
+        ActivityKinds.Status when Enum.TryParse<KanbanTaskStatus>(value, out var st) => L[StatusLabels.For(st)],
+        ActivityKinds.Type when Enum.TryParse<WorkItemType>(value, out var ty) => L[WorkItemLabels.For(ty)],
+        _ => value ?? L["none"]
+    };
+
+    private void OnTypeChanged(WorkItemType type)
+    {
+        if (EditingTask is null && WorkItemTemplates.IsTemplate(_description))
+        {
+            _description = WorkItemTemplates.For(type);
+            _editorKey++;
+        }
+        if (type != _type) _parentId = 0;
+        _type = type;
+    }
 
     private string _title = string.Empty;
     private string _description = string.Empty;
@@ -179,6 +340,7 @@
     private HashSet<int> _disabledAssociateIds = [];
     private string? _error;
     private KanbanTask? _lastLoadedTask;
+    private KanbanTask? _lastLoadedParent;
     private bool _lastLoadedIsOpen;
     private bool _isAdmin;
     private int _editorKey;
@@ -204,12 +366,22 @@
         _isAdmin = authState.User.IsInRole(UserRole.Admin.ToString());
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        if (IsOpen && (!_lastLoadedIsOpen || !ReferenceEquals(_lastLoadedTask, EditingTask)))
+        if (IsOpen && (!_lastLoadedIsOpen || !ReferenceEquals(_lastLoadedTask, EditingTask) || !ReferenceEquals(_lastLoadedParent, NewItemParent)))
         {
+            _type = EditingTask?.Type
+                    ?? (NewItemParent is { } p ? StatusRollup.ChildTypeFor(p.Type) : null)
+                    ?? WorkItemType.Technical;
+            _boardId = EditingTask?.BoardId ?? NewItemParent?.BoardId ?? CurrentBoardId;
+            _parentId = EditingTask?.ParentId ?? NewItemParent?.Id ?? 0;
+            _discipline = EditingTask?.Discipline is { } d ? (int)d + 1 : 0;
+            _isBug = EditingTask?.IsBug ?? false;
+            _hasChildren = EditingTask?.Children.Count > 0;
+            _confirmUnchecked = false;
+            _activity = EditingTask is null ? [] : await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
             _title = EditingTask?.Title ?? string.Empty;
-            _description = EditingTask?.Description ?? string.Empty;
+            _description = EditingTask?.Description ?? WorkItemTemplates.For(_type);
             _assigneeId = EditingTask?.UserId ?? Users.FirstOrDefault()?.Id ?? 0;
             _estimatedDeliveryDate = EditingTask?.EstimatedDeliveryDate;
             _status = EditingTask?.Status ?? KanbanTaskStatus.ToDo;
@@ -236,6 +408,7 @@
         }
 
         _lastLoadedTask = EditingTask;
+        _lastLoadedParent = NewItemParent;
         _lastLoadedIsOpen = IsOpen;
     }
 
@@ -285,6 +458,15 @@
             return;
         }
 
+        if (_type == WorkItemType.Product && _status == KanbanTaskStatus.Done
+            && EditingTask?.Status != KanbanTaskStatus.Done
+            && WorkItemTemplates.HasUncheckedCriteria(_description) && !_confirmUnchecked)
+        {
+            _confirmUnchecked = true;
+            return;
+        }
+
+        _error = null;
         var task = EditingTask is null
             ? new KanbanTask()
             : new KanbanTask { Id = EditingTask.Id };
@@ -296,6 +478,11 @@
         task.Status = _status;
         task.Priority = _priority;
         task.IsPrivate = _isPrivate;
+        task.Type = _type;
+        task.BoardId = _boardId;
+        task.ParentId = StatusRollup.ParentTypeFor(_type) is null || _parentId == 0 ? null : _parentId;
+        task.Discipline = _type == WorkItemType.Technical && _discipline > 0 ? (Discipline)(_discipline - 1) : null;
+        task.IsBug = _type == WorkItemType.Technical && _isBug;
 
         var shares = _isPrivate
             ? _shares.Select(x => new TaskShare { UserId = x.Key, Permission = x.Value }).ToList()

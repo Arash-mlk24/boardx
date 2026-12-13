@@ -3,14 +3,22 @@
 @inject KanbanService KanbanService
 @inject DocsService DocsService
 @inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Nav
 
 <PageTitle>@L["Board"] - @AppOptions.OrganizationName</PageTitle>
 
 <div class="h-[calc(100dvh-3.5rem)] md:h-screen flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="relative z-50 flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3 mb-3">
-        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Board"]</h1>
+    <header class="relative z-50 flex flex-col xl:flex-row xl:items-center justify-between gap-2 xl:gap-3 mb-3">
+        <div class="flex items-center gap-3 shrink-0">
+            <div class="w-44 md:w-52 z-30 relative">
+                <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
+            </div>
+            <AuthorizeView Roles="Admin">
+                <a href="boards" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Manage boards"]</a>
+            </AuthorizeView>
+        </div>
 
         <div class="flex items-center gap-2">
             <div class="relative flex-1 md:flex-none md:w-52">
@@ -20,6 +28,9 @@
             </div>
             <div class="w-32 md:w-36 z-20 relative">
                 <CustomSelect TValue="int" @bind-Value="_filterUserId" Options="_userFilterOptions" Placeholder="@L["All Assignees"]" />
+            </div>
+            <div class="w-28 md:w-40 z-20 relative">
+                <CustomSelect TValue="int" @bind-Value="_filterType" Options="_typeFilterOptions" Placeholder="@L["All types"]" />
             </div>
             <div class="w-24 md:w-28 z-20 relative">
                 <CustomSelect TValue="int" @bind-Value="_filterPriority" Options="_priorityFilterOptions" Placeholder="@L["Priority"]" />
@@ -104,6 +115,22 @@
                                     <div class="absolute -top-1.5 start-0 w-full h-0.5 bg-indigo-500 rounded-full z-20 pointer-events-none"></div>
                                 }
 
+                                <div class="flex items-center gap-1.5 mb-1 text-slate-400">
+                                    <TypeIcon Type="task.Type" />
+                                    <span class="text-[11px] font-mono font-medium">@task.Key</span>
+                                    @if (task.IsBug)
+                                    {
+                                        <span class="text-[10px] font-semibold text-red-400">@L["Bug"]</span>
+                                    }
+                                    @if (task.Discipline is { } discipline)
+                                    {
+                                        <span class="text-[10px] font-medium text-slate-500">@L[discipline.ToString()]</span>
+                                    }
+                                    @if (task.StatusSetByRollup)
+                                    {
+                                        <span class="ms-auto text-[10px] font-medium text-slate-500" title="@L["Status set automatically from its children"]">@L["auto"]</span>
+                                    }
+                                </div>
                                 <div class="flex items-start justify-between gap-2">
                                     <h3 class="font-semibold text-slate-100 text-sm leading-snug">@task.Title</h3>
                                     @if (task.IsPrivate)
@@ -120,9 +147,20 @@
                                     }
                                 </div>
 
-                                @if (!string.IsNullOrWhiteSpace(task.Description))
+                                @if (task.Parent is { } parent)
                                 {
-                                    <p class="text-xs text-slate-400 leading-relaxed mt-1 line-clamp-2">@MarkdownHelper.ToPlainText(task.Description)</p>
+                                    <p class="text-[11px] text-slate-500 mt-1 truncate" title="@parent.Title">↳ @parent.Key · @parent.Title</p>
+                                }
+
+                                @if (task.Children.Count > 0)
+                                {
+                                    var done = task.Children.Count(c => c.Status == KanbanTaskStatus.Done);
+                                    <div class="flex items-center gap-2 mt-1.5" title="@L["{0} of {1} children done", DateHelper.Digits(done), DateHelper.Digits(task.Children.Count)]">
+                                        <div class="flex-1 h-1 rounded-full bg-slate-700/60 overflow-hidden">
+                                            <div class="h-full bg-emerald-500/70" style="width:@(done * 100 / task.Children.Count)%"></div>
+                                        </div>
+                                        <span class="text-[10px] font-medium text-slate-400">@DateHelper.Digits(done)/@DateHelper.Digits(task.Children.Count)</span>
+                                    </div>
                                 }
 
                                 <div class="flex flex-wrap items-center gap-1.5 mt-2">
@@ -183,6 +221,12 @@
            CurrentUserId="_currentUserId"
            EditingTask="_editingTask"
            Users="_users"
+           Boards="_boards"
+           AllTasks="_allTasks"
+           CurrentBoardId="_boardId"
+           NewItemParent="_newItemParent"
+           ServerError="@_saveError"
+           OnAddChild="OpenAddChildModal"
            AllDocuments="_allDocuments"
            DefaultAssociatedUserIds="_defaultAssociatedUserIds"
            OnSave="HandleSaveTaskAsync"
@@ -199,8 +243,15 @@
 
 @code {
     [CascadingParameter] public CalendarType Calendar { get; set; }
+    [SupplyParameterFromQuery(Name = "board")] public int? BoardQuery { get; set; }
 
-    private List<KanbanTask> _tasks = [];
+    private List<KanbanTask> _allTasks = [];
+    private List<KanbanTask> _tasks => _allTasks.Where(t => t.BoardId == _boardId).ToList();
+    private List<Board>      _boards = [];
+    private int              _boardId;
+    private int              _filterType;
+    private KanbanTask?      _newItemParent;
+    private string?          _saveError;
     private List<User>       _users = [];
     private List<Document>   _allDocuments = [];
     private List<int>        _defaultAssociatedUserIds = [];
@@ -234,12 +285,23 @@
 
     private IEnumerable<CustomSelectOption<int>> _userFilterOptions = [];
 
+    private IEnumerable<CustomSelectOption<int>> _boardOptions =>
+        _boards.Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name, SubLabel = b.KeyPrefix });
+
+    private IEnumerable<CustomSelectOption<int>> _typeFilterOptions =>
+    [
+        new() { Value = 0, Label = L["All types"] },
+        .. Enum.GetValues<WorkItemType>().Select(t => new CustomSelectOption<int> { Value = (int)t + 1, Label = L[WorkItemLabels.For(t)] })
+    ];
+
     private IEnumerable<KanbanTask> FilteredTasks =>
         _tasks.Where(t =>
             (_filterUserId == 0 || t.UserId == _filterUserId) &&
+            (_filterType == 0 || (int)t.Type + 1 == _filterType) &&
             (_filterPriority == 0 || (int)t.Priority + 1 == _filterPriority) &&
             (string.IsNullOrWhiteSpace(_search) ||
              t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             t.Key.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
              t.Description.Contains(_search, StringComparison.OrdinalIgnoreCase)));
 
     private async Task MoveAsync(KanbanTask task, int delta)
@@ -258,9 +320,10 @@
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _currentUserId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
 
-        (_users, _tasks, _allDocuments) = (await KanbanService.GetUsersAsync(),
+        (_users, _allTasks, _allDocuments, _boards) = (await KanbanService.GetUsersAsync(),
                                             await KanbanService.GetTasksAsync(_currentUserId),
-                                            await DocsService.GetAllDocumentsAsync());
+                                            await DocsService.GetAllDocumentsAsync(),
+                                            await KanbanService.GetBoardsAsync());
         
         var settings = await KanbanService.GetSystemSettingAsync();
         _defaultAssociatedUserIds = string.IsNullOrWhiteSpace(settings.DefaultAssociatedUserIds)
@@ -274,6 +337,18 @@
         _loading = false;
     }
 
+    protected override void OnParametersSet()
+    {
+        _boardId = _boards.FirstOrDefault(b => b.Id == BoardQuery)?.Id ?? _boards.FirstOrDefault()?.Id ?? 0;
+    }
+
+    private Task SwitchBoard(int boardId)
+    {
+        Nav.NavigateTo($"?board={boardId}");
+        return Task.CompletedTask;
+    }
+
+    private async Task ReloadAsync() => _allTasks = await KanbanService.GetTasksAsync(_currentUserId);
     private async Task OnDropAsync(KanbanTaskStatus targetStatus, KanbanTask? targetTask)
     {
         if (_draggedTask is null) return;
@@ -327,7 +402,7 @@
 
         // Save order to db
         await KanbanService.UpdateTaskOrdersAsync(targetStatus, colTasks.Select(t => t.Id).ToList(), _currentUserId, currentUsername);
-        _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+        await ReloadAsync();
     }
 
     private void ClearDragState()
@@ -340,12 +415,24 @@
     private void OpenAddTaskModal()
     {
         _editingTask = null;
+        _newItemParent = null;
+        _saveError = null;
+        _showModal = true;
+    }
+
+    private void OpenAddChildModal(KanbanTask parent)
+    {
+        _editingTask = null;
+        _newItemParent = parent;
+        _saveError = null;
         _showModal = true;
     }
 
     private void OpenEditTaskModal(KanbanTask task)
     {
         _editingTask = task;
+        _newItemParent = null;
+        _saveError = null;
         _showModal = true;
     }
 
@@ -365,20 +452,27 @@
 
     private async Task HandleSaveTaskAsync((KanbanTask Task, List<int> DocumentIds, List<int> AssociatedUserIds, List<TaskShare> Shares) result)
     {
+        TaskSaveResult saved;
         if (_editingTask is null)
         {
             // Set initial order to the end of the column
-            result.Task.DisplayOrder = _tasks.Count(t => t.Status == result.Task.Status);
-            await KanbanService.CreateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId);
+            result.Task.DisplayOrder = _allTasks.Count(t => t.BoardId == result.Task.BoardId && t.Status == result.Task.Status);
+            saved = await KanbanService.CreateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId);
         }
         else
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
             var currentUsername = authState.User.Identity?.Name;
-            await KanbanService.UpdateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId, currentUsername);
+            saved = await KanbanService.UpdateTaskAsync(result.Task, result.DocumentIds, result.AssociatedUserIds, result.Shares, _currentUserId, currentUsername);
         }
 
-        _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+        if (!saved.Success)
+        {
+            _saveError = L[saved.Error ?? "Could not save."];
+            return;
+        }
+
+        await ReloadAsync();
         _showModal = false;
     }
 
@@ -399,7 +493,7 @@
         if (_deletingTask is not null)
         {
             await KanbanService.DeleteTaskAsync(_deletingTask.Id, _currentUserId);
-            _tasks = await KanbanService.GetTasksAsync(_currentUserId);
+            await ReloadAsync();
         }
 
         _deletingTask = null;

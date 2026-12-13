@@ -15,7 +15,50 @@ namespace BoardX.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.6");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+
+            modelBuilder.Entity("BoardX.Models.Board", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("KeyPrefix")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("NextNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyPrefix")
+                        .IsUnique();
+
+                    b.ToTable("Boards");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Description = "",
+                            IsArchived = false,
+                            KeyPrefix = "BX",
+                            Name = "Main",
+                            NextNumber = 1
+                        });
+                });
 
             modelBuilder.Entity("BoardX.Models.DocFolder", b =>
                 {
@@ -90,8 +133,14 @@ namespace BoardX.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("BoardId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Description")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Discipline")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("DisplayOrder")
@@ -100,10 +149,19 @@ namespace BoardX.Migrations
                     b.Property<DateTime?>("EstimatedDeliveryDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsBug")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsPrivate")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("OwnerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ParentId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Priority")
@@ -113,7 +171,14 @@ namespace BoardX.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("StatusSetByRollup")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -124,7 +189,12 @@ namespace BoardX.Migrations
 
                     b.HasIndex("OwnerId");
 
+                    b.HasIndex("ParentId");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("BoardId", "Number")
+                        .IsUnique();
 
                     b.ToTable("KanbanTasks");
                 });
@@ -215,6 +285,40 @@ namespace BoardX.Migrations
                             TelegramProxyUrl = "",
                             TelegramTopicId = ""
                         });
+                });
+
+            modelBuilder.Entity("BoardX.Models.TaskActivity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TaskActivities");
                 });
 
             modelBuilder.Entity("BoardX.Models.TaskShare", b =>
@@ -329,10 +433,20 @@ namespace BoardX.Migrations
 
             modelBuilder.Entity("BoardX.Models.KanbanTask", b =>
                 {
+                    b.HasOne("BoardX.Models.Board", "Board")
+                        .WithMany("Tasks")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("BoardX.Models.User", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("BoardX.Models.KanbanTask", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId");
 
                     b.HasOne("BoardX.Models.User", "User")
                         .WithMany("Tasks")
@@ -340,7 +454,29 @@ namespace BoardX.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("Board");
+
                     b.Navigation("Owner");
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoardX.Models.TaskActivity", b =>
+                {
+                    b.HasOne("BoardX.Models.KanbanTask", "Task")
+                        .WithMany("Activities")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Task");
 
                     b.Navigation("User");
                 });
@@ -394,6 +530,11 @@ namespace BoardX.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BoardX.Models.Board", b =>
+                {
+                    b.Navigation("Tasks");
+                });
+
             modelBuilder.Entity("BoardX.Models.DocFolder", b =>
                 {
                     b.Navigation("Documents");
@@ -406,6 +547,10 @@ namespace BoardX.Migrations
 
             modelBuilder.Entity("BoardX.Models.KanbanTask", b =>
                 {
+                    b.Navigation("Activities");
+
+                    b.Navigation("Children");
+
                     b.Navigation("Shares");
                 });
 

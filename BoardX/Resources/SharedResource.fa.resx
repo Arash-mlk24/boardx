@@ -154,4 +154,62 @@
   <data name="View only: you can read this private task but not change it." xml:space="preserve"><value>فقط مشاهده: می‌توانید این وظیفه خصوصی را بخوانید اما نمی‌توانید تغییرش دهید.</value></data>
   <data name="file is larger than 10 MB." xml:space="preserve"><value>حجم فایل بیشتر از ۱۰ مگابایت است.</value></data>
   <data name="seconds." xml:space="preserve"><value>ثانیه دیگر.</value></data>
+  <data name="Activity" xml:space="preserve"><value>فعالیت</value></data>
+  <data name="Add item" xml:space="preserve"><value>افزودن آیتم</value></data>
+  <data name="Add product item" xml:space="preserve"><value>افزودن آیتم محصول</value></data>
+  <data name="Add technical task" xml:space="preserve"><value>افزودن وظیفه فنی</value></data>
+  <data name="All types" xml:space="preserve"><value>همه انواع</value></data>
+  <data name="An item cannot be its own parent." xml:space="preserve"><value>یک آیتم نمی‌تواند والد خودش باشد.</value></data>
+  <data name="Another board already uses this key prefix." xml:space="preserve"><value>این پیشوند کلید را بورد دیگری استفاده می‌کند.</value></data>
+  <data name="Archived" xml:space="preserve"><value>بایگانی‌شده</value></data>
+  <data name="Archived (hidden from the board switcher)" xml:space="preserve"><value>بایگانی‌شده (در فهرست بوردها نشان داده نمی‌شود)</value></data>
+  <data name="Automatic" xml:space="preserve"><value>خودکار</value></data>
+  <data name="Backend" xml:space="preserve"><value>بک‌اند</value></data>
+  <data name="Board not found." xml:space="preserve"><value>بورد پیدا نشد.</value></data>
+  <data name="Boards" xml:space="preserve"><value>بوردها</value></data>
+  <data name="Bug" xml:space="preserve"><value>باگ</value></data>
+  <data name="Business requirement" xml:space="preserve"><value>نیازمندی کسب‌وکار</value></data>
+  <data name="Business requirements cannot have a parent." xml:space="preserve"><value>نیازمندی کسب‌وکار نمی‌تواند والد داشته باشد.</value></data>
+  <data name="Changing the key prefix renames every key on this board." xml:space="preserve"><value>تغییر پیشوند کلید، کلید همه آیتم‌های این بورد را تغییر می‌دهد.</value></data>
+  <data name="Children" xml:space="preserve"><value>زیرمجموعه‌ها</value></data>
+  <data name="Could not save." xml:space="preserve"><value>ذخیره نشد.</value></data>
+  <data name="Design" xml:space="preserve"><value>طراحی</value></data>
+  <data name="DevOps" xml:space="preserve"><value>دواپس</value></data>
+  <data name="Discipline" xml:space="preserve"><value>حوزه</value></data>
+  <data name="Each board has its own items, sprints and key prefix." xml:space="preserve"><value>هر بورد آیتم‌ها، اسپرینت‌ها و پیشوند کلید خودش را دارد.</value></data>
+  <data name="Frontend" xml:space="preserve"><value>فرانت‌اند</value></data>
+  <data name="Key prefix" xml:space="preserve"><value>پیشوند کلید</value></data>
+  <data name="Key prefix must be 2 to 6 letters or digits, starting with a letter." xml:space="preserve"><value>پیشوند کلید باید ۲ تا ۶ حرف یا رقم باشد و با حرف شروع شود.</value></data>
+  <data name="Manage boards" xml:space="preserve"><value>مدیریت بوردها</value></data>
+  <data name="Mobile" xml:space="preserve"><value>موبایل</value></data>
+  <data name="Name is required." xml:space="preserve"><value>نام الزامی است.</value></data>
+  <data name="New board" xml:space="preserve"><value>بورد جدید</value></data>
+  <data name="New {0}" xml:space="preserve"><value>{0} جدید</value></data>
+  <data name="No children yet. Its status follows its children once it has some." xml:space="preserve"><value>هنوز زیرمجموعه‌ای ندارد. وقتی داشته باشد، وضعیتش از زیرمجموعه‌ها پیروی می‌کند.</value></data>
+  <data name="No parent" xml:space="preserve"><value>بدون والد</value></data>
+  <data name="Parent ({0})" xml:space="preserve"><value>والد ({0})</value></data>
+  <data name="Parent not found." xml:space="preserve"><value>والد پیدا نشد.</value></data>
+  <data name="Product item" xml:space="preserve"><value>آیتم محصول</value></data>
+  <data name="QA" xml:space="preserve"><value>تست و کیفیت</value></data>
+  <data name="Remove this item's children before changing its type." xml:space="preserve"><value>پیش از تغییر نوع، زیرمجموعه‌های این آیتم را جدا کنید.</value></data>
+  <data name="Some acceptance criteria are not checked yet. Save again to mark it Done anyway." xml:space="preserve"><value>برخی معیارهای پذیرش هنوز تیک نخورده‌اند. برای انجام‌شده کردن در هر حال، دوباره ذخیره کنید.</value></data>
+  <data name="Status set automatically from its children" xml:space="preserve"><value>وضعیت به‌طور خودکار از زیرمجموعه‌ها تعیین شده است</value></data>
+  <data name="Technical task" xml:space="preserve"><value>وظیفه فنی</value></data>
+  <data name="The parent must be one level up (Business → Product → Technical)." xml:space="preserve"><value>والد باید یک سطح بالاتر باشد (کسب‌وکار ← محصول ← فنی).</value></data>
+  <data name="This is a bug" xml:space="preserve"><value>این یک باگ است</value></data>
+  <data name="Type" xml:space="preserve"><value>نوع</value></data>
+  <data name="Type is fixed while the item has children." xml:space="preserve"><value>تا وقتی آیتم زیرمجموعه دارد، نوعش قابل تغییر نیست.</value></data>
+  <data name="You cannot edit this task." xml:space="preserve"><value>اجازه ویرایش این وظیفه را ندارید.</value></data>
+  <data name="auto" xml:space="preserve"><value>خودکار</value></data>
+  <data name="changed assignee" xml:space="preserve"><value>مسئول را تغییر داد</value></data>
+  <data name="changed parent" xml:space="preserve"><value>والد را تغییر داد</value></data>
+  <data name="changed status" xml:space="preserve"><value>وضعیت را تغییر داد</value></data>
+  <data name="changed type" xml:space="preserve"><value>نوع را تغییر داد</value></data>
+  <data name="created this item" xml:space="preserve"><value>این آیتم را ساخت</value></data>
+  <data name="done" xml:space="preserve"><value>انجام‌شده</value></data>
+  <data name="moved it to another board" xml:space="preserve"><value>آن را به بورد دیگری منتقل کرد</value></data>
+  <data name="none" xml:space="preserve"><value>هیچ</value></data>
+  <data name="renamed it" xml:space="preserve"><value>نامش را تغییر داد</value></data>
+  <data name="{0} of {1} children done" xml:space="preserve"><value>{0} از {1} زیرمجموعه انجام شده</value></data>
+  <data name="{0} private item(s) you can't see" xml:space="preserve"><value>{0} آیتم خصوصی که نمی‌توانید ببینید</value></data>
 </root>

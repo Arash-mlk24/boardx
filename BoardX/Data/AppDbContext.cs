@@ -12,6 +12,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<DocumentBlob> DocumentBlobs => Set<DocumentBlob>();
     public DbSet<TaskShare> TaskShares => Set<TaskShare>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<Board> Boards => Set<Board>();
+    public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,6 +40,47 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .WithMany()
             .HasForeignKey(t => t.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<KanbanTask>()
+            .Property(t => t.Type)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<KanbanTask>()
+            .Property(t => t.Discipline)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasOne(t => t.Board)
+            .WithMany(b => b.Tasks)
+            .HasForeignKey(t => t.BoardId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasIndex(t => new { t.BoardId, t.Number })
+            .IsUnique();
+
+        // Deleting a parent leaves its children in place without a parent; the service clears the links first.
+        modelBuilder.Entity<KanbanTask>()
+            .HasOne(t => t.Parent)
+            .WithMany(t => t.Children)
+            .HasForeignKey(t => t.ParentId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+
+        modelBuilder.Entity<Board>()
+            .HasIndex(b => b.KeyPrefix)
+            .IsUnique();
+
+        modelBuilder.Entity<TaskActivity>()
+            .HasOne(a => a.Task)
+            .WithMany(t => t.Activities)
+            .HasForeignKey(a => a.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<TaskActivity>()
+            .HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<User>()
             .Property(u => u.Calendar)
@@ -95,6 +138,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             EmailUseSSL = false,
             EmailReceiverEmails = ""
         });
+
+        modelBuilder.Entity<Board>().HasData(
+            new Board { Id = 1, Name = "Main", KeyPrefix = "BX", Description = "", NextNumber = 1 }
+        );
 
         modelBuilder.Entity<DocFolder>().HasData(
             new DocFolder { Id = 1, Name = "General" }
