@@ -31,4 +31,5 @@ public static class ActivityKinds
     public const string Labels = "Labels";
     public const string BlockedBy = "BlockedBy";
     public const string MergeRequest = "MergeRequest";
+    public const string Attachment = "Attachment";
 }

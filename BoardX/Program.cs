@@ -34,6 +34,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddScoped<KanbanService>();
 builder.Services.AddScoped<WorkLogService>();
+builder.Services.AddScoped<AttachmentService>();
 builder.Services.AddScoped<ItemPanelService>();
 builder.Services.AddSingleton<AvatarCatalog>();
 builder.Services.AddScoped<DocsService>();
@@ -201,6 +202,22 @@ app.MapPost("/Account/Language", ([FromForm] string? language, [FromForm] string
     UserPreferences.SetLanguageCookie(http.Response, AppCultures.Normalize(language) ?? boardX.DefaultLanguage);
     return Results.LocalRedirect(UserPreferences.SafeReturnUrl(returnUrl));
 }).DisableAntiforgery();
+
+// Role and sharing rules apply to the download too. Only raster images are shown inline; everything else
+// downloads, and nosniff stops a browser from treating an upload as another type.
+app.MapGet("/attachments/{id:int}", async (int id, ClaimsPrincipal user, HttpContext http, AttachmentService attachments) =>
+{
+    if (!int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId)) return Results.Unauthorized();
+    var file = await attachments.GetFileAsync(id, userId);
+    if (file is null) return Results.NotFound();
+
+    var (attachment, data) = file.Value;
+    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+    return attachment.IsImage
+        ? Results.File(data, attachment.ContentType)
+        : Results.File(data, attachment.ContentType, attachment.FileName);
+}).RequireAuthorization();
 
 app.MapGet("/files/{id:int}", async (int id, bool? download, DocsService docs) =>
 {

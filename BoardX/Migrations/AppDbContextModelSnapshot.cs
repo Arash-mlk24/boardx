@@ -17,6 +17,60 @@ namespace BoardX.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("BoardX.Models.Attachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("CommentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Attachments");
+                });
+
+            modelBuilder.Entity("BoardX.Models.AttachmentBlob", b =>
+                {
+                    b.Property<int>("AttachmentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("AttachmentId");
+
+                    b.ToTable("AttachmentBlobs");
+                });
+
             modelBuilder.Entity("BoardX.Models.Board", b =>
                 {
                     b.Property<int>("Id")
@@ -650,6 +704,43 @@ namespace BoardX.Migrations
                     b.ToTable("TaskBlocks");
                 });
 
+            modelBuilder.Entity("BoardX.Models.Attachment", b =>
+                {
+                    b.HasOne("BoardX.Models.TaskComment", "Comment")
+                        .WithMany("Attachments")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("BoardX.Models.KanbanTask", "Task")
+                        .WithMany("Attachments")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Comment");
+
+                    b.Navigation("Task");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoardX.Models.AttachmentBlob", b =>
+                {
+                    b.HasOne("BoardX.Models.Attachment", "Attachment")
+                        .WithOne("Blob")
+                        .HasForeignKey("BoardX.Models.AttachmentBlob", "AttachmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Attachment");
+                });
+
             modelBuilder.Entity("BoardX.Models.Document", b =>
                 {
                     b.HasOne("BoardX.Models.DocFolder", "Folder")
@@ -868,6 +959,11 @@ namespace BoardX.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BoardX.Models.Attachment", b =>
+                {
+                    b.Navigation("Blob");
+                });
+
             modelBuilder.Entity("BoardX.Models.Board", b =>
                 {
                     b.Navigation("Sprints");
@@ -889,6 +985,8 @@ namespace BoardX.Migrations
                 {
                     b.Navigation("Activities");
 
+                    b.Navigation("Attachments");
+
                     b.Navigation("Children");
 
                     b.Navigation("Comments");
@@ -903,6 +1001,11 @@ namespace BoardX.Migrations
             modelBuilder.Entity("BoardX.Models.Sprint", b =>
                 {
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("BoardX.Models.TaskComment", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("BoardX.Models.User", b =>

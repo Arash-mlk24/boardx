@@ -1,6 +1,7 @@
 @page "/support"
 @attribute [Authorize(Policy = nameof(Permission.CreateSupport))]
 @inject KanbanService KanbanService
+@inject AttachmentService Attachments
 @inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>@L["Support"] - @AppOptions.OrganizationName</PageTitle>
@@ -27,6 +28,12 @@
                 @Field("sr-steps", L["Steps to reproduce"], _steps, v => _steps = v, 3)
                 @Field("sr-impact", L["Impact"], _impact, v => _impact = v, 2)
                 @Field("sr-who", L["Who reported it"], _who, v => _who = v, 2)
+
+                <div>
+                    <span class="block text-xs font-medium text-slate-400 mb-1">@L["Attachments"]</span>
+                    <PendingFileList Files="_files" OnRemove="f => _files.Remove(f)" Class="mb-1.5" />
+                    <FilePicker OnPicked="files => _files.AddRange(files)" Label="@L["Attach screenshots or logs"]" />
+                </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -115,6 +122,7 @@
     private KanbanTaskPriority _priority = KanbanTaskPriority.Medium;
     private int _boardId;
     private string? _error, _justCreated;
+    private List<PendingFile> _files = [];
 
     private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions => Enum.GetValues<KanbanTaskPriority>()
         .Select(p => new CustomSelectOption<KanbanTaskPriority> { Value = p, Label = L[p.ToString()] });
@@ -168,7 +176,17 @@
 
         if (!result.Success) { _error = result.Error ?? "Could not save the report."; return; }
 
+        // The report exists now; a file that fails to attach is reported but doesn't undo it.
+        var failed = new List<string>();
+        foreach (var file in _files)
+        {
+            var attached = await Attachments.AddAsync(result.TaskId, null, file, _userId);
+            if (!attached.Success) failed.Add($"{AttachmentTypes.SafeName(file.Name)}: {L[attached.Error!]}");
+        }
+        if (failed.Count > 0) _error = string.Join(" ", failed);
+
         _justCreated = $"{_boards.FirstOrDefault(b => b.Id == _boardId)?.KeyPrefix}-{task.Number}";
+        _files = [];
         _title = _what = _steps = _impact = _who = "";
         _priority = KanbanTaskPriority.Medium;
         await LoadAsync();

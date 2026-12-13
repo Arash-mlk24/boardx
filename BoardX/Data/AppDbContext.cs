@@ -16,6 +16,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
+    public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<AttachmentBlob> AttachmentBlobs => Set<AttachmentBlob>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
     public DbSet<Label> Labels => Set<Label>();
     public DbSet<MergeRequestLink> MergeRequestLinks => Set<MergeRequestLink>();
@@ -148,6 +150,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<WorkLog>()
             .HasIndex(w => new { w.UserId, w.StartedAt });
+
+        modelBuilder.Entity<Attachment>()
+            .HasOne(a => a.Task)
+            .WithMany(t => t.Attachments)
+            .HasForeignKey(a => a.TaskId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Attachment>()
+            .HasOne(a => a.Comment)
+            .WithMany(c => c.Attachments)
+            .HasForeignKey(a => a.CommentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Attachment>()
+            .HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Attachment>()
+            .HasOne(a => a.Blob)
+            .WithOne(b => b.Attachment)
+            .HasForeignKey<AttachmentBlob>(b => b.AttachmentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<AttachmentBlob>()
+            .HasKey(b => b.AttachmentId);
 
         modelBuilder.Entity<User>()
             .Property(u => u.Calendar)

@@ -1,0 +1,48 @@
+@* Reads the chosen files into memory, checks them with AttachmentTypes and hands the good ones to the parent. *@
+<div class="inline-flex flex-col items-start gap-1">
+    <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300 rounded-md px-1.5 py-1 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-500 @(Disabled ? "opacity-50 pointer-events-none" : "")">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.586-6.586a4 4 0 00-5.656-5.656l-6.586 6.586a6 6 0 108.486 8.486L20.5 13"></path></svg>
+        @(Label ?? L["Attach files"])
+        <InputFile class="sr-only" accept="@AttachmentTypes.Accept" multiple disabled="@Disabled" OnChange="PickedAsync" />
+    </label>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <span role="alert" class="text-xs text-red-400">@_error</span>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback<List<PendingFile>> OnPicked { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private string? _error;
+
+    private async Task PickedAsync(InputFileChangeEventArgs args)
+    {
+        _error = null;
+        var files = new List<PendingFile>();
+        var problems = new List<string>();
+
+        foreach (var file in args.GetMultipleFiles(AttachmentTypes.MaxPerPick))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(AttachmentTypes.MaxBytes);
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                var data = buffer.ToArray();
+
+                if (AttachmentTypes.Validate(file.Name, data, out _) is { } error) problems.Add($"{AttachmentTypes.SafeName(file.Name)}: {L[error]}");
+                else files.Add(new PendingFile(file.Name, data));
+            }
+            catch (IOException)
+            {
+                problems.Add($"{AttachmentTypes.SafeName(file.Name)}: {L["The file is larger than 10 MB."]}");
+            }
+        }
+
+        if (problems.Count > 0) _error = string.Join(" ", problems);
+        if (files.Count > 0) await OnPicked.InvokeAsync(files);
+    }
+}
