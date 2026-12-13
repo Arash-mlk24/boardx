@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 - Item panel opens in place on every page with a slide animation; click outside to close.
 - Profile card in a new top header: avatar picker (20 pictures), language, calendar and theme switches, tour replay and logout.
