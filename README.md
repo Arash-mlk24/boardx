@@ -5,7 +5,11 @@
 A lightweight, self-hosted Kanban board with a built-in document library, for small teams.
 Run it with one Docker command; your data stays on your server.
 
-- **Kanban board**: To Do / In Progress / Review / Done, drag and drop, priorities, due dates, assignees
+- **Kanban board**: To Do / In Progress / Review / Done, drag and drop, priorities, due dates, assignees, labels and blockers
+- **Work hierarchy**: business requirements, product items and technical tasks, with parent status rolling up from children and a requirements progress view
+- **Multiple boards** with their own key prefix (`BX-42`) and optional sprints: backlog planning, story points, WIP limits, burndown report
+- **My work**: a home page with your items, due dates, mentions and what changed since your last visit
+- **GitLab / HamGit webhook** that moves items to Review and Done from merge requests
 - **Private tasks**: visible only to you and the people you share them with (view or edit)
 - **Docs**: upload Markdown and PDF files into collections and link them to tasks
 - **Notifications and backups**: Telegram and/or email, plus an automatic database backup every 12 hours
@@ -46,8 +50,8 @@ All settings are environment variables. Only the admin username and password are
 | `BOARDX_ADMIN_USERNAME` | (none) | Admin account created on first start. |
 | `BOARDX_ADMIN_PASSWORD` | (none) | Its password, at least 8 characters. Change it later in the app. |
 | `BOARDX_ORG_NAME` | `BoardX` | Name shown in the sidebar, login page, browser tab and email sender. |
-| `BOARDX_DEFAULT_LANGUAGE` | `en` | `en` or `fa`. Each user can override it under **Preferences**. |
-| `BOARDX_DEFAULT_CALENDAR` | `Gregorian` | `Gregorian` or `Jalali`. Each user can override it under **Preferences**. |
+| `BOARDX_DEFAULT_LANGUAGE` | `en` | `en` or `fa`. Each user can override it in the profile card (top right). |
+| `BOARDX_DEFAULT_CALENDAR` | `Gregorian` | `Gregorian` or `Jalali`. Each user can override it in the profile card (top right). |
 | `BOARDX_DATA_PATH` | `/app/data` (Docker) | Folder for the database and encryption keys. **Mount a volume here.** |
 | `BOARDX_ADMIN_RESET` | `false` | Set `true` for one start to reset the admin's username and password from the variables above. |
 | `BOARDX_HTTPS_REDIRECT` | `false` | Redirect HTTP to HTTPS. Leave off behind a reverse proxy that handles HTTPS. |
