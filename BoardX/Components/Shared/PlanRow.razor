@@ -1,0 +1,26 @@
+<div class="flex items-center gap-2 px-3 py-2 @(CanMove ? "cursor-grab" : "")" draggable="@(CanMove ? "true" : "false")" @ondragstart="OnDragStart">
+    <TypeIcon Type="Task.Type" Class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+    <span class="font-mono text-[11px] text-slate-500 shrink-0">@Task.Key</span>
+    <a href="@Components.Pages.MyWork.Link(Task)" class="text-sm text-slate-100 truncate flex-1 hover:underline">@Task.Title</a>
+    @if (Task.Status != KanbanTaskStatus.ToDo)
+    {
+        <span class="text-[10px] text-slate-400 shrink-0">@L[StatusLabels.For(Task.Status)]</span>
+    }
+    <span class="text-[11px] font-semibold rounded px-1.5 shrink-0 @(Task.Estimate is null ? "text-slate-500 border border-dashed border-slate-700" : "text-slate-200 bg-slate-800 border border-slate-700")"
+          title="@L["Story points"]">@(Task.Estimate is { } e ? DateHelper.Digits(e) : "–")</span>
+    @if (CanMove)
+    {
+        <button type="button" @onclick="OnMove" aria-label="@(Direction > 0 ? L["Add to sprint"] : L["Move to backlog"])"
+                class="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 shrink-0">
+            <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="@(Direction > 0 ? "M9 5l7 7-7 7" : "M15 19l-7-7 7-7")"></path></svg>
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public KanbanTask Task { get; set; } = null!;
+    [Parameter] public int Direction { get; set; }
+    [Parameter] public bool CanMove { get; set; }
+    [Parameter] public EventCallback OnMove { get; set; }
+    [Parameter] public EventCallback OnDragStart { get; set; }
+}

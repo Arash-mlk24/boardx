@@ -38,6 +38,21 @@
                     @L["Archived (hidden from the board switcher)"]
                 </label>
                 <p class="text-[11px] text-slate-500">@L["Changing the key prefix renames every key on this board."]</p>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">@L["Work-in-progress limits (optional)"]</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
+                        {
+                            <label class="text-[11px] text-slate-400">
+                                @L[StatusLabels.For(status)]
+                                <input type="number" min="0" max="99" value="@(_wip.TryGetValue(status, out var v) ? v : null)"
+                                       @onchange="e => SetWip(status, e.Value?.ToString())"
+                                       class="mt-0.5 w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2 py-1" />
+                            </label>
+                        }
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">@L["A soft limit: the column header turns amber when it has more items. Leave empty for no limit."]</p>
+                </div>
             }
             @if (_error is not null)
             {
@@ -77,18 +92,27 @@
     private List<Board> _boards = [];
     private Board? _editing;
     private string? _error;
+    private Dictionary<KanbanTaskStatus, int> _wip = [];
+
+    private void SetWip(KanbanTaskStatus status, string? value)
+    {
+        if (int.TryParse(value, out var limit) && limit > 0) _wip[status] = Math.Min(limit, 99);
+        else _wip.Remove(status);
+    }
 
     protected override async Task OnInitializedAsync() => _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
 
     private void StartNew()
     {
         _editing = new Board();
+        _wip = [];
         _error = null;
     }
 
     private void Edit(Board board)
     {
         _editing = new Board { Id = board.Id, Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description, IsArchived = board.IsArchived };
+        _wip = SprintRules.ParseWipLimits(board.WipLimits);
         _error = null;
     }
 
@@ -101,6 +125,7 @@
             _error = L[error];
             return;
         }
+        if (_editing.Id != 0) await KanbanService.SaveWipLimitsAsync(_editing.Id, _wip);
         _editing = null;
         _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
     }

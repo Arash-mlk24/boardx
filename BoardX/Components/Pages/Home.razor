@@ -18,6 +18,7 @@
             <AuthorizeView Roles="Admin">
                 <a href="boards" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Manage boards"]</a>
             </AuthorizeView>
+            <a href="@($"sprints?board={_boardId}")" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Plan sprints"]</a>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -46,11 +47,24 @@
 
     <!-- Quick filters -->
     <div id="board-filters" class="relative z-40 flex flex-wrap items-center gap-1.5 mb-3 text-xs">
+        @if (_activeSprint is not null || _hasSprints)
+        {
+            <div id="sprint-switch" class="flex rounded-full border border-slate-700/60 overflow-hidden me-1">
+                @foreach (var (value, label) in SprintViews)
+                {
+                    <button type="button" @onclick="() => SetSprintView(value)"
+                            class="px-2.5 py-1 font-medium @(_sprintView == value ? "bg-indigo-500/15 text-indigo-300" : "text-slate-400 hover:text-slate-100")">@label</button>
+                }
+            </div>
+        }
         <button type="button" @onclick="() => _onlyMine = !_onlyMine" class="@Chip(_onlyMine)">@L["Mine"]</button>
         <button type="button" @onclick="() => _onlyBugs = !_onlyBugs" class="@Chip(_onlyBugs)">@L["Bugs"]</button>
         <button type="button" @onclick="() => _onlyOverdue = !_onlyOverdue" class="@Chip(_onlyOverdue)">@L["Due soon or overdue"]</button>
         <div class="w-36 relative">
             <CustomSelect TValue="int" @bind-Value="_filterDiscipline" Options="_disciplineFilterOptions" Placeholder="@L["Any discipline"]" />
+        </div>
+        <div class="w-36 relative">
+            <CustomSelect TValue="int" @bind-Value="_groupBy" Options="_groupOptions" />
         </div>
         @if (AnyFilter)
         {
@@ -90,7 +104,8 @@
         <div id="board-columns" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 relative z-10 flex-1 min-h-0">
             @foreach (var status in Enum.GetValues<KanbanTaskStatus>())
             {
-                var colTasks = FilteredTasks.Where(t => t.Status == status).OrderBy(t => t.DisplayOrder).ToList();
+                var colTasks = FilteredTasks.Where(t => t.Status == status).OrderBy(t => LaneOrder(t)).ThenBy(t => t.DisplayOrder).ToList();
+                string? currentLane = null;
                 var isTargetColumn = _dragOverStatus == status;
 
                 <!-- Column -->
@@ -100,18 +115,32 @@
                      @ondrop="() => OnDropAsync(status, _dragOverTask)">
 
                     <!-- Column header (desktop only; mobile uses tabs) -->
-                    <div class="hidden md:flex items-center justify-between px-3 py-2 border-b border-slate-800/60">
+                    <div class="hidden md:flex items-center justify-between px-3 py-2 border-b @(_wipLimits.TryGetValue(status, out var headerWip) && colTasks.Count > headerWip ? "border-amber-500/50" : "border-slate-800/60")">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full @DotColor(status)"></span>
                             <span class="text-[11px] font-bold uppercase tracking-wider @LabelColor(status)">@Label(status)</span>
                         </div>
-                        <span class="text-[11px] font-bold bg-slate-800/80 text-slate-400 rounded-full px-2 py-0.5">@DateHelper.Digits(colTasks.Count)</span>
+                        @if (_wipLimits.TryGetValue(status, out var wip))
+                        {
+                            var over = colTasks.Count > wip;
+                            <span class="text-[11px] font-bold rounded-full px-2 py-0.5 @(over ? "bg-amber-500/15 text-amber-400" : "bg-slate-800/80 text-slate-400")"
+                                  title="@(over ? L["Over the work-in-progress limit of {0}", DateHelper.Digits(wip)] : L["Work-in-progress limit: {0}", DateHelper.Digits(wip)])">@DateHelper.Digits(colTasks.Count)/@DateHelper.Digits(wip)</span>
+                        }
+                        else
+                        {
+                            <span class="text-[11px] font-bold bg-slate-800/80 text-slate-400 rounded-full px-2 py-0.5">@DateHelper.Digits(colTasks.Count)</span>
+                        }
                     </div>
 
                     <!-- Cards area -->
                     <div class="flex flex-col gap-2 p-2 flex-1 overflow-y-auto custom-scrollbar">
                         @foreach (var task in colTasks)
                         {
+                            if (_groupBy != 0 && LaneOf(task) != currentLane)
+                            {
+                                currentLane = LaneOf(task);
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 px-1 pt-1">@currentLane</div>
+                            }
                             var fading = _draggedTask?.Id == task.Id;
                             var isTargetTask = _dragOverTask?.Id == task.Id && _draggedTask?.Id != task.Id;
                             var overdue = task.EstimatedDeliveryDate is { } due && due.Date < DateTime.Today && task.Status != KanbanTaskStatus.Done;
@@ -141,10 +170,16 @@
                                     {
                                         <span class="text-[10px] font-medium text-slate-500">@L[discipline.ToString()]</span>
                                     }
-                                    @if (task.StatusSetByRollup)
-                                    {
-                                        <span class="ms-auto text-[10px] font-medium text-slate-500" title="@L["Status set automatically from its children"]">@L["auto"]</span>
-                                    }
+                                    <span class="ms-auto flex items-center gap-1.5">
+                                        @if (task.StatusSetByRollup)
+                                        {
+                                            <span class="text-[10px] font-medium text-slate-500" title="@L["Status set automatically from its children"]">@L["auto"]</span>
+                                        }
+                                        @if (task.Estimate is { } points)
+                                        {
+                                            <span class="text-[10px] font-semibold text-slate-300 bg-slate-700/60 rounded px-1" title="@L["Story points"]">@DateHelper.Digits(points)</span>
+                                        }
+                                    </span>
                                 </div>
                                 <div class="flex items-start justify-between gap-2">
                                     <h3 class="font-semibold text-slate-100 text-sm leading-snug">@task.Title</h3>
@@ -249,6 +284,8 @@
            CurrentBoardId="_boardId"
            NewItemParent="_newItemParent"
            ServerError="@_saveError"
+               OpenSprints="_openSprints"
+               DefaultSprintId="@(_sprintView == "active" ? _activeSprint?.Id : null)"
            OnAddChild="OpenAddChildModal"
            AllDocuments="_allDocuments"
            DefaultAssociatedUserIds="_defaultAssociatedUserIds"
@@ -268,6 +305,54 @@
     [CascadingParameter] public CalendarType Calendar { get; set; }
     [SupplyParameterFromQuery(Name = "board")] public int? BoardQuery { get; set; }
     [SupplyParameterFromQuery(Name = "item")] public int? ItemQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "sprint")] public string? SprintQuery { get; set; }
+
+    private List<Sprint> _openSprints = [];
+    private Sprint? _activeSprint;
+    private bool _hasSprints;
+    private string _sprintView = "all";
+    private Dictionary<KanbanTaskStatus, int> _wipLimits = [];
+    private int _groupBy;
+
+    private IEnumerable<(string Value, string Label)> SprintViews =>
+    [
+        .. _activeSprint is not null ? new[] { ("active", (string)L["Active sprint"]) } : [],
+        ("backlog", L["Backlog"]),
+        ("all", L["All work"])
+    ];
+
+    private bool InSprintView(KanbanTask t) => _sprintView switch
+    {
+        "active" => _activeSprint is not null && t.SprintId == _activeSprint.Id,
+        "backlog" => t.SprintId is null || t.Sprint?.State == SprintState.Closed,
+        _ => true
+    };
+
+    private void SetSprintView(string view) => _sprintView = view;
+
+    private IEnumerable<CustomSelectOption<int>> _groupOptions =>
+    [
+        new() { Value = 0, Label = L["No grouping"] },
+        new() { Value = 1, Label = L["Group by assignee"] },
+        new() { Value = 2, Label = L["Group by parent"] },
+        new() { Value = 3, Label = L["Group by priority"] }
+    ];
+
+    private string LaneOf(KanbanTask t) => _groupBy switch
+    {
+        1 => t.User?.Name ?? "",
+        2 => t.Parent is { } p ? (p.CanView(_currentUserId) ? $"{p.Key} · {p.Title}" : p.Key) : L["No parent"],
+        3 => L[t.Priority.ToString()],
+        _ => ""
+    };
+
+    private string LaneOrder(KanbanTask t) => _groupBy switch
+    {
+        2 when t.Parent is null => "\uffff",
+        3 => (2 - (int)t.Priority).ToString(),
+        0 => "",
+        _ => LaneOf(t)
+    };
 
     private bool _onlyMine;
     private bool _onlyBugs;
@@ -356,6 +441,7 @@
             (_filterType == 0 || (int)t.Type + 1 == _filterType) &&
             (_filterPriority == 0 || (int)t.Priority + 1 == _filterPriority) &&
             (_filterDiscipline == 0 || (t.Discipline is { } d && (int)d + 1 == _filterDiscipline)) &&
+            InSprintView(t) &&
             (!_onlyMine || IsMine(t)) &&
             (!_onlyBugs || t.IsBug) &&
             (!_onlyOverdue || IsDueSoon(t)) &&
@@ -385,6 +471,7 @@
                                             await DocsService.GetAllDocumentsAsync(),
                                             await KanbanService.GetBoardsAsync());
         
+        _openSprints = await KanbanService.GetOpenSprintsAsync();
         var settings = await KanbanService.GetSystemSettingAsync();
         _defaultAssociatedUserIds = string.IsNullOrWhiteSpace(settings.DefaultAssociatedUserIds)
             ? new List<int>()
@@ -403,6 +490,15 @@
         _boardId = linked?.BoardId
                    ?? _boards.FirstOrDefault(b => b.Id == BoardQuery)?.Id
                    ?? _boards.FirstOrDefault()?.Id ?? 0;
+
+        _activeSprint = _openSprints.FirstOrDefault(x => x.BoardId == _boardId && x.State == SprintState.Active);
+        _hasSprints = _openSprints.Any(x => x.BoardId == _boardId);
+        _wipLimits = SprintRules.ParseWipLimits(_boards.FirstOrDefault(b => b.Id == _boardId)?.WipLimits);
+        // Teams with an active sprint land on it; a linked item is always shown, whatever its sprint.
+        _sprintView = linked is not null ? "all"
+            : SprintQuery is "active" or "backlog" or "all" ? SprintQuery
+            : _activeSprint is not null ? "active" : "all";
+        if (_sprintView == "active" && _activeSprint is null) _sprintView = "all";
 
         // Open a linked item once per link, e.g. from My work or a mention.
         if (linked is not null && _openedItemQuery != ItemQuery)

@@ -70,6 +70,37 @@
                         </div>
                     }
 
+                    @if (SprintRules.CanBeInSprint(_type, _hasChildren))
+                    {
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="flex items-center gap-1 text-xs font-medium text-slate-400 mb-1">
+                                    @L["Estimate"]
+                                    <span class="group relative inline-flex" tabindex="0" aria-describedby="points-tip">
+                                        <svg class="w-3.5 h-3.5 text-slate-500 group-hover:text-indigo-400 group-focus:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                        <span id="points-tip" role="tooltip"
+                                              class="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 transition-opacity absolute z-50 top-5 start-0 w-72 bg-slate-950 border border-slate-700 rounded-lg shadow-xl p-3 text-xs font-normal text-slate-300 leading-relaxed">
+                                            <span class="block font-semibold text-slate-100 mb-1">@L["Story points are optional"]</span>
+                                            @L["They say how big a piece of work is compared with others, not how many hours it takes."]
+                                            <span class="block mt-2 space-y-0.5">
+                                                <span class="block"><b class="text-slate-100">1</b> · @L["a small change you could finish in a sitting"]</span>
+                                                <span class="block"><b class="text-slate-100">2</b> · @L["simple, well understood"]</span>
+                                                <span class="block"><b class="text-slate-100">3</b> · @L["a typical task"]</span>
+                                                <span class="block"><b class="text-slate-100">5</b> · @L["bigger, with some unknowns"]</span>
+                                                <span class="block"><b class="text-slate-100">8</b> · @L["large; consider splitting it"]</span>
+                                            </span>
+                                        </span>
+                                    </span>
+                                </label>
+                                <CustomSelect TValue="int" @bind-Value="_estimate" Options="_estimateOptions" Disabled="!_canEdit" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Sprint"]</label>
+                                <CustomSelect TValue="int" @bind-Value="_sprintId" Options="SprintOptions" Disabled="!_canEdit" />
+                            </div>
+                        </div>
+                    }
+
                     <div>
                         <label class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
                         <input type="text" @bind="_title" @bind:event="oninput"
@@ -354,6 +385,8 @@
     [Parameter] public int CurrentBoardId { get; set; }
     [Parameter] public KanbanTask? NewItemParent { get; set; }
     [Parameter] public string? ServerError { get; set; }
+    [Parameter] public List<Sprint> OpenSprints { get; set; } = [];
+    [Parameter] public int? DefaultSprintId { get; set; }
     [CascadingParameter] public CalendarType Calendar { get; set; }
 
     private WorkItemType _type = WorkItemType.Technical;
@@ -371,6 +404,22 @@
     private int? _editingCommentId;
     private string _editCommentText = string.Empty;
     private bool _wide;
+    private int _estimate;
+    private int _sprintId;
+
+    private IEnumerable<CustomSelectOption<int>> _estimateOptions =>
+    [
+        new() { Value = 0, Label = L["Not estimated"] },
+        .. SprintRules.Points.Select(p => new CustomSelectOption<int> { Value = p, Label = L["{0} points", DateHelper.Digits(p)] })
+    ];
+
+    // Sprints follow the board picked in the panel; an item keeps its current sprint as an option.
+    private IEnumerable<CustomSelectOption<int>> SprintOptions =>
+    [
+        new() { Value = 0, Label = L["Backlog"] },
+        .. OpenSprints.Where(x => x.BoardId == _boardId || x.Id == _sprintId)
+            .Select(x => new CustomSelectOption<int> { Value = x.Id, Label = x.Name, SubLabel = x.State == SprintState.Active ? L["Active"] : L["Planned"] })
+    ];
 
     // The @word being typed at the end of the comment box, if any.
     private List<User> MentionSuggestions
@@ -455,6 +504,7 @@
     {
         ActivityKinds.Status when Enum.TryParse<KanbanTaskStatus>(value, out var st) => L[StatusLabels.For(st)],
         ActivityKinds.Type when Enum.TryParse<WorkItemType>(value, out var ty) => L[WorkItemLabels.For(ty)],
+        ActivityKinds.Sprint when value is null => L["Backlog"],
         _ => value ?? L["none"]
     };
 
@@ -526,6 +576,9 @@
             _commentError = null;
             _editingCommentId = null;
             _wide = EditingTask is not null && EditingTask.Type != WorkItemType.Technical;
+            _estimate = EditingTask?.Estimate ?? 0;
+            _sprintId = EditingTask is not null ? EditingTask.SprintId ?? 0
+                : OpenSprints.FirstOrDefault(x => x.Id == DefaultSprintId && x.BoardId == _boardId)?.Id ?? 0;
             _title = EditingTask?.Title ?? string.Empty;
             _description = EditingTask?.Description ?? WorkItemTemplates.For(_type);
             _assigneeId = EditingTask?.UserId ?? Users.FirstOrDefault()?.Id ?? 0;
@@ -629,6 +682,9 @@
         task.ParentId = StatusRollup.ParentTypeFor(_type) is null || _parentId == 0 ? null : _parentId;
         task.Discipline = _type == WorkItemType.Technical && _discipline > 0 ? (Discipline)(_discipline - 1) : null;
         task.IsBug = _type == WorkItemType.Technical && _isBug;
+        var sprintable = SprintRules.CanBeInSprint(_type, _hasChildren);
+        task.Estimate = sprintable && _estimate > 0 ? _estimate : null;
+        task.SprintId = sprintable && _sprintId > 0 && OpenSprints.Any(x => x.Id == _sprintId && x.BoardId == _boardId) ? _sprintId : null;
 
         var shares = _isPrivate
             ? _shares.Select(x => new TaskShare { UserId = x.Key, Permission = x.Value }).ToList()

@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Board> Boards => Set<Board>();
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
+    public DbSet<Sprint> Sprints => Set<Sprint>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -81,6 +82,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasOne(a => a.User)
             .WithMany()
             .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<Sprint>()
+            .HasOne(s => s.Board)
+            .WithMany(b => b.Sprints)
+            .HasForeignKey(s => s.BoardId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Sprint>()
+            .Property(s => s.State)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<KanbanTask>()
+            .HasOne(t => t.Sprint)
+            .WithMany(s => s.Tasks)
+            .HasForeignKey(t => t.SprintId)
             .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<TaskComment>()

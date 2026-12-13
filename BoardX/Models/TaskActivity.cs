@@ -26,4 +26,6 @@ public static class ActivityKinds
     public const string Type = "Type";
     public const string Board = "Board";
     public const string Comment = "Comment";
+    public const string Sprint = "Sprint";
+    public const string Estimate = "Estimate";
 }

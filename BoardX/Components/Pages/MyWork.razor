@@ -74,6 +74,23 @@
             </section>
 
             <aside id="mywork-side" class="flex flex-col gap-4">
+                @foreach (var sprint in _data.ActiveSprints)
+                {
+                    var committed = SprintRules.SumPoints(sprint.Tasks);
+                    var finished = SprintRules.FinishedPoints(sprint.Tasks);
+                    <a href="@($"board?board={sprint.BoardId}&sprint=active")" class="block bg-slate-900 border border-slate-800 rounded-xl p-3 hover:border-slate-700">
+                        <span class="flex items-center gap-2 text-[11px]">
+                            <span class="font-semibold uppercase tracking-wider text-emerald-400">@sprint.Name</span>
+                            <span class="text-slate-500">@sprint.Board.Name</span>
+                            <span class="ms-auto text-slate-400">@L["{0} day(s) left", DateHelper.Digits(SprintRules.DaysLeft(DateTime.Today, sprint.EndDate))]</span>
+                        </span>
+                        <span class="block h-1.5 rounded-full bg-slate-800 overflow-hidden mt-2">
+                            <span class="block h-full bg-emerald-500" style="width:@(committed == 0 ? 0 : finished * 100 / committed)%"></span>
+                        </span>
+                        <span class="block text-xs text-slate-300 mt-1">@L["{0} of {1} points done", DateHelper.Digits(finished), DateHelper.Digits(committed)]</span>
+                    </a>
+                }
+
                 <div>
                     <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Due soon and overdue"]</h2>
                     @if (DueSoon.Count == 0)
