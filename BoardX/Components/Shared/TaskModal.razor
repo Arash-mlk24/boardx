@@ -1,5 +1,6 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject KanbanService KanbanService
+@inject WorkLogService WorkLogs
 
 
 @if (IsOpen || _ghost)
@@ -368,6 +369,81 @@
                     </PanelSection>
                 }
 
+                @if (EditingTask is not null && RoleAccess.Can(_role, Permission.LogTime))
+                {
+                    <div id="item-time">
+                    <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Time"]" Icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                                  Count="@(_workLogs.Count > 0 ? DurationText(WorkLogRules.TotalMinutes(_workLogs)) : null)">
+                        @if (_workLogs.Count > 0)
+                        {
+                            <ul class="flex flex-col gap-2 mb-3">
+                                @foreach (var w in _workLogs)
+                                {
+                                    <li class="flex items-start gap-2.5 bg-slate-800/30 border border-slate-800 rounded-xl px-3 py-2">
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex flex-wrap items-center gap-x-2 text-xs">
+                                                <span class="font-semibold text-slate-200">@w.User?.Name</span>
+                                                <span class="text-slate-500">@DateHelper.Format(w.StartedAt, Calendar)</span>
+                                                <span class="text-slate-400">@TimeRange(w)</span>
+                                                <span class="font-semibold text-indigo-400">@DurationText(WorkLogRules.Minutes(w))</span>
+                                                @if (w.UserId == CurrentUserId)
+                                                {
+                                                    <span class="ms-auto flex gap-2">
+                                                        <button type="button" @onclick="() => StartEditLog(w)" class="text-slate-500 hover:text-slate-200">@L["Edit"]</button>
+                                                        <button type="button" @onclick="() => DeleteLogAsync(w)" class="text-slate-500 hover:text-red-400">@L["Delete"]</button>
+                                                    </span>
+                                                }
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(w.Note))
+                                            {
+                                                <p class="text-sm text-slate-300 mt-0.5 break-words">@w.Note</p>
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else if (!_canEdit)
+                        {
+                            <p class="text-sm text-slate-500">@L["No time logged yet."]</p>
+                        }
+
+                        @if (_canEdit)
+                        {
+                            <div class="flex flex-col gap-2 bg-slate-800/30 border border-slate-800 rounded-xl p-3">
+                                <div class="grid grid-cols-2 gap-2 items-end">
+                                    <div class="col-span-2">
+                                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Day"]</label>
+                                        <DatePicker Value="_logDay" ValueChanged="d => _logDay = d" />
+                                    </div>
+                                    <div>
+                                        <label for="log-from" class="block text-xs font-medium text-slate-400 mb-1">@L["From"]</label>
+                                        <input id="log-from" type="time" @bind="_logFrom" class="time-input w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                    </div>
+                                    <div>
+                                        <label for="log-to" class="block text-xs font-medium text-slate-400 mb-1">@L["To"]</label>
+                                        <input id="log-to" type="time" @bind="_logTo" class="time-input w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                    </div>
+                                </div>
+                                <input type="text" @bind="_logNote" @bind:event="oninput" maxlength="@WorkLogRules.MaxNoteLength" placeholder="@L["What did you work on? (optional)"]" aria-label="@L["Note"]"
+                                       class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs text-red-400">@_logError</span>
+                                    <span class="flex items-center gap-2">
+                                        @if (_editingLogId is not null)
+                                        {
+                                            <button type="button" @onclick="ResetLogForm" class="text-xs text-slate-400 hover:text-white px-2">@L["Cancel"]</button>
+                                        }
+                                        <button type="button" @onclick="SaveLogAsync"
+                                                class="bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold rounded-md px-3 py-1.5">@(_editingLogId is null ? L["Log time"] : L["Save"])</button>
+                                    </span>
+                                </div>
+                            </div>
+                        }
+                    </PanelSection>
+                    </div>
+                }
+
                 @if (EditingTask is not null)
                 {
                     <div id="item-comments">
@@ -549,6 +625,12 @@
     private List<string> _usernames = [];
     private string _newComment = string.Empty;
     private string? _commentError;
+    private List<WorkLog> _workLogs = [];
+    private DateTime? _logDay = DateTime.Today;
+    private TimeOnly? _logFrom = new(9, 0), _logTo = new(10, 0);
+    private string _logNote = "";
+    private string? _logError;
+    private int? _editingLogId;
     private int? _editingCommentId;
     private string _editCommentText = string.Empty;
     private bool _wide;
@@ -595,6 +677,54 @@
         if (EditingTask is null) return;
         _comments = await KanbanService.GetCommentsAsync(EditingTask.Id, CurrentUserId);
         _activity = await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
+    }
+
+    private string DurationText(int minutes) => WorkLogRules.Text(minutes, (key, args) => L[key, args]);
+
+    private string TimeRange(WorkLog w) => $"{DateHelper.Digits(w.StartedAt.ToString("HH:mm"))}–{DateHelper.Digits(w.EndedAt.ToString("HH:mm"))}";
+
+    private void ResetLogForm()
+    {
+        _editingLogId = null;
+        _logError = null;
+        _logNote = "";
+    }
+
+    private void StartEditLog(WorkLog w)
+    {
+        _editingLogId = w.Id;
+        _logDay = w.StartedAt.Date;
+        _logFrom = TimeOnly.FromDateTime(w.StartedAt);
+        _logTo = TimeOnly.FromDateTime(w.EndedAt);
+        _logNote = w.Note;
+        _logError = null;
+    }
+
+    private async Task SaveLogAsync()
+    {
+        if (EditingTask is null) return;
+        var day = _logDay ?? DateTime.Today;
+        if (WorkLogRules.Combine(day, _logFrom) is not { } start || WorkLogRules.Combine(day, _logTo) is not { } end)
+        {
+            _logError = L["Pick a start and end time."];
+            return;
+        }
+
+        var result = _editingLogId is { } id
+            ? await WorkLogs.UpdateAsync(id, start, end, _logNote, CurrentUserId)
+            : await WorkLogs.AddAsync(EditingTask.Id, start, end, _logNote, CurrentUserId);
+        if (!result.Success) { _logError = L[result.Error!]; return; }
+
+        ResetLogForm();
+        _workLogs = await WorkLogs.GetForTaskAsync(EditingTask.Id, CurrentUserId);
+    }
+
+    private async Task DeleteLogAsync(WorkLog w)
+    {
+        if (EditingTask is null) return;
+        await WorkLogs.DeleteAsync(w.Id, CurrentUserId);
+        if (_editingLogId == w.Id) ResetLogForm();
+        _workLogs = await WorkLogs.GetForTaskAsync(EditingTask.Id, CurrentUserId);
     }
 
     private async Task AddCommentAsync()
@@ -734,6 +864,11 @@
             _newComment = string.Empty;
             _commentError = null;
             _editingCommentId = null;
+            _workLogs = EditingTask is null ? [] : await WorkLogs.GetForTaskAsync(EditingTask.Id, CurrentUserId);
+            _logDay = DateTime.Today;
+            _logFrom = new TimeOnly(9, 0);
+            _logTo = new TimeOnly(10, 0);
+            ResetLogForm();
             _wide = EditingTask is not null && EditingTask.Type != WorkItemType.Technical;
             _estimate = EditingTask?.Estimate ?? 0;
             _labelIds = EditingTask?.Labels.Select(l => l.Id).ToHashSet() ?? [];

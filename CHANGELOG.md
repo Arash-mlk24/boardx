@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Work log: a Time section in the item panel to log a period (day, from, to, optional note) against an item, with a running total. Only the author edits or deletes their entries. Support agents don't log time.
+- Time page (`/time`, admins only): working time by person and period, with a person filter, From/To dates, quick presets (today, last 7 days, this month, last month in your calendar) and the entries behind the totals. Hours on private items count, but their titles stay hidden.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

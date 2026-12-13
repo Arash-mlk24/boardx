@@ -29,6 +29,14 @@ public static class DateHelper
 
     public static Calendar GetCalendar(CalendarType type) => type == CalendarType.Jalali ? Persian : Gregorian;
 
+    // First day of the month (in the chosen calendar) that contains the date, plus or minus whole months.
+    public static DateTime MonthStart(DateTime date, CalendarType type, int addMonths = 0)
+    {
+        var cal = GetCalendar(type);
+        var first = cal.AddMonths(cal.ToDateTime(cal.GetYear(date), cal.GetMonth(date), 1, 0, 0, 0, 0), addMonths);
+        return first;
+    }
+
     public static DayOfWeek FirstDayOfWeek(CalendarType type) =>
         type == CalendarType.Jalali ? DayOfWeek.Saturday : DayOfWeek.Sunday;
 

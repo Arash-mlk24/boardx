@@ -33,6 +33,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
 
 builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddScoped<KanbanService>();
+builder.Services.AddScoped<WorkLogService>();
 builder.Services.AddScoped<ItemPanelService>();
 builder.Services.AddSingleton<AvatarCatalog>();
 builder.Services.AddScoped<DocsService>();

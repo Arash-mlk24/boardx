@@ -69,6 +69,7 @@ public class KanbanTask
 
     public ICollection<TaskActivity> Activities { get; set; } = [];
     public ICollection<TaskComment> Comments { get; set; } = [];
+    public ICollection<WorkLog> WorkLogs { get; set; } = [];
 
     public string Key => Board is null ? $"#{Number}" : $"{Board.KeyPrefix}-{Number}";
 }

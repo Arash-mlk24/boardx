@@ -116,4 +116,13 @@ public class RoleAccessTests
     [InlineData(UserRole.Developer, false)]
     public void SupportPage_IsForWhoeverCanFileReports(UserRole role, bool allowed) =>
         Assert.Equal(allowed, RoleAccess.Can(role, Permission.CreateSupport));
+
+    [Fact]
+    public void TimeLogging_IsForEveryoneButSupportAgents_AndTheReportForAdminsOnly()
+    {
+        Assert.All([UserRole.Admin, UserRole.Member, UserRole.ProductManager, UserRole.Developer], r => Assert.True(RoleAccess.Can(r, Permission.LogTime)));
+        Assert.False(RoleAccess.Can(UserRole.SupportAgent, Permission.LogTime));
+        Assert.True(RoleAccess.Can(UserRole.Admin, Permission.ViewTimeReport));
+        Assert.All([UserRole.Member, UserRole.ProductManager, UserRole.Developer, UserRole.SupportAgent], r => Assert.False(RoleAccess.Can(r, Permission.ViewTimeReport)));
+    }
 }
