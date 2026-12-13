@@ -21,7 +21,7 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
                 @Tile(L["Open items"], Open.Count, "open", "indigo")
-                @Tile(L["In progress"], _data.Mine.Count(t => t.Status == KanbanTaskStatus.InProgress), "progress", "amber")
+                @Tile(L["In progress"], _data.Mine.Count(t => BoardLists.StageOf(t.Status) == ListStage.Active), "progress", "amber")
                 @Tile(Overdue > 0 ? L["Overdue"] : L["Due soon"], Overdue > 0 ? Overdue : DueSoon.Count, "due", Overdue > 0 ? "red" : DueSoon.Count > 0 ? "amber" : "slate")
                 @Tile(L["Mentions"], _data.Mentions.Count, "mentions", _data.Mentions.Count > 0 ? "indigo" : "slate")
             </div>
@@ -79,7 +79,7 @@
                 }
                 else
                 {
-                @foreach (var status in StatusOrder.Where(st => _view switch { "open" => st != KanbanTaskStatus.Done, "progress" => st == KanbanTaskStatus.InProgress, _ => true }))
+                @foreach (var status in StatusOrder.Where(st => _view switch { "open" => st != KanbanTaskStatus.Done, "progress" => BoardLists.StageOf(st) == ListStage.Active, _ => true }))
                 {
                     var items = _data.Mine.Where(t => t.Status == status && (_view != "" || !Requirements.Contains(t))).ToList();
                     if (items.Count == 0) continue;
@@ -221,7 +221,7 @@
     private MyWorkData? _data;
 
     private static readonly KanbanTaskStatus[] StatusOrder =
-        [KanbanTaskStatus.InProgress, KanbanTaskStatus.Review, KanbanTaskStatus.ToDo, KanbanTaskStatus.Done];
+        [KanbanTaskStatus.InProgress, KanbanTaskStatus.Testing, KanbanTaskStatus.Review, KanbanTaskStatus.ToDo, KanbanTaskStatus.Discovery, KanbanTaskStatus.Done];
 
     private List<KanbanTask> Open => _data!.Mine.Where(t => t.Status != KanbanTaskStatus.Done).ToList();
 
@@ -300,6 +300,8 @@
         KanbanTaskStatus.ToDo => "bg-blue-400",
         KanbanTaskStatus.InProgress => "bg-amber-400",
         KanbanTaskStatus.Review => "bg-purple-400",
+        KanbanTaskStatus.Discovery => "bg-cyan-400",
+        KanbanTaskStatus.Testing => "bg-orange-400",
         _ => "bg-emerald-400"
     };
 }

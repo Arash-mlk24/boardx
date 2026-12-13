@@ -16,7 +16,7 @@
         </label>
         <button type="button" @onclick="ToggleAll" class="text-xs font-medium text-slate-400 hover:text-slate-100">@(_expandAll ? L["Collapse all"] : L["Expand all"])</button>
     </header>
-    <p class="text-xs text-slate-500 mb-4">@L["Each business requirement with its product items and technical tasks. Progress counts finished tasks at the bottom of each branch."]</p>
+    <p class="text-xs text-slate-500 mb-4">@L["Each business requirement or support report with its product items and technical tasks. Progress counts finished tasks at the bottom of each branch."]</p>
 
     @if (_loaded && !Roots.Any())
     {
@@ -34,7 +34,7 @@
 
     @if (Orphans.Any())
     {
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-6 mb-2">@L["Product items without a business requirement"]</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-6 mb-2">@L["Product items without a requirement or report"]</h2>
         <ul class="flex flex-col gap-2" role="tree">
             @foreach (var item in Orphans)
             {
@@ -72,7 +72,7 @@
         StateHasChanged();
     }
 
-    private IEnumerable<KanbanTask> Roots => Filter(_all.Where(t => t.Type == WorkItemType.Business));
+    private IEnumerable<KanbanTask> Roots => Filter(_all.Where(t => t.Type is WorkItemType.Business or WorkItemType.Support));
     private IEnumerable<KanbanTask> Orphans => Filter(_all.Where(t => t.Type == WorkItemType.Product && t.ParentId is null));
 
     private IEnumerable<KanbanTask> Filter(IEnumerable<KanbanTask> items) => items
@@ -87,7 +87,7 @@
         || t.Children.Any(c => _byId.TryGetValue(c.Id, out var child) && Matches(child));
 
     // Business and product items start open, tasks have nothing below them; a search opens everything.
-    private bool IsOpen(KanbanTask t) => (_expandAll || _search.Length > 0 || t.Type == WorkItemType.Business) ^ _toggled.Contains(t.Id);
+    private bool IsOpen(KanbanTask t) => (_expandAll || _search.Length > 0 || t.Type is WorkItemType.Business or WorkItemType.Support) ^ _toggled.Contains(t.Id);
 
     private void Toggle(int id)
     {
@@ -177,6 +177,8 @@
         KanbanTaskStatus.InProgress => "text-amber-400",
         KanbanTaskStatus.Review => "text-purple-400",
         KanbanTaskStatus.Done => "text-emerald-400",
+        KanbanTaskStatus.Discovery => "text-cyan-400",
+        KanbanTaskStatus.Testing => "text-orange-400",
         _ => "text-blue-400"
     };
 }

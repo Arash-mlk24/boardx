@@ -21,11 +21,11 @@
                         </div>
                     </div>
 
-                    @if (StatusRollup.ParentTypeFor(_type) is { } parentType)
+                    @if (StatusRollup.ParentTypesFor(_type) is { Count: > 0 } parentTypes)
                     {
                         <div>
-                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Parent ({0})", L[WorkItemLabels.For(parentType)]]</label>
-                            <CustomSelect TValue="int" @bind-Value="_parentId" Options="ParentOptions(parentType)" Disabled="!_canEdit" />
+                            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Parent ({0})", string.Join(" / ", parentTypes.Select(pt => L[WorkItemLabels.For(pt)]))]</label>
+                            <CustomSelect TValue="int" @bind-Value="_parentId" Options="ParentOptions(parentTypes)" Disabled="!_canEdit" />
                         </div>
                     }
 
@@ -640,12 +640,12 @@
         .. Enum.GetValues<Discipline>().Select(d => new CustomSelectOption<int> { Value = (int)d + 1, Label = L[d.ToString()] })
     ];
 
-    private IEnumerable<CustomSelectOption<int>> ParentOptions(WorkItemType parentType) =>
+    private IEnumerable<CustomSelectOption<int>> ParentOptions(IReadOnlyList<WorkItemType> parentTypes) =>
     [
         new() { Value = 0, Label = L["No parent"] },
-        .. AllTasks.Where(t => t.Type == parentType && t.Id != EditingTask?.Id)
+        .. AllTasks.Where(t => parentTypes.Contains(t.Type) && t.Id != EditingTask?.Id)
             .OrderBy(t => t.Board.Name).ThenBy(t => t.Number)
-            .Select(t => new CustomSelectOption<int> { Value = t.Id, Label = $"{t.Key} · {t.Title}", SubLabel = L[StatusLabels.For(t.Status)] })
+            .Select(t => new CustomSelectOption<int> { Value = t.Id, Label = $"{t.Key} · {t.Title}", SubLabel = parentTypes.Count > 1 ? L[WorkItemLabels.For(t.Type)] : L[StatusLabels.For(t.Status)] })
     ];
 
     private string? ActivityValue(string kind, string? value) => kind switch
@@ -664,8 +664,14 @@
             _description = WorkItemTemplates.For(type);
             _editorKey++;
         }
-        if (type != _type) _parentId = 0;
+        if (type != _type)
+        {
+            _parentId = 0;
+            // A new item still on its starting list follows the type; anything else moves only if its list doesn't apply.
+            if (EditingTask is null && _status == BoardLists.StartFor(_type)) _status = BoardLists.StartFor(type);
+        }
         _type = type;
+        _status = BoardLists.Nearest(_status, type);
     }
 
     private string _title = string.Empty;
@@ -689,7 +695,7 @@
     private bool _canEdit = true;
     private bool _canManage = true;
 
-    private IEnumerable<CustomSelectOption<KanbanTaskStatus>> _statusOptions => Enum.GetValues<KanbanTaskStatus>()
+    private IEnumerable<CustomSelectOption<KanbanTaskStatus>> _statusOptions => BoardLists.For(_type)
         .Select(s => new CustomSelectOption<KanbanTaskStatus> { Value = s, Label = L[StatusLabels.For(s)] });
 
     private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions => Enum.GetValues<KanbanTaskPriority>()
@@ -735,7 +741,7 @@
             _description = EditingTask?.Description ?? WorkItemTemplates.For(_type);
             _assigneeId = EditingTask?.UserId ?? Users.FirstOrDefault()?.Id ?? 0;
             _estimatedDeliveryDate = EditingTask?.EstimatedDeliveryDate;
-            _status = EditingTask?.Status ?? KanbanTaskStatus.ToDo;
+            _status = EditingTask?.Status ?? BoardLists.StartFor(_type);
             _priority = EditingTask?.Priority ?? KanbanTaskPriority.Medium;
             _selectedDocumentIds = EditingTask?.Documents.Select(d => d.Id).ToHashSet() ?? [];
             
@@ -831,7 +837,7 @@
         task.IsPrivate = _isPrivate;
         task.Type = _type;
         task.BoardId = _boardId;
-        task.ParentId = StatusRollup.ParentTypeFor(_type) is null || _parentId == 0 ? null : _parentId;
+        task.ParentId = StatusRollup.ParentTypesFor(_type).Count == 0 || _parentId == 0 ? null : _parentId;
         task.Discipline = _type == WorkItemType.Technical && _discipline > 0 ? (Discipline)(_discipline - 1) : null;
         task.IsBug = _type == WorkItemType.Technical && _isBug;
         var sprintable = SprintRules.CanBeInSprint(_type, _hasChildren);
@@ -856,6 +862,8 @@
         KanbanTaskStatus.InProgress => "bg-amber-500/15 text-amber-400",
         KanbanTaskStatus.Review => "bg-purple-500/15 text-purple-400",
         KanbanTaskStatus.Done => "bg-emerald-500/15 text-emerald-400",
+        KanbanTaskStatus.Discovery => "bg-cyan-500/15 text-cyan-400",
+        KanbanTaskStatus.Testing => "bg-orange-500/15 text-orange-400",
         _ => "bg-blue-500/15 text-blue-400"
     };
 

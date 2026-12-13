@@ -5,8 +5,8 @@
 A lightweight, self-hosted Kanban board with a built-in document library, for small teams.
 Run it with one Docker command; your data stays on your server.
 
-- **Kanban board**: To Do / In Progress / Review / Done, drag and drop, priorities, due dates, assignees, labels and blockers
-- **Work hierarchy**: business requirements, product items and technical tasks, with parent status rolling up from children and a requirements progress view
+- **Kanban board**: Discovery / To Do / In Progress / Review / Testing / Done (each type only sees the lists it uses), drag and drop, priorities, due dates, assignees, labels and blockers
+- **Work hierarchy**: business requirements and support reports, product items and technical tasks, with parent status rolling up from children and a requirements progress view
 - **Multiple boards** with their own key prefix (`BX-42`) and optional sprints: backlog planning, story points, WIP limits, burndown report
 - **My work**: a home page with your items, due dates, mentions and what changed since your last visit
 - **GitLab / HamGit webhook** that moves items to Review and Done from merge requests

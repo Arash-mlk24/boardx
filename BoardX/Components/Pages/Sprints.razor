@@ -95,7 +95,7 @@
                     <span class="block text-xs text-slate-400">@L["Items by status"]</span>
                     <span class="block text-lg font-bold text-slate-100">@L["{0} of {1} items", DateHelper.Digits(tasks.Count(t => t.Status == KanbanTaskStatus.Done)), DateHelper.Digits(tasks.Count)]</span>
                     <span class="flex h-1.5 rounded-full overflow-hidden mt-1.5 bg-slate-800 gap-px" aria-hidden="true">
-                        @foreach (var st in Enum.GetValues<KanbanTaskStatus>())
+                        @foreach (var st in BoardLists.All)
                         {
                             var n = tasks.Count(t => t.Status == st);
                             if (n > 0)
@@ -404,6 +404,8 @@
         KanbanTaskStatus.InProgress => "bg-amber-500",
         KanbanTaskStatus.Review => "bg-purple-500",
         KanbanTaskStatus.Done => "bg-emerald-500",
+        KanbanTaskStatus.Discovery => "bg-cyan-500",
+        KanbanTaskStatus.Testing => "bg-orange-500",
         _ => "bg-blue-500"
     };
 

@@ -202,3 +202,16 @@ aside .nav-tip::before, aside .nav-tip::after { display: none; }
 /* Pages fill the space under the layout header (3.5rem), and above the bottom nav on phones. */
 .page-h { height: calc(100dvh - 7rem - env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { .page-h { height: calc(100dvh - 3.5rem); } }
+
+/* Sideways scrollers (list tabs, board columns): a slim themed bar, and no bar at all for chip rows. */
+.h-scroll { overflow-x: auto; }
+.h-scroll::-webkit-scrollbar { height: 6px; }
+.h-scroll::-webkit-scrollbar-track { background: rgb(var(--s800) / .6); border-radius: 999px; margin-inline: 12px; }
+.h-scroll::-webkit-scrollbar-thumb { background: rgb(var(--s600)); border-radius: 999px; }
+.h-scroll::-webkit-scrollbar-thumb:hover { background: rgb(var(--s500)); }
+@supports not selector(::-webkit-scrollbar) {
+    .h-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--s600)) transparent; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.fade-x { -webkit-mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
