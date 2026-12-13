@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 - Support report: a new top-level item type, like a business requirement, that can have product items under it.
 - Two new board lists: Discovery (business, support and product items) and Testing (product items and technical tasks). New business, support and product items start in Discovery.
