@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Support report: a new top-level item type, like a business requirement, that can have product items under it.
 - Two new board lists: Discovery (business, support and product items) and Testing (product items and technical tasks). New business, support and product items start in Discovery.
 - A type filter hides the board lists that type doesn't use, and dragging a card dims the lists it can't go to.
+- Support page (`/support`): a form for filing support reports with the standard sections (what happened, steps to reproduce, impact, who reported it), plus a searchable list of reports with their status and how many of their items are done. Open to everyone who can file reports; support agents get it in the phone bar too.
 - Roles and permissions: besides Admin and Member there are now Product manager, Developer and Support agent. Each role decides which item types a user can see, create, edit and delete, and which pages (Requirements, Sprints, Docs, Boards, Users, Settings) they can open. A Support agent sees and files support reports only. The Users page describes each role.
 
 ### Changed

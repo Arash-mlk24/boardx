@@ -107,4 +107,13 @@ public class RoleAccessTests
     [Fact]
     public void Describe_CoversEveryRole() =>
         Assert.All(Enum.GetValues<UserRole>(), r => Assert.False(string.IsNullOrWhiteSpace(RoleAccess.Describe(r))));
+
+    [Theory]
+    [InlineData(UserRole.Admin, true)]
+    [InlineData(UserRole.Member, true)]
+    [InlineData(UserRole.ProductManager, true)]
+    [InlineData(UserRole.SupportAgent, true)]
+    [InlineData(UserRole.Developer, false)]
+    public void SupportPage_IsForWhoeverCanFileReports(UserRole role, bool allowed) =>
+        Assert.Equal(allowed, RoleAccess.Can(role, Permission.CreateSupport));
 }
