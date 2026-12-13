@@ -20,9 +20,10 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Models/KanbanTask.cs` | Task entity (Id, Title, Description, Status, EstimatedDeliveryDate, UserId, Documents [many-to-many]) |
 | `Models/TaskShare.cs` | Per-user share of a private task (`TaskPermission` View/Edit). `KanbanTask.IsPrivate/OwnerId/Shares` plus `CanView/CanEdit/CanManage(userId)` hold the access rules |
 | `Models/Board.cs` | A board (Name, unique `KeyPrefix`, `NextNumber`, IsArchived). Items belong to one board; keys are `{KeyPrefix}-{Number}` |
-| `Models/WorkItemType.cs` | `WorkItemType` (Business → Product → Technical, top-down order matters) and `Discipline` |
+| `Models/WorkItemType.cs` | `WorkItemType` (Business and Support are top-level, Product sits under either, Technical under Product) and `Discipline` |
 | `Models/TaskActivity.cs` | Per-item activity log; `UserId` null = automatic (roll-up). `ActivityKinds` holds the kind constants |
-| `Helpers/StatusRollup.cs` | Pure roll-up rule (`Compute`) and parent/child type mapping — keep roll-up logic here so it stays unit-testable |
+| `Helpers/StatusRollup.cs` | Pure roll-up rule (`Compute`, works on list stages) and parent/child type mapping (`ParentTypesFor`, `ChildTypeFor`) — keep roll-up logic here so it stays unit-testable |
+| `Helpers/BoardLists.cs` | The board's six lists in display order (Discovery, To Do, In Progress, Review, Testing, Done), which types use each (`Supports`, `For`), each list's stage, the list a new item starts in and `Nearest` for items whose list doesn't apply to their type |
 | `Helpers/WorkItemLabels.cs` | Type/activity display text (also the translation keys) and the fixed per-type description templates |
 | `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards, and set per-column WIP limits (`Board.WipLimits`, e.g. `InProgress=3`) |
 | `Models/Sprint.cs` / `Helpers/SprintRules.cs` | Sprints (Planned/Active/Closed, points snapshot at close) and their pure rules: point scale, eligibility, default dates, WIP parsing |
@@ -33,7 +34,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Helpers/DueReminders.cs` + `Services/DueReminderService.cs` | Daily (after 08:00) due-date reminders per assignee through the active notifier strategies; opt-in in Settings |
 | `Components/Shared/Shortcuts.razor` + `wwwroot/shortcuts.js` | Keyboard shortcuts (c, /, g m/b/s/r/d, ?); the JS only reads keys |
 | `Components/Pages/Sprints.razor` + `Shared/PlanRow.razor` | `/sprints?board=`: active sprint, two-pane planning (backlog \| sprint), close flow, closed-sprint list |
-| `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done |
+| `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done, Discovery, Testing. New values are appended (stored by name); board order lives in `BoardLists.All`, never in enum order |
 | `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
 | `Models/Document.cs` | Uploaded file metadata (Id, Title, FileName, ContentType `text/markdown`\|`application/pdf`, Size, FolderId, Tasks [many-to-many]); bytes live in the separate `DocumentBlob` (1:1) so list queries never load file data. `DocumentTypes` holds the allowed types, 10 MB limit and content sniffing |
 | `Data/AppDbContext.cs` | EF Core context; seed data (blank `SystemSetting` row, "General" folder) in `OnModelCreating`; no users are seeded |
@@ -96,13 +97,20 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Document content is markdown, rendered via the `Markdig` NuGet package (`Markdig.Markdown.ToHtml(...)` wrapped in `MarkupString`) in `Docs.razor`'s Preview mode — pure C#, no JS, consistent with the project's no-JS-frameworks rule.
 
 ## Work hierarchy, roll-up and boards
-- Every `KanbanTask` has a `Type` and an optional `ParentId`; the parent must be exactly one level up (`StatusRollup.ParentTypeFor`). Business items never have a parent. A type can't change while the item has children.
+- Every `KanbanTask` has a `Type` and an optional `ParentId`; the parent must be one level up (`StatusRollup.ParentTypesFor`): Product under Business or Support, Technical under Product. Business and Support items never have a parent. A type can't change while the item has children.
 - Status roll-up is upward only: after any status, parent or delete change, `KanbanService.RollUpAsync` recalculates the parent with `StatusRollup.Compute` and walks up. It runs as the system (logged with a null user, `StatusSetByRollup = true`) and may update parents the actor can't edit. Moving a parent never moves its children.
-- Finished Business/Product parents go to Review, not Done: a person confirms. A manual status change clears `StatusSetByRollup`.
+- Support reports are top-level like Business, with Product items as children; they appear as roots on the Requirements page.
+- Finished Business/Support/Product parents go to Review, not Done: a person confirms. A manual status change clears `StatusSetByRollup`.
 - Parents and children may be on different boards. `GetTasksAsync(viewerId)` returns all boards; `Home.razor` filters by the `?board=` query. Private children are counted in progress but their titles stay hidden.
 - Mutating task methods return `TaskSaveResult` (error text is an English translation key) and write `TaskActivity` rows via `Log`.
 - New board numbers come from `Board.NextNumber`; moving an item to another board gives it a new number there.
 
+
+## Board lists per type
+- The lists are fixed in code (`BoardLists`), not configurable — configurable workflows stay out of scope. Discovery is used by Business, Support and Product items; Testing by Product and Technical; To Do, In Progress, Review and Done by all.
+- A type filter on the board hides the lists none of the chosen types use. With no filter all six show; while dragging, lists the card's type doesn't use are dimmed and refuse the drop. The service re-checks (`UpdateTaskOrdersAsync` skips such items, create/update map to `BoardLists.Nearest`).
+- New Business, Support and Product items start in Discovery, Technical tasks in To Do. Each list has a stage (not started, active, review, done) and roll-up works on stages, so Discovery counts like To Do and Testing like In Progress.
+- GitLab webhook moves still go to Review/Done by board order; Testing is not part of that flow yet.
 ## Sprints
 - Optional per board: a sprint has dates (default 14 days), a goal and a state; at most one Active per board. `SprintId` null = backlog.
 - Only Technical items, and Product items without children, go into a sprint (`SprintRules.CanBeInSprint`). Estimates are optional story points 1, 2, 3, 5, 8.

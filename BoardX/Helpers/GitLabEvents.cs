@@ -77,7 +77,7 @@ public static partial class GitLabEvents
             "opened" => KanbanTaskStatus.Review,
             _ => null
         };
-        return target is { } t && t > current ? t : null;
+        return target is { } t && BoardLists.IndexOf(t) > BoardLists.IndexOf(current) ? t : null;
     }
 
     private static string Str(JsonElement e, string name) =>

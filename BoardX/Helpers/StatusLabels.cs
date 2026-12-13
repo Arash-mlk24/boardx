@@ -11,6 +11,8 @@ public static class StatusLabels
         KanbanTaskStatus.InProgress => "In Progress",
         KanbanTaskStatus.Review => "Review",
         KanbanTaskStatus.Done => "Done",
+        KanbanTaskStatus.Discovery => "Discovery",
+        KanbanTaskStatus.Testing => "Testing",
         _ => status.ToString()
     };
 }

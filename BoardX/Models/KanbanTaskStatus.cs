@@ -5,5 +5,8 @@ public enum KanbanTaskStatus
     ToDo,
     InProgress,
     Review,
-    Done
+    Done,
+    // Appended, not inserted: values are stored by name, and board order lives in BoardLists.
+    Discovery,
+    Testing
 }

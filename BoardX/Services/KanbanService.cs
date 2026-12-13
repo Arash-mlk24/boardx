@@ -62,6 +62,8 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             var t = tasksToUpdate.FirstOrDefault(x => x.Id == orderedTaskIds[i]);
             if (t is null || !t.CanEdit(actorId)) continue;
 
+            if (!BoardLists.Supports(status, t.Type)) continue;
+
             if (t.Status != status)
             {
                 Log(db, t.Id, actorId, ActivityKinds.Status, t.Status.ToString(), status.ToString());
@@ -93,6 +95,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, null, actorId);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
+        task.Status = BoardLists.Nearest(task.Status, task.Type);
 
         if (documentIds.Count > 0)
         {
@@ -160,6 +163,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, existing.Id, actorId);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
+        task.Status = BoardLists.Nearest(task.Status, task.Type);
 
         var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == task.BoardId && !b.IsArchived);
         if (board is null) return TaskSaveResult.Fail("Board not found.");
@@ -320,12 +324,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (parentId is not { } id) return null;
         if (id == selfId) return "An item cannot be its own parent.";
 
-        var expected = StatusRollup.ParentTypeFor(type);
-        if (expected is null) return "Business requirements cannot have a parent.";
+        var expected = StatusRollup.ParentTypesFor(type);
+        if (expected.Count == 0) return "Business requirements and support reports cannot have a parent.";
 
         var parent = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == id);
         if (parent is null || !parent.CanView(actorId)) return "Parent not found.";
-        if (parent.Type != expected) return "The parent must be one level up (Business → Product → Technical).";
+        if (!expected.Contains(parent.Type)) return "The parent must be one level up (Business or Support → Product → Technical).";
         return null;
     }
 

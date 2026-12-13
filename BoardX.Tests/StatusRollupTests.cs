@@ -55,12 +55,47 @@ public class StatusRollupTests
     public void SameStatus_ReturnsNull() =>
         Assert.Null(Compute(WorkItemType.Product, InProgress, InProgress, ToDo));
 
+    [Fact]
+    public void TopLevelTypes_HaveNoParent()
+    {
+        Assert.Empty(StatusRollup.ParentTypesFor(WorkItemType.Business));
+        Assert.Empty(StatusRollup.ParentTypesFor(WorkItemType.Support));
+    }
+
+    [Fact]
+    public void ProductItems_CanSitUnderBusinessOrSupport() =>
+        Assert.Equal([WorkItemType.Business, WorkItemType.Support], StatusRollup.ParentTypesFor(WorkItemType.Product));
+
+    [Fact]
+    public void TechnicalTasks_SitUnderProduct() =>
+        Assert.Equal([WorkItemType.Product], StatusRollup.ParentTypesFor(WorkItemType.Technical));
+
     [Theory]
-    [InlineData(WorkItemType.Business, null)]
-    [InlineData(WorkItemType.Product, WorkItemType.Business)]
-    [InlineData(WorkItemType.Technical, WorkItemType.Product)]
-    public void ParentType_IsOneLevelUp(WorkItemType type, WorkItemType? expected) =>
-        Assert.Equal(expected, StatusRollup.ParentTypeFor(type));
+    [InlineData(WorkItemType.Business, WorkItemType.Product)]
+    [InlineData(WorkItemType.Support, WorkItemType.Product)]
+    [InlineData(WorkItemType.Product, WorkItemType.Technical)]
+    public void ChildType_IsOneLevelDown(WorkItemType type, WorkItemType expected) =>
+        Assert.Equal(expected, StatusRollup.ChildTypeFor(type));
+
+    [Fact]
+    public void SupportReport_StopsAtReviewLikeBusiness() =>
+        Assert.Equal(Review, Compute(WorkItemType.Support, InProgress, Done, Done));
+
+    [Fact]
+    public void ChildInDiscoveryCountsAsNotStarted() =>
+        Assert.Null(Compute(WorkItemType.Business, Discovery, Discovery, ToDo));
+
+    [Fact]
+    public void ChildInTesting_KeepsParentInProgress() =>
+        Assert.Equal(InProgress, Compute(WorkItemType.Product, ToDo, Testing, Done));
+
+    [Fact]
+    public void ParentInTesting_IsNotPulledBack() =>
+        Assert.Null(Compute(WorkItemType.Product, Testing, Done, Done));
+
+    [Fact]
+    public void FinishedParent_ReopensWhenEveryChildIsBackInDiscovery() =>
+        Assert.Equal(InProgress, Compute(WorkItemType.Business, Review, Discovery));
 
     [Fact]
     public void UncheckedCriteria_IgnoresEmptyTemplateLine()

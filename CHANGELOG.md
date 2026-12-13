@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Support report: a new top-level item type, like a business requirement, that can have product items under it.
+- Two new board lists: Discovery (business, support and product items) and Testing (product items and technical tasks). New business, support and product items start in Discovery.
+- A type filter hides the board lists that type doesn't use, and dragging a card dims the lists it can't go to.
+
+### Changed
+- The board scrolls sideways when there are more lists than fit, with a slim themed scrollbar. On phones the header is two tidy rows, the quick filters scroll in one line, the list tabs scroll with the selected one brought into view, and Filters opens as a bottom sheet.
+- Moving an item to a type that doesn't use its current list moves it to the closest one.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

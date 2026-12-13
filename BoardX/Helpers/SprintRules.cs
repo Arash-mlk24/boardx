@@ -51,7 +51,7 @@ public static class SprintRules
     }
 
     public static string FormatWipLimits(IReadOnlyDictionary<KanbanTaskStatus, int> limits) =>
-        string.Join(';', limits.Where(x => x.Value > 0).OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Value}"));
+        string.Join(';', limits.Where(x => x.Value > 0).OrderBy(x => BoardLists.IndexOf(x.Key)).Select(x => $"{x.Key}={x.Value}"));
 
     public static List<int> ParseIds(string? text) =>
         (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
