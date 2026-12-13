@@ -20,7 +20,7 @@
             @{
                 var name = context.User.FindFirst("DisplayName")?.Value ?? context.User.Identity?.Name ?? "";
                 var username = context.User.Identity?.Name ?? "";
-                var role = context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Member";
+                var role = RoleAccess.Label(RoleAccess.RoleOf(context.User));
                 var initial = (name.FirstOrDefault() == default ? 'U' : name.First()).ToString().ToUpper();
                 var theme = Localization.UserPreferences.NormalizeTheme(context.User.FindFirst("Theme")?.Value);
                 var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == Localization.AppCultures.Persian ? Localization.AppCultures.Persian : Localization.AppCultures.English;

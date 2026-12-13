@@ -34,6 +34,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Helpers/DueReminders.cs` + `Services/DueReminderService.cs` | Daily (after 08:00) due-date reminders per assignee through the active notifier strategies; opt-in in Settings |
 | `Components/Shared/Shortcuts.razor` + `wwwroot/shortcuts.js` | Keyboard shortcuts (c, /, g m/b/s/r/d, ?); the JS only reads keys |
 | `Components/Pages/Sprints.razor` + `Shared/PlanRow.razor` | `/sprints?board=`: active sprint, two-pane planning (backlog \| sprint), close flow, closed-sprint list |
+| `Helpers/RoleAccess.cs` / `Models/UserRole.cs` | The fixed role table: `Permission` (per type View/Create/Edit/Delete plus ViewRequirements, ViewSprints, ManageSprints, ManageDocs, ManageBoards, ManageUsers, ManageSettings), built per role from another role with inclusions and exclusions. `RoleAccess.Can`, `TypesFor`, `RoleOf(claims)` |
 | `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done, Discovery, Testing. New values are appended (stored by name); board order lives in `BoardLists.All`, never in enum order |
 | `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
 | `Models/Document.cs` | Uploaded file metadata (Id, Title, FileName, ContentType `text/markdown`\|`application/pdf`, Size, FolderId, Tasks [many-to-many]); bytes live in the separate `DocumentBlob` (1:1) so list queries never load file data. `DocumentTypes` holds the allowed types, 10 MB limit and content sniffing |
@@ -70,7 +71,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Schema is managed with EF migrations (`Migrations/`), applied on startup. Data-preserving SQL goes inside the migration (see `DocumentFiles`, which converted old written docs into `.md` files).
 
 ## Authentication
-- Simple ASP.NET Core **cookie authentication** — not full ASP.NET Core Identity. No registration UI, no roles.
+- Simple ASP.NET Core **cookie authentication** — not full ASP.NET Core Identity. No registration UI. Roles are fixed in code (see "Roles and permissions").
 - No users are seeded. The first admin is created at startup from env vars (`BOARDX_ADMIN_*`, Phase 4) and flagged `User.IsBootstrapAdmin`, which cannot be deleted or demoted.
 - `Components/Pages/Login.razor` is deliberately **static SSR** (no `@rendermode`) — it must not be interactive, because its plain `<form method="post" action="Account/Login">` needs a real HTTP POST/redirect to let `HttpContext.SignInAsync` write the auth cookie before any Blazor circuit exists.
 - `Program.cs` defines `POST /Account/Login` (verifies via `PasswordHasher<User>.VerifyHashedPassword`, issues a cookie with `NameIdentifier`/`Name`/`DisplayName` claims) and `POST /Account/Logout` (`SignOutAsync`). Both use `.DisableAntiforgery()` — kept deliberately simple for this internal, lightweight tool rather than wiring Blazor's antiforgery token flow into hand-rolled minimal API endpoints.
@@ -105,6 +106,14 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Mutating task methods return `TaskSaveResult` (error text is an English translation key) and write `TaskActivity` rows via `Log`.
 - New board numbers come from `Board.NextNumber`; moving an item to another board gives it a new number there.
 
+
+## Roles and permissions
+- One role per user (`User.Role`, stored as a number; new roles are appended): Admin, Member, ProductManager, Developer, SupportAgent. The table lives in `RoleAccess` and is fixed in code. Roles are derived from one another with inclusions and exclusions, so a change is one line there plus a test in `RoleAccessTests`.
+- Member keeps what everyone could do before roles existed. Developer sees every type, builds technical tasks and works on product items, but doesn't plan sprints or touch business/support items. Support agent sees, files and edits support reports only (no requirements, sprints, or children of a report). Product manager is a member plus Docs.
+- Two layers must both allow an action on an item: the private-task sharing rules (`CanView/CanEdit/CanManage(userId)`) and the role (`CanView/CanEdit/CanDelete(userId, role)` on `KanbanTask`). Always use the role overloads.
+- The service never trusts the UI: `KanbanService` reads the actor's role from the database (`RoleOfAsync`), filters `GetTasksAsync`, My work, comments, activity and sprint report by viewable types, and refuses create/edit/delete/move and sprint management the role lacks. Sprint-management methods take `actorId`.
+- Pages are gated with `[Authorize(Policy = nameof(Permission.X))]` (one policy is registered per `Permission`); nav links use `<AuthorizeView Policy="@nameof(Permission.X)">`. Don't use `Roles="Admin"`. A signed-in user without access is sent to `/` by `RedirectToLogin`.
+- The cookie's role claim is refreshed from the database on every request (`OnValidatePrincipal`), so a role change applies at once and a deleted user's session ends.
 
 ## Board lists per type
 - The lists are fixed in code (`BoardLists`), not configurable — configurable workflows stay out of scope. Discovery is used by Business, Support and Product items; Testing by Product and Technical; To Do, In Progress, Review and Done by all.
@@ -171,4 +180,4 @@ Dev env vars (admin `admin` / `admin12345`) come from `Properties/launchSettings
 ## Out of scope (do not add without discussion)
 - Full ASP.NET Core Identity (registration, roles, password reset) — the simple cookie-auth pattern above covers current needs
 - JS-based drag-and-drop libraries
-- Per-board permissions, custom fields and configurable workflows (boards are open to everyone)
+- Per-board permissions, admin-editable roles and permission matrices, several roles per user, custom fields and configurable workflows (boards are open to everyone)

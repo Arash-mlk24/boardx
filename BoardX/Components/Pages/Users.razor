@@ -1,5 +1,5 @@
 @page "/users"
-@attribute [Authorize(Roles = "Admin")]
+@attribute [Authorize(Policy = nameof(Permission.ManageUsers))]
 @inject KanbanService KanbanService
 @inject NavigationManager NavigationManager
 
@@ -27,7 +27,7 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <span class="text-sm font-semibold text-slate-200 truncate">@user.Name</span>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase @(user.Role == UserRole.Admin ? "bg-indigo-500/20 text-indigo-400" : "bg-slate-800 text-slate-400")">@L[user.Role.ToString()]</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase @(user.Role == UserRole.Admin ? "bg-indigo-500/20 text-indigo-400" : "bg-slate-800 text-slate-400")">@L[RoleAccess.Label(user.Role)]</span>
                         </div>
                         <p class="text-xs text-slate-400 truncate">@user.Username</p>
                         @if (!string.IsNullOrEmpty(user.Email))
@@ -66,7 +66,7 @@
                             <td class="px-3 py-2 md:px-4 md:py-2.5 text-slate-400">@user.Email</td>
                             <td class="px-3 py-2 md:px-4 md:py-2.5">
                                 <span class="px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider @(user.Role == UserRole.Admin ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30" : "bg-slate-800 text-slate-400 border border-slate-700")">
-                                    @L[user.Role.ToString()]
+                                    @L[RoleAccess.Label(user.Role)]
                                 </span>
                             </td>
                             <td class="px-3 py-2 md:px-4 md:py-2.5 flex justify-end gap-2">
@@ -127,6 +127,7 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">@L["Role"]</label>
                     <CustomSelect TValue="UserRole" @bind-Value="_role" Options="_roleOptions" Disabled="@(_editingUser != null && _editingUser.IsBootstrapAdmin)" />
+                    <p class="text-xs text-slate-500 mt-1.5">@L[RoleAccess.Describe(_role)]</p>
                 </div>
 
                 @if (!string.IsNullOrEmpty(_error))
@@ -161,8 +162,10 @@
     private UserRole _role = UserRole.Member;
     private string? _error;
 
-    private IEnumerable<CustomSelectOption<UserRole>> _roleOptions => Enum.GetValues<UserRole>()
-        .Select(r => new CustomSelectOption<UserRole> { Value = r, Label = L[r.ToString()] });
+    private static readonly UserRole[] RoleOrder = [UserRole.Admin, UserRole.Member, UserRole.ProductManager, UserRole.Developer, UserRole.SupportAgent];
+
+    private IEnumerable<CustomSelectOption<UserRole>> _roleOptions => RoleOrder
+        .Select(r => new CustomSelectOption<UserRole> { Value = r, Label = L[RoleAccess.Label(r)] });
 
     protected override async Task OnInitializedAsync()
     {

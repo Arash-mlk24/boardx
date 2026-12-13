@@ -1,5 +1,5 @@
 @page "/requirements"
-@attribute [Authorize]
+@attribute [Authorize(Policy = nameof(Permission.ViewRequirements))]
 @inject KanbanService KanbanService
 @inject AuthenticationStateProvider AuthStateProvider
 

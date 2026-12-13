@@ -1,5 +1,5 @@
 @page "/sprints"
-@attribute [Authorize]
+@attribute [Authorize(Policy = nameof(Permission.ViewSprints))]
 @inject KanbanService KanbanService
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Nav
@@ -16,11 +16,14 @@
         <div class="w-48 relative z-30">
             <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
         </div>
+        @if (_canManage)
+        {
         <button type="button" @onclick="NewSprintAsync"
                 class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3.5 py-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
             @L["New sprint"]
         </button>
+        }
     </header>
 
     @if (_error is not null)
@@ -44,7 +47,10 @@
                 <li><b class="text-slate-200">2.</b> @L["Move items in from the backlog"]</li>
                 <li><b class="text-slate-200">3.</b> @L["Start it, then close it at the end"]</li>
             </ol>
+            @if (_canManage)
+            {
             <button type="button" @onclick="NewSprintAsync" class="mt-5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-2">@L["Create the first sprint"]</button>
+            }
         </section>
     }
 
@@ -76,8 +82,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <a href="@($"board?board={_boardId}&sprint=active")" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5">@L["Open on the board"]</a>
                     <a href="@($"sprints/{active.Id}/report")" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1.5">@L["Report"]</a>
+                    @if (_canManage)
+                    {
                     <button type="button" @onclick="() => Edit(active)" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1.5">@L["Edit"]</button>
                     <button type="button" @onclick="OpenClose" class="text-sm font-semibold text-slate-100 bg-slate-700 hover:bg-slate-600 rounded-lg px-3 py-1.5">@L["Close sprint"]</button>
+                    }
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-slate-800 border-t border-slate-800">
@@ -130,8 +139,11 @@
                     <span class="block text-[11px] text-slate-500">@L["{0} points", DateHelper.Digits(pts)]</span>
                 </button>
             }
+            @if (_canManage)
+            {
             <button type="button" @onclick="NewSprintAsync"
                     class="shrink-0 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500 hover:text-indigo-300 text-slate-400 text-sm font-medium px-4 min-w-[8rem]">+ @L["New sprint"]</button>
+            }
         </nav>
     }
 
@@ -158,7 +170,7 @@
             <ul class="flex-1 divide-y divide-slate-800/70">
                 @foreach (var t in backlog)
                 {
-                    <li><PlanRow Task="t" Direction="1" CanMove="@(_planSprint is not null && t.CanEdit(_userId))" CanEdit="@t.CanEdit(_userId)" OnChanged="ReloadAsync"
+                    <li><PlanRow Task="t" Direction="1" CanMove="@(_canManage && _planSprint is not null && t.CanEdit(_userId, _role))" CanEdit="@t.CanEdit(_userId, _role)" OnChanged="ReloadAsync"
                                  OnMove="() => MoveAsync(t, _planSprint?.Id)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                 }
                 @if (backlog.Count == 0)
@@ -179,10 +191,13 @@
                         <h2 class="text-sm font-semibold text-white me-auto">@plan.Name</h2>
                         @if (plan.State == SprintState.Planned)
                         {
+                            @if (_canManage)
+                            {
                             <button type="button" @onclick="() => Edit(plan)" class="text-xs text-slate-400 hover:text-slate-100 px-1.5 py-1">@L["Edit"]</button>
                             <button type="button" @onclick="() => _deleting = plan" class="text-xs text-slate-400 hover:text-red-400 px-1.5 py-1">@L["Delete"]</button>
                             <button type="button" @onclick="() => StartSprintAsync(plan)" disabled="@(_active is not null)" title="@(_active is not null ? L["Close the active sprint before starting another."] : "")"
                                     class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-onaccent text-xs font-semibold rounded-lg px-3 py-1.5">@L["Start sprint"]</button>
+                            }
                         }
                     </div>
                     <div class="mt-2">
@@ -212,7 +227,7 @@
                 <ul class="flex-1 divide-y divide-slate-800/70">
                     @foreach (var t in planned)
                     {
-                        <li><PlanRow Task="t" Direction="-1" CanMove="@t.CanEdit(_userId)" CanEdit="@t.CanEdit(_userId)" OnChanged="ReloadAsync"
+                        <li><PlanRow Task="t" Direction="-1" CanMove="@(_canManage && t.CanEdit(_userId, _role))" CanEdit="@t.CanEdit(_userId, _role)" OnChanged="ReloadAsync"
                                      OnMove="() => MoveAsync(t, null)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                     }
                     @if (planned.Count == 0)
@@ -229,7 +244,10 @@
                 <div class="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center">
                     <p class="text-sm font-medium text-slate-200">@L["No sprint planned"]</p>
                     <p class="text-xs text-slate-500 mt-1">@L["Create the next sprint to start moving items into it."]</p>
+                    @if (_canManage)
+                    {
                     <button type="button" @onclick="NewSprintAsync" class="mt-3 text-sm font-semibold text-indigo-400 hover:text-indigo-300">+ @L["New sprint"]</button>
+                    }
                 </div>
             }
         </div>
@@ -363,6 +381,8 @@
     [SupplyParameterFromQuery(Name = "board")] public int? BoardQuery { get; set; }
 
     private int _userId;
+    private UserRole _role;
+    private bool _canManage => RoleAccess.Can(_role, Permission.ManageSprints);
     private int _boardId;
     private List<Board> _boards = [];
     private List<Sprint> _sprints = [];
@@ -426,6 +446,7 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _role = RoleAccess.RoleOf(auth.User);
         _boards = await KanbanService.GetBoardsAsync();
     }
 
@@ -476,7 +497,7 @@
         if (_editStart is null || _editEnd is null) { _error = L["Pick a start and end date."]; return; }
         _editing.StartDate = _editStart.Value;
         _editing.EndDate = _editEnd.Value;
-        var result = await KanbanService.SaveSprintAsync(_editing);
+        var result = await KanbanService.SaveSprintAsync(_editing, _userId);
         if (!result.Success) { _error = L[result.Error!]; return; }
         _error = null;
         _editing = null;
@@ -500,14 +521,14 @@
 
     private async Task StartSprintAsync(Sprint sprint)
     {
-        var result = await KanbanService.StartSprintAsync(sprint.Id);
+        var result = await KanbanService.StartSprintAsync(sprint.Id, _userId);
         _error = result.Success ? null : L[result.Error!];
         await ReloadAsync();
     }
 
     private async Task DeleteSprintAsync(Sprint sprint)
     {
-        var result = await KanbanService.DeleteSprintAsync(sprint.Id);
+        var result = await KanbanService.DeleteSprintAsync(sprint.Id, _userId);
         _error = result.Success ? null : L[result.Error!];
         _planSprint = null;
         await ReloadAsync();

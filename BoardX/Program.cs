@@ -2,6 +2,7 @@ using System.Security.Claims;
 using BoardX.Components;
 using BoardX.Configuration;
 using BoardX.Data;
+using BoardX.Helpers;
 using BoardX.Localization;
 using BoardX.Models;
 using BoardX.Services;
@@ -67,10 +68,42 @@ builder.Services.AddHostedService<DueReminderService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.LoginPath = "/login";
-    options.AccessDeniedPath = "/login";
+    options.AccessDeniedPath = "/";
+
+    // The role lives in the cookie, so an admin changing it would only apply after the next sign-in.
+    // Re-read it from the database on every request instead, and drop sessions of deleted users.
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (!int.TryParse(context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId)) return;
+
+        var dbFactory = context.HttpContext.RequestServices.GetRequiredService<IDbContextFactory<AppDbContext>>();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var role = await db.Users.Where(u => u.Id == userId).Select(u => (UserRole?)u.Role).FirstOrDefaultAsync();
+        if (role is null)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync();
+            return;
+        }
+
+        if (context.Principal!.FindFirst(ClaimTypes.Role)?.Value == role.ToString()) return;
+
+        var identity = new ClaimsIdentity(context.Principal.Claims.Where(c => c.Type != ClaimTypes.Role), context.Principal.Identity!.AuthenticationType);
+        identity.AddClaim(new Claim(ClaimTypes.Role, role.ToString()!));
+        context.ReplacePrincipal(new ClaimsPrincipal(identity));
+        context.ShouldRenew = true;
+    };
 });
 
-builder.Services.AddAuthorization();
+// One policy per permission, named after it: [Authorize(Policy = nameof(Permission.ManageBoards))].
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var permission in Enum.GetValues<Permission>())
+    {
+        options.AddPolicy(permission.ToString(), policy =>
+            policy.RequireAssertion(context => RoleAccess.Can(RoleAccess.RoleOf(context.User), permission)));
+    }
+});
 
 builder.Services.AddCascadingAuthenticationState();
 
