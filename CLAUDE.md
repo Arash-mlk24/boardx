@@ -19,6 +19,12 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Models/User.cs` | User entity (Id, Name, Username, PasswordHash) |
 | `Models/KanbanTask.cs` | Task entity (Id, Title, Description, Status, EstimatedDeliveryDate, UserId, Documents [many-to-many]) |
 | `Models/TaskShare.cs` | Per-user share of a private task (`TaskPermission` View/Edit). `KanbanTask.IsPrivate/OwnerId/Shares` plus `CanView/CanEdit/CanManage(userId)` hold the access rules |
+| `Models/Board.cs` | A board (Name, unique `KeyPrefix`, `NextNumber`, IsArchived). Items belong to one board; keys are `{KeyPrefix}-{Number}` |
+| `Models/WorkItemType.cs` | `WorkItemType` (Business → Product → Technical, top-down order matters) and `Discipline` |
+| `Models/TaskActivity.cs` | Per-item activity log; `UserId` null = automatic (roll-up). `ActivityKinds` holds the kind constants |
+| `Helpers/StatusRollup.cs` | Pure roll-up rule (`Compute`) and parent/child type mapping — keep roll-up logic here so it stays unit-testable |
+| `Helpers/WorkItemLabels.cs` | Type/activity display text (also the translation keys) and the fixed per-type description templates |
+| `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards |
 | `Models/KanbanTaskStatus.cs` | Enum: ToDo, InProgress, Review, Done |
 | `Models/DocFolder.cs` | One-layer folder for Docs tab (Id, Name, Documents) |
 | `Models/Document.cs` | Uploaded file metadata (Id, Title, FileName, ContentType `text/markdown`\|`application/pdf`, Size, FolderId, Tasks [many-to-many]); bytes live in the separate `DocumentBlob` (1:1) so list queries never load file data. `DocumentTypes` holds the allowed types, 10 MB limit and content sniffing |
@@ -77,6 +83,14 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - `KanbanTask.Documents` / `Document.Tasks` is an EF Core implicit many-to-many (no explicit join entity) — a task can link to any number of documents and vice versa. Because `ExecuteUpdateAsync`'s bulk SQL can't manage navigation collections, `KanbanService.CreateTaskAsync`/`UpdateTaskAsync` use a tracked-entity load + `SaveChangesAsync` pattern instead (unlike `UpdateTaskStatusAsync`, which still uses the bulk `ExecuteUpdateAsync` pattern since it only touches a scalar column).
 - Document content is markdown, rendered via the `Markdig` NuGet package (`Markdig.Markdown.ToHtml(...)` wrapped in `MarkupString`) in `Docs.razor`'s Preview mode — pure C#, no JS, consistent with the project's no-JS-frameworks rule.
 
+## Work hierarchy, roll-up and boards
+- Every `KanbanTask` has a `Type` and an optional `ParentId`; the parent must be exactly one level up (`StatusRollup.ParentTypeFor`). Business items never have a parent. A type can't change while the item has children.
+- Status roll-up is upward only: after any status, parent or delete change, `KanbanService.RollUpAsync` recalculates the parent with `StatusRollup.Compute` and walks up. It runs as the system (logged with a null user, `StatusSetByRollup = true`) and may update parents the actor can't edit. Moving a parent never moves its children.
+- Finished Business/Product parents go to Review, not Done: a person confirms. A manual status change clears `StatusSetByRollup`.
+- Parents and children may be on different boards. `GetTasksAsync(viewerId)` returns all boards; `Home.razor` filters by the `?board=` query. Private children are counted in progress but their titles stay hidden.
+- Mutating task methods return `TaskSaveResult` (error text is an English translation key) and write `TaskActivity` rows via `Log`.
+- New board numbers come from `Board.NextNumber`; moving an item to another board gives it a new number there.
+
 ## Drag-and-drop pattern (Home.razor)
 Three state fields drive the board:
 - `_draggingTaskId` (int?) — set by `@ondragstart` on a card, cleared by `@ondragend` / after drop.
@@ -120,4 +134,4 @@ Dev env vars (admin `admin` / `admin12345`) come from `Properties/launchSettings
 ## Out of scope (do not add without discussion)
 - Full ASP.NET Core Identity (registration, roles, password reset) — the simple cookie-auth pattern above covers current needs
 - JS-based drag-and-drop libraries
-- Multiple projects / boards
+- Per-board permissions, custom fields and configurable workflows (boards are open to everyone)

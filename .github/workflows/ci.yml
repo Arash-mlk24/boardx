@@ -35,6 +35,9 @@ jobs:
       - name: Build
         run: dotnet build BoardX.sln --no-restore -c Release
 
+      - name: Test
+        run: dotnet test BoardX.sln --no-build -c Release
+
       - name: Publish includes Blazor's framework script
         run: |
           dotnet --version
