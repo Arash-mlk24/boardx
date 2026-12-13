@@ -1,5 +1,5 @@
 @page "/sprints/{SprintId:int}/report"
-@attribute [Authorize]
+@attribute [Authorize(Policy = nameof(Permission.ViewSprints))]
 @inject KanbanService KanbanService
 @inject AuthenticationStateProvider AuthStateProvider
 

@@ -5,7 +5,7 @@
 @using BoardX.Components.Shared
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
-@attribute [Authorize(Roles = "Admin")]
+@attribute [Authorize(Policy = nameof(Permission.ManageSettings))]
 @inject IDbContextFactory<AppDbContext> DbFactory
 @inject EncryptionService EncryptionService
 @inject NavigationManager NavigationManager

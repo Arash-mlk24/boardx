@@ -1,5 +1,5 @@
 @page "/docs"
-@attribute [Authorize(Roles = "Admin")]
+@attribute [Authorize(Policy = nameof(Permission.ManageDocs))]
 @inject DocsService DocsService
 
 <PageTitle>@L["Docs"] - @AppOptions.OrganizationName</PageTitle>

@@ -16,10 +16,12 @@
             <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
         </div>
         <div class="hidden lg:flex order-2 items-center gap-3 me-auto">
-            <AuthorizeView Roles="Admin">
+            <AuthorizeView Policy="@nameof(Permission.ManageBoards)">
                 <a href="boards" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Manage boards"]</a>
             </AuthorizeView>
-            <a href="@($"sprints?board={_boardId}")" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Plan sprints"]</a>
+            <AuthorizeView Policy="@nameof(Permission.ViewSprints)">
+                <a href="@($"sprints?board={_boardId}")" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Plan sprints"]</a>
+            </AuthorizeView>
         </div>
 
         <div class="order-3 w-full md:w-56 md:ms-auto lg:ms-0 relative">
@@ -82,11 +84,14 @@
                 }
             </div>
 
+        @if (CanCreateAny)
+        {
         <button type="button" @onclick="OpenAddTaskModal"
                     class="hidden md:inline-flex order-5 items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-3 py-1.5 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
                 @L["Add Task"]
             </button>
+        }
     </header>
 
     <!-- Quick filters and what is currently applied -->
@@ -139,10 +144,13 @@
     </div>
 
     <!-- FAB (mobile) -->
+    @if (CanCreateAny)
+    {
     <button type="button" @onclick="OpenAddTaskModal" aria-label="@L["Add Task"]"
             class="md:hidden fixed end-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-onaccent shadow-lg shadow-black/40 flex items-center justify-center">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
     </button>
+    }
 
     <!-- ── Board ──────────────────────────────────────────────────────── -->
     @if (_loading)
@@ -200,7 +208,7 @@
 
                             <div class="group relative bg-slate-800/80 rounded-lg p-2.5 border @(isTargetTask ? "border-indigo-500" : overdue ? "border-red-500/40" : "border-slate-700/50 hover:border-slate-600")
                                         cursor-pointer md:cursor-grab select-none transition-colors @(fading ? "opacity-40" : "")"
-                                 draggable="@(task.CanEdit(_currentUserId) ? "true" : "false")"
+                                 draggable="@(task.CanEdit(_currentUserId, _role) ? "true" : "false")"
                                  @onclick="() => OpenEditTaskModal(task)"
                                  @ondragstart="() => _draggedTask = task"
                                  @ondragenter="() => { _dragOverTask = task; _dragOverStatus = status; }"
@@ -240,7 +248,7 @@
                                     {
                                         <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                                     }
-                                    @if (task.CanManage(_currentUserId))
+                                    @if (task.CanDelete(_currentUserId, _role))
                                     {
                                     <button type="button" title="@L["Delete task"]" aria-label="@L["Delete task"]"
                                             @onclick="() => OpenDeleteConfirm(task)" @onclick:stopPropagation="true"
@@ -321,12 +329,12 @@
                                         <span class="text-xs font-medium text-slate-300 truncate">@task.User.Name</span>
                                     </div>
                                     <div class="md:hidden flex items-center gap-1">
-                                        <button type="button" aria-label="@L["Move to previous status"]" disabled="@(status == BoardLists.For(task.Type)[0] || !task.CanEdit(_currentUserId))"
+                                        <button type="button" aria-label="@L["Move to previous status"]" disabled="@(status == BoardLists.For(task.Type)[0] || !task.CanEdit(_currentUserId, _role))"
                                                 @onclick="() => MoveAsync(task, -1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
                                             <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                                         </button>
-                                        <button type="button" aria-label="@L["Move to next status"]" disabled="@(status == BoardLists.For(task.Type)[^1] || !task.CanEdit(_currentUserId))"
+                                        <button type="button" aria-label="@L["Move to next status"]" disabled="@(status == BoardLists.For(task.Type)[^1] || !task.CanEdit(_currentUserId, _role))"
                                                 @onclick="() => MoveAsync(task, 1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
                                             <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
@@ -417,7 +425,7 @@
     private string LaneOf(KanbanTask t) => _groupBy switch
     {
         1 => t.User?.Name ?? "",
-        2 => t.Parent is { } p ? (p.CanView(_currentUserId) ? $"{p.Key} · {p.Title}" : p.Key) : L["No parent"],
+        2 => t.Parent is { } p ? (p.CanView(_currentUserId, _role) ? $"{p.Key} · {p.Title}" : p.Key) : L["No parent"],
         3 => L[t.Priority.ToString()],
         _ => ""
     };
@@ -507,13 +515,16 @@
     private List<int>        _defaultAssociatedUserIds = [];
     private int              _filterUserId;
     private int              _currentUserId;
+    private UserRole         _role;
+    private bool CanCreateAny => RoleAccess.TypesFor(_role, ItemAction.Create).Count > 0;
+    private IReadOnlyList<WorkItemType> ViewableTypes => RoleAccess.TypesFor(_role, ItemAction.View);
     private int              _filterPriority;
     private string           _search = string.Empty;
     private KanbanTaskStatus _activeTab = KanbanTaskStatus.ToDo;
 
     // A type filter hides the lists none of the chosen types use.
     private IReadOnlyList<KanbanTaskStatus> VisibleLists =>
-        _filterType == 0 ? BoardLists.All : BoardLists.For((WorkItemType)(_filterType - 1));
+        _filterType == 0 ? BoardLists.For(ViewableTypes) : BoardLists.For((WorkItemType)(_filterType - 1));
     private KanbanTaskStatus ActiveTab => VisibleLists.Contains(_activeTab) ? _activeTab : VisibleLists[0];
 
     private IJSObjectReference? _tabs;
@@ -554,7 +565,7 @@
     private IEnumerable<CustomSelectOption<int>> _typeFilterOptions =>
     [
         new() { Value = 0, Label = L["All types"] },
-        .. Enum.GetValues<WorkItemType>().Select(t => new CustomSelectOption<int> { Value = (int)t + 1, Label = L[WorkItemLabels.For(t)] })
+        .. ViewableTypes.Select(t => new CustomSelectOption<int> { Value = (int)t + 1, Label = L[WorkItemLabels.For(t)] })
     ];
 
     private IEnumerable<KanbanTask> FilteredTasks =>
@@ -590,6 +601,7 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _currentUserId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _role = RoleAccess.RoleOf(auth.User);
 
         (_users, _allTasks, _allDocuments, _boards) = (await KanbanService.GetUsersAsync(),
                                             await KanbanService.GetTasksAsync(_currentUserId),
@@ -652,7 +664,7 @@
     {
         if (_draggedTask is null) return;
 
-        if (!_draggedTask.CanEdit(_currentUserId))
+        if (!_draggedTask.CanEdit(_currentUserId, _role))
         {
             ClearDragState();
             return;
@@ -719,6 +731,7 @@
 
     private void OpenAddTaskModal()
     {
+        if (!CanCreateAny) return;
         _editingTask = null;
         _newItemParent = null;
         _saveError = null;

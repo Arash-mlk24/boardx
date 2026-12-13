@@ -1,3 +1,5 @@
+using BoardX.Helpers;
+
 namespace BoardX.Models;
 
 public class KanbanTask
@@ -27,6 +29,13 @@ public class KanbanTask
         !IsPrivate || OwnerId == userId || Shares.Any(s => s.UserId == userId && s.Permission == TaskPermission.Edit);
 
     public bool CanManage(int userId) => !IsPrivate || OwnerId == userId;
+
+    // Role-aware checks: the item's sharing rules and what the user's role allows for this type must both hold.
+    public bool CanView(int userId, UserRole role) => CanView(userId) && RoleAccess.Can(role, ItemAction.View, Type);
+
+    public bool CanEdit(int userId, UserRole role) => CanEdit(userId) && RoleAccess.Can(role, ItemAction.Edit, Type);
+
+    public bool CanDelete(int userId, UserRole role) => CanManage(userId) && RoleAccess.Can(role, ItemAction.Delete, Type);
 
     public ICollection<Document> Documents { get; set; } = [];
 

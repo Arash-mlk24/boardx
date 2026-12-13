@@ -333,12 +333,12 @@
 
                 @if (EditingTask is not null && StatusRollup.ChildTypeFor(EditingTask.Type) is { } childType)
                 {
-                    var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId)).OrderBy(c => c.Number).ToList();
+                    var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId, _role)).OrderBy(c => c.Number).ToList();
                     var hidden = EditingTask.Children.Count - visible.Count;
                     <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Children"]" Icon="M4 6h16M4 12h16M4 18h16"
                                   Count="@($"{DateHelper.Digits(EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done))}/{DateHelper.Digits(EditingTask.Children.Count)}")">
                         <Aside>
-                            @if (_canEdit)
+                            @if (_canEdit && RoleAccess.Can(_role, ItemAction.Create, childType))
                             {
                                 <button type="button" @onclick="() => OnAddChild.InvokeAsync(EditingTask)"
                                         class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">+ @L[WorkItemLabels.AddChild(childType)]</button>
@@ -509,7 +509,7 @@
             var q = _blockerQuery.Trim();
             if (q.Length == 0) return [];
             return AllTasks
-                .Where(t => t.Id != EditingTask?.Id && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId))
+                .Where(t => t.Id != EditingTask?.Id && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId, _role))
                 .Where(t => t.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(t => t.Status == KanbanTaskStatus.Done)
                 .Take(6);
@@ -628,7 +628,9 @@
         await ReloadCommentsAsync();
     }
 
+    // New items offer the types the role may create; an existing item keeps its own type in the list.
     private IEnumerable<CustomSelectOption<WorkItemType>> _typeOptions => Enum.GetValues<WorkItemType>()
+        .Where(t => t == EditingTask?.Type || RoleAccess.Can(_role, EditingTask is null ? ItemAction.Create : ItemAction.Edit, t))
         .Select(t => new CustomSelectOption<WorkItemType> { Value = t, Label = L[WorkItemLabels.For(t)] });
 
     private IEnumerable<CustomSelectOption<int>> _boardOptions => Boards
@@ -688,6 +690,7 @@
     private KanbanTask? _lastLoadedParent;
     private bool _lastLoadedIsOpen;
     private bool _isAdmin;
+    private UserRole _role;
     private int _editorKey;
     private bool _isPrivate;
     private int _ownerId;
@@ -708,7 +711,8 @@
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-        _isAdmin = authState.User.IsInRole(UserRole.Admin.ToString());
+        _role = RoleAccess.RoleOf(authState.User);
+        _isAdmin = RoleAccess.Can(_role, Permission.ManageDocs);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -717,7 +721,7 @@
         {
             _type = EditingTask?.Type
                     ?? (NewItemParent is { } p ? StatusRollup.ChildTypeFor(p.Type) : null)
-                    ?? WorkItemType.Technical;
+                    ?? (RoleAccess.Can(_role, ItemAction.Create, WorkItemType.Technical) ? WorkItemType.Technical : RoleAccess.TypesFor(_role, ItemAction.Create).FirstOrDefault());
             _boardId = EditingTask?.BoardId ?? NewItemParent?.BoardId ?? CurrentBoardId;
             _parentId = EditingTask?.ParentId ?? NewItemParent?.Id ?? 0;
             _discipline = EditingTask?.Discipline is { } d ? (int)d + 1 : 0;
@@ -755,7 +759,7 @@
             }
             
             _disabledAssociateIds = new HashSet<int> { _assigneeId };
-            _canEdit = EditingTask?.CanEdit(CurrentUserId) ?? true;
+            _canEdit = EditingTask?.CanEdit(CurrentUserId, _role) ?? true;
             _canManage = EditingTask?.CanManage(CurrentUserId) ?? true;
             _isPrivate = EditingTask?.IsPrivate ?? false;
             _ownerId = EditingTask?.OwnerId ?? CurrentUserId;

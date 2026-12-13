@@ -485,4 +485,15 @@
   <data name="Discovery" xml:space="preserve"><value>کشف و تحلیل</value></data>
   <data name="Testing" xml:space="preserve"><value>تست</value></data>
   <data name="Support report" xml:space="preserve"><value>گزارش پشتیبانی</value></data>
+  <data name="Support agent" xml:space="preserve"><value>کارشناس پشتیبانی</value></data>
+  <data name="Product manager" xml:space="preserve"><value>مدیر محصول</value></data>
+  <data name="Developer" xml:space="preserve"><value>توسعه‌دهنده</value></data>
+  <data name="Everything, including users, boards and settings." xml:space="preserve"><value>همه چیز، از جمله کاربران، بردها و تنظیمات.</value></data>
+  <data name="Works on every item type and plans sprints. Can't manage users, boards, docs or settings." xml:space="preserve"><value>روی همه انواع آیتم کار می‌کند و اسپرینت برنامه‌ریزی می‌کند. نمی‌تواند کاربران، بردها، اسناد یا تنظیمات را مدیریت کند.</value></data>
+  <data name="Like a member, and also manages the document library." xml:space="preserve"><value>مانند عضو، و علاوه بر آن کتابخانه اسناد را مدیریت می‌کند.</value></data>
+  <data name="Sees everything; creates technical tasks and works on product items. Can't plan sprints or edit business and support items." xml:space="preserve"><value>همه چیز را می‌بیند؛ وظایف فنی می‌سازد و روی آیتم‌های محصول کار می‌کند. نمی‌تواند اسپرینت برنامه‌ریزی کند یا آیتم‌های کسب‌وکار و پشتیبانی را ویرایش کند.</value></data>
+  <data name="Sees and files support reports only." xml:space="preserve"><value>فقط گزارش‌های پشتیبانی را می‌بیند و ثبت می‌کند.</value></data>
+  <data name="Your role can't create this kind of item." xml:space="preserve"><value>نقش شما اجازه ساخت این نوع آیتم را ندارد.</value></data>
+  <data name="Your role can't make this kind of item." xml:space="preserve"><value>نقش شما اجازه تبدیل به این نوع آیتم را ندارد.</value></data>
+  <data name="Your role can't manage sprints." xml:space="preserve"><value>نقش شما اجازه مدیریت اسپرینت‌ها را ندارد.</value></data>
 </root>
