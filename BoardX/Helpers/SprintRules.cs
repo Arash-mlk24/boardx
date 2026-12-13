@@ -52,4 +52,38 @@ public static class SprintRules
 
     public static string FormatWipLimits(IReadOnlyDictionary<KanbanTaskStatus, int> limits) =>
         string.Join(';', limits.Where(x => x.Value > 0).OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Value}"));
+
+    public static List<int> ParseIds(string? text) =>
+        (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => int.TryParse(x, out var id) ? id : 0).Where(id => id > 0).Distinct().ToList();
+
+    // Remaining work per day: points by default, or item counts when nothing in the sprint is estimated.
+    // Each item lists its done/not-done changes (local dates); its state on a day is the last change on or before it.
+    public static Burndown BuildBurndown(DateTime start, DateTime end, DateTime actualUntil, IReadOnlyList<BurndownItem> items)
+    {
+        var byCount = items.All(x => (x.Points ?? 0) == 0);
+        int Weight(BurndownItem x) => byCount ? 1 : x.Points ?? 0;
+        var total = items.Sum(Weight);
+
+        var days = new List<BurndownDay>();
+        var length = Math.Max(0, (end.Date - start.Date).Days);
+        for (var day = start.Date; day <= end.Date; day = day.AddDays(1))
+        {
+            var elapsed = (day - start.Date).Days;
+            var ideal = length == 0 ? 0 : total * (1 - (double)elapsed / length);
+            int? remaining = day > actualUntil.Date ? null : total - items.Where(x => DoneOn(x, day)).Sum(Weight);
+            days.Add(new BurndownDay(day, remaining, ideal));
+        }
+        return new Burndown(total, byCount, days);
+    }
+
+    private static bool DoneOn(BurndownItem item, DateTime day)
+    {
+        var last = item.Changes.Where(c => c.Day.Date <= day).OrderBy(c => c.Day).LastOrDefault();
+        return last == default ? item.DoneBeforeStart : last.Done;
+    }
 }
+
+public record BurndownItem(int? Points, bool DoneBeforeStart, IReadOnlyList<(DateTime Day, bool Done)> Changes);
+public record BurndownDay(DateTime Day, int? Remaining, double Ideal);
+public record Burndown(int Total, bool ByItemCount, List<BurndownDay> Days);

@@ -184,6 +184,80 @@
                         </div>
                     </div>
 
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Labels"]</label>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach (var label in Labels)
+                            {
+                                var on = _labelIds.Contains(label.Id);
+                                <button type="button" @onclick="() => ToggleLabel(label.Id)" aria-pressed="@(on ? "true" : "false")"
+                                        class="text-xs font-medium rounded-full px-2.5 py-0.5 border transition @(on ? LabelColors.Classes(label.Color) + " border-transparent" : "border-slate-700 text-slate-400 hover:text-slate-100")">@label.Name</button>
+                            }
+                            @if (Labels.Count == 0)
+                            {
+                                <span class="text-xs text-slate-500">@L["No labels yet. Admins add them on the Boards page."]</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="blocker-search" class="block text-xs font-medium text-slate-400 mb-1">@L["Blocked by"]</label>
+                        @if (_blockerIds.Count > 0)
+                        {
+                            <ul class="flex flex-col gap-1 mb-1.5">
+                                @foreach (var blocker in _blockerIds.Select(id => AllTasks.FirstOrDefault(t => t.Id == id)).OfType<KanbanTask>())
+                                {
+                                    <li class="flex items-center gap-2 text-sm bg-slate-800/60 rounded-lg px-2 py-1">
+                                        <span class="w-1.5 h-1.5 rounded-full @(blocker.Status == KanbanTaskStatus.Done ? "bg-emerald-500" : "bg-red-500")"></span>
+                                        <span class="font-mono text-[11px] text-slate-400">@blocker.Key</span>
+                                        <span class="truncate text-slate-200">@blocker.Title</span>
+                                        <span class="ms-auto text-[11px] text-slate-500">@L[StatusLabels.For(blocker.Status)]</span>
+                                        <button type="button" @onclick="() => _blockerIds.Remove(blocker.Id)" class="text-slate-500 hover:text-red-400" aria-label="@L["Remove"]">×</button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        <div class="relative">
+                            <input id="blocker-search" type="text" @bind="_blockerQuery" @bind:event="oninput" autocomplete="off"
+                                   placeholder="@L["Add an item this one waits for (key or title)"]"
+                                   class="w-full bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
+                            @if (BlockerSuggestions.Any())
+                            {
+                                <ul class="absolute z-30 mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                                    @foreach (var option in BlockerSuggestions)
+                                    {
+                                        <li>
+                                            <button type="button" @onclick="() => AddBlocker(option.Id)" class="w-full text-start flex gap-2 px-2.5 py-1.5 text-sm hover:bg-slate-800">
+                                                <span class="font-mono text-[11px] text-slate-400 shrink-0">@option.Key</span>
+                                                <span class="truncate text-slate-200">@option.Title</span>
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </div>
+
+                    @if (EditingTask?.MergeRequests.Count > 0)
+                    {
+                        <div>
+                            <span class="block text-xs font-medium text-slate-400 mb-1">@L["Merge requests"]</span>
+                            <ul class="flex flex-col gap-1">
+                                @foreach (var mr in EditingTask.MergeRequests.OrderByDescending(m => m.UpdatedAt))
+                                {
+                                    <li class="flex items-center gap-2 text-sm">
+                                        <span class="text-[10px] font-semibold uppercase rounded px-1.5 py-0.5 @MrStateClass(mr.State)">@L[MrStateLabel(mr.State)]</span>
+                                        <a href="@mr.Url" target="_blank" rel="noopener noreferrer" class="truncate text-indigo-400 hover:underline">@mr.Title</a>
+                                        @if (mr.PipelineStatus is { } pipeline)
+                                        {
+                                            <span class="ms-auto text-[11px] @(pipeline == "success" ? "text-emerald-400" : pipeline == "failed" ? "text-red-400" : "text-slate-400")">@L["Pipeline: {0}", L[pipeline]]</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
                     @if (AllDocuments.Count > 0)
                     {
                         <div>
@@ -337,7 +411,7 @@
                                 <li class="text-xs text-slate-400">
                                     <span class="font-medium text-slate-200">@(a.User?.Name ?? L["Automatic"])</span>
                                     @L[WorkItemLabels.ActivityKind(a.Kind)]
-                                    @if (a.Kind == ActivityKinds.Comment)
+                                    @if (a.Kind is ActivityKinds.Comment or ActivityKinds.MergeRequest)
                                     {
                                         <span>: “@a.NewValue”</span>
                                     }
@@ -387,6 +461,50 @@
     [Parameter] public string? ServerError { get; set; }
     [Parameter] public List<Sprint> OpenSprints { get; set; } = [];
     [Parameter] public int? DefaultSprintId { get; set; }
+    [Parameter] public List<Label> Labels { get; set; } = [];
+
+    private HashSet<int> _labelIds = [];
+    private List<int> _blockerIds = [];
+    private string _blockerQuery = "";
+
+    private void ToggleLabel(int id)
+    {
+        if (!_labelIds.Remove(id)) _labelIds.Add(id);
+    }
+
+    private IEnumerable<KanbanTask> BlockerSuggestions
+    {
+        get
+        {
+            var q = _blockerQuery.Trim();
+            if (q.Length == 0) return [];
+            return AllTasks
+                .Where(t => t.Id != EditingTask?.Id && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId))
+                .Where(t => t.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(t => t.Status == KanbanTaskStatus.Done)
+                .Take(6);
+        }
+    }
+
+    private void AddBlocker(int id)
+    {
+        _blockerIds.Add(id);
+        _blockerQuery = "";
+    }
+
+    private static string MrStateLabel(string state) => state switch
+    {
+        "merged" => "Merged",
+        "closed" => "Closed",
+        _ => "Open"
+    };
+
+    private static string MrStateClass(string state) => state switch
+    {
+        "merged" => "bg-violet-500/15 text-violet-400",
+        "closed" => "bg-slate-500/20 text-slate-400",
+        _ => "bg-emerald-500/15 text-emerald-400"
+    };
     [CascadingParameter] public CalendarType Calendar { get; set; }
 
     private WorkItemType _type = WorkItemType.Technical;
@@ -505,6 +623,7 @@
         ActivityKinds.Status when Enum.TryParse<KanbanTaskStatus>(value, out var st) => L[StatusLabels.For(st)],
         ActivityKinds.Type when Enum.TryParse<WorkItemType>(value, out var ty) => L[WorkItemLabels.For(ty)],
         ActivityKinds.Sprint when value is null => L["Backlog"],
+        ActivityKinds.Labels or ActivityKinds.BlockedBy when value is null => L["none"],
         _ => value ?? L["none"]
     };
 
@@ -577,6 +696,9 @@
             _editingCommentId = null;
             _wide = EditingTask is not null && EditingTask.Type != WorkItemType.Technical;
             _estimate = EditingTask?.Estimate ?? 0;
+            _labelIds = EditingTask?.Labels.Select(l => l.Id).ToHashSet() ?? [];
+            _blockerIds = EditingTask?.BlockedBy.Select(b => b.Id).ToList() ?? [];
+            _blockerQuery = "";
             _sprintId = EditingTask is not null ? EditingTask.SprintId ?? 0
                 : OpenSprints.FirstOrDefault(x => x.Id == DefaultSprintId && x.BoardId == _boardId)?.Id ?? 0;
             _title = EditingTask?.Title ?? string.Empty;
@@ -684,6 +806,8 @@
         task.IsBug = _type == WorkItemType.Technical && _isBug;
         var sprintable = SprintRules.CanBeInSprint(_type, _hasChildren);
         task.Estimate = sprintable && _estimate > 0 ? _estimate : null;
+        task.Labels = _labelIds.Select(id => new Label { Id = id }).ToList();
+        task.BlockedBy = _blockerIds.Select(id => new KanbanTask { Id = id }).ToList();
         task.SprintId = sprintable && _sprintId > 0 && OpenSprints.Any(x => x.Id == _sprintId && x.BoardId == _boardId) ? _sprintId : null;
 
         var shares = _isPrivate

@@ -60,6 +60,7 @@ builder.Services.AddScoped<INotifierStrategy, TelegramNotifierStrategy>();
 builder.Services.AddScoped<INotifierStrategy, EmailNotifierStrategy>();
 builder.Services.AddScoped<NotifierService>();
 builder.Services.AddHostedService<DailyBackupService>();
+builder.Services.AddHostedService<DueReminderService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
@@ -184,6 +185,33 @@ app.MapPost("/Account/Logout", async (HttpContext http) =>
 }).DisableAntiforgery();
 
 app.MapGet("/health", () => Results.Ok("ok")).AllowAnonymous();
+
+// GitLab/HamGit webhook, one URL per board. The shared secret arrives in X-Gitlab-Token.
+app.MapPost("/integrations/gitlab/{boardId:int}", async (int boardId, HttpRequest request, KanbanService kanban, EncryptionService encryption) =>
+{
+    var stored = encryption.Decrypt(await kanban.GetGitLabSecretAsync(boardId) ?? "");
+    var sent = request.Headers["X-Gitlab-Token"].ToString();
+    if (string.IsNullOrEmpty(stored) || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(stored), System.Text.Encoding.UTF8.GetBytes(sent)))
+    {
+        // A body keeps the status-code pages middleware from re-executing this as a page request.
+        return Results.Json(new { error = "invalid token" }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    using var reader = new StreamReader(request.Body);
+    var body = await reader.ReadToEndAsync();
+    if (body.Length > 1_000_000) return Results.Json(new { error = "too large" }, statusCode: StatusCodes.Status413PayloadTooLarge);
+    var ev = BoardX.Helpers.GitLabEvents.Parse(request.Headers["X-Gitlab-Event"].ToString(), body);
+    if (ev is null) return Results.Ok(new { ignored = true });
+    var items = await kanban.ApplyGitLabEventAsync(ev);
+    return Results.Ok(new { items });
+}).AllowAnonymous().DisableAntiforgery();
+
+// Short item links (e.g. from GitLab's custom issue tracker setting): /i/BX-42 opens the item on its board.
+app.MapGet("/i/{key}", async (string key, KanbanService kanban) =>
+    await kanban.FindByKeyAsync(key) is { } task
+        ? Results.Redirect($"/board?board={task.BoardId}&item={task.Id}")
+        : Results.Redirect("/board")).RequireAuthorization();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

@@ -68,6 +68,13 @@
                             <label class="block text-sm font-medium text-slate-400 mt-4 mb-2">@L["Default Associated Users"]</label>
                             <CustomMultiSelect TValue="int" SelectedValues="_selectedDefaultAssociates" SelectedValuesChanged="OnDefaultAssociatesChanged" Options="_userOptions" />
                         </div>
+                        <label class="flex items-start gap-3 mt-4 text-sm text-slate-200">
+                            <input type="checkbox" @bind="settings.DueRemindersEnabled" class="mt-0.5 h-5 w-5 accent-indigo-500" />
+                            <span>
+                                @L["Send due-date reminders each morning"]
+                                <span class="block text-xs text-slate-500">@L["Around 8:00, lists open items due tomorrow or overdue, per assignee, through the notification methods above. Private items are never included."]</span>
+                            </span>
+                        </label>
                     </div>
                 }
             </div>

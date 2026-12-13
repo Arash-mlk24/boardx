@@ -67,6 +67,8 @@ public static class DateHelper
             : $"{month} {day}, {year}";
     }
 
+    public static int DayOfMonth(DateTime date, CalendarType type) => GetCalendar(type).GetDayOfMonth(date);
+
     public static string Digits(int number) => Digits(number.ToString(CultureInfo.InvariantCulture));
 
     // Persian UI shows Persian digits (۰-۹); English keeps Latin digits.

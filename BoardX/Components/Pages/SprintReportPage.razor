@@ -1,0 +1,168 @@
+@page "/sprints/{SprintId:int}/report"
+@attribute [Authorize]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Sprint report"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    @if (_report is null)
+    {
+        <p class="text-sm text-slate-500 py-10 text-center">@(_loaded ? L["Sprint not found."] : "")</p>
+    }
+    else
+    {
+        var s = _report.Sprint;
+        var b = _report.Burndown;
+        var committed = s.CommittedPoints ?? SprintRules.SumPoints(_report.Items.Select(i => i.Item));
+        var finished = s.FinishedPoints ?? _report.Items.Where(i => i.Finished).Sum(i => i.Item.Estimate ?? 0);
+        var doneItems = _report.Items.Count(i => i.Finished);
+
+        <a href="@($"sprints?board={s.BoardId}")" class="text-xs text-slate-400 hover:text-slate-100">← @L["Sprints"]</a>
+        <header class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1 mb-1">
+            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Sprint report"]: @s.Name</h1>
+            <span class="text-xs font-semibold uppercase tracking-wider @(s.State == SprintState.Active ? "text-emerald-400" : "text-slate-500")">@L[s.State.ToString()]</span>
+        </header>
+        <p class="text-xs text-slate-400 mb-4">@s.Board.Name · @DateHelper.Format(s.StartDate, Calendar) – @DateHelper.Format(s.EndDate, Calendar)@(string.IsNullOrWhiteSpace(s.Goal) ? "" : " · " + s.Goal)</p>
+
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-4xl mb-4">
+            @Stat(L["Committed"], L["{0} points", DateHelper.Digits(committed)])
+            @Stat(L["Finished"], L["{0} points", DateHelper.Digits(finished)])
+            @Stat(L["Completion"], committed == 0 ? "–" : DateHelper.Digits(finished * 100 / committed) + "%")
+            @Stat(L["Items done"], L["{0} of {1} items", DateHelper.Digits(doneItems), DateHelper.Digits(_report.Items.Count)])
+        </section>
+
+        <section id="burndown" class="bg-slate-900 border border-slate-800 rounded-xl p-4 max-w-4xl mb-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2">
+                <h2 class="text-sm font-semibold text-slate-100 me-auto">@L["Burndown"]</h2>
+                <span class="flex items-center gap-1.5 text-xs text-slate-300"><span class="w-4 h-0.5 bg-indigo-500 rounded"></span>@L["Remaining"]</span>
+                <span class="flex items-center gap-1.5 text-xs text-slate-300"><span class="w-4 border-t-2 border-dashed border-slate-500"></span>@L["Ideal"]</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mb-2">@(b.ByItemCount ? L["Nothing in this sprint is estimated, so the chart counts items."] : L["Remaining story points at the end of each day."])</p>
+            @if (b.Total == 0)
+            {
+                <p class="text-sm text-slate-500 py-8 text-center">@L["This sprint has no items."]</p>
+            }
+            else
+            {
+                @Chart(b)
+                <details class="mt-2 text-xs text-slate-400">
+                    <summary class="cursor-pointer hover:text-slate-100">@L["Show as table"]</summary>
+                    <table class="mt-2 w-full max-w-sm text-start">
+                        <thead><tr class="text-slate-500"><th class="text-start font-medium py-1">@L["Day"]</th><th class="text-end font-medium">@L["Remaining"]</th><th class="text-end font-medium">@L["Ideal"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var d in b.Days)
+                            {
+                                <tr class="border-t border-slate-800"><td class="py-1">@DateHelper.Format(d.Day, Calendar)</td><td class="text-end">@(d.Remaining is { } r ? DateHelper.Digits(r) : "–")</td><td class="text-end">@DateHelper.Digits((int)Math.Round(d.Ideal))</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </details>
+            }
+        </section>
+
+        <section class="max-w-4xl">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">@L["Items"]</h2>
+            <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800">
+                @foreach (var row in _report.Items)
+                {
+                    var t = row.Item;
+                    <li class="flex items-center gap-2 px-3 py-2 text-sm">
+                        <span class="w-1.5 h-1.5 rounded-full shrink-0 @(row.Finished ? "bg-emerald-500" : "bg-amber-500")" aria-hidden="true"></span>
+                        <span class="sr-only">@(row.Finished ? L["Finished"] : L["Not finished"])</span>
+                        <span class="font-mono text-[11px] text-slate-500 shrink-0">@t.Key</span>
+                        @if (row.CanView)
+                        {
+                            <a href="@($"board?board={t.BoardId}&item={t.Id}")" class="truncate text-slate-200 hover:text-indigo-300">@t.Title</a>
+                        }
+                        else
+                        {
+                            <span class="italic text-slate-500">@L["Private item"]</span>
+                        }
+                        <span class="ms-auto flex items-center gap-2 shrink-0 text-[11px] text-slate-400">
+                            @if (!row.Finished && s.State == SprintState.Closed)
+                            {
+                                <span>@(t.Sprint is { } now ? L["Now in {0}", now.Name] : L["Now in the backlog"])</span>
+                            }
+                            <span class="w-6 text-end font-semibold text-slate-300">@(t.Estimate is { } p ? DateHelper.Digits(p) : "–")</span>
+                        </span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public int SprintId { get; set; }
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private SprintReport? _report;
+    private bool _loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        int.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var userId);
+        _report = await KanbanService.GetSprintReportAsync(SprintId, userId);
+        _loaded = true;
+    }
+
+    // Razor reserves <text>, so SVG labels are written as markup.
+    private static MarkupString SvgText(double x, double y, string anchor, string value)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return new MarkupString($"<text x=\"{x.ToString("0.#", inv)}\" y=\"{y.ToString("0.#", inv)}\" text-anchor=\"{anchor}\" font-size=\"10\" fill=\"rgb(var(--s500))\">{System.Net.WebUtility.HtmlEncode(value)}</text>");
+    }
+
+    private static RenderFragment Stat(string label, string value) => __builder =>
+    {
+        <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5">
+            <span class="block text-[11px] text-slate-400">@label</span>
+            <span class="block text-lg font-bold text-slate-100">@value</span>
+        </div>
+    };
+
+    // A plain SVG line chart: one y-axis, recessive grid, a 2px actual line and a dashed ideal line.
+    private RenderFragment Chart(Burndown b) => __builder =>
+    {
+        const double w = 640, h = 220, left = 36, right = 12, top = 10, bottom = 26;
+        var n = b.Days.Count;
+        double X(int i) => left + (n <= 1 ? 0 : i * (w - left - right) / (n - 1));
+        double Y(double v) => top + (1 - v / b.Total) * (h - top - bottom);
+        var ticks = new[] { 0, b.Total / 2, b.Total }.Distinct();
+        var actual = b.Days.Select((d, i) => (d, i)).Where(x => x.d.Remaining is not null).ToList();
+        var labelEvery = Math.Max(1, (int)Math.Ceiling(n / 7.0));
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string F(double v) => v.ToString("0.#", inv);
+
+        <svg viewBox="0 0 @F(w) @F(h)" class="w-full h-auto" role="img" aria-label="@L["Burndown"]">
+            @foreach (var t in ticks)
+            {
+                <line x1="@F(left)" x2="@F(w - right)" y1="@F(Y(t))" y2="@F(Y(t))" stroke="rgb(var(--s700))" stroke-opacity="0.6" stroke-width="1" />
+                @SvgText(left - 6, Y(t) + 4, "end", DateHelper.Digits(t))
+            }
+            @for (var i = 0; i < n; i += labelEvery)
+            {
+                @SvgText(X(i), h - 8, "middle", DateHelper.Digits(DateHelper.DayOfMonth(b.Days[i].Day, Calendar)))
+            }
+            <polyline fill="none" stroke="rgb(var(--s500))" stroke-width="1.5" stroke-dasharray="4 4"
+                      points="@string.Join(' ', b.Days.Select((d, i) => $"{F(X(i))},{F(Y(d.Ideal))}"))" />
+            @if (actual.Count > 0)
+            {
+                <polyline fill="none" stroke="#6366f1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+                          points="@string.Join(' ', actual.Select(x => $"{F(X(x.i))},{F(Y(x.d.Remaining!.Value))}"))" />
+                var last = actual[^1];
+                <circle cx="@F(X(last.i))" cy="@F(Y(last.d.Remaining!.Value))" r="4" fill="#6366f1" stroke="rgb(var(--s900))" stroke-width="2" />
+            }
+            @for (var i = 0; i < n; i++)
+            {
+                var d = b.Days[i];
+                var band = n <= 1 ? w : (w - left - right) / (n - 1);
+                <rect x="@F(X(i) - band / 2)" y="@F(top)" width="@F(band)" height="@F(h - top - bottom)" fill="transparent" class="hover:fill-slate-500/10">
+                    <title>@DateHelper.Format(d.Day, Calendar): @(d.Remaining is { } r ? L["{0} remaining", DateHelper.Digits(r)] : L["not yet"]) · @L["ideal {0}", DateHelper.Digits((int)Math.Round(d.Ideal))]</title>
+                </rect>
+            }
+        </svg>
+    };
+}

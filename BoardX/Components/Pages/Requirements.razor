@@ -1,0 +1,175 @@
+@page "/requirements"
+@attribute [Authorize]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Requirements"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="h-[calc(100dvh-3.5rem)] md:h-screen overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="flex flex-wrap items-center gap-3 mb-1">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight me-auto">@L["Requirements"]</h1>
+        <input type="search" @bind="_search" @bind:event="oninput" placeholder="@L["Search requirements..."]" aria-label="@L["Search requirements..."]"
+               class="w-56 bg-slate-900 border border-slate-800 text-sm rounded-lg px-2.5 py-1.5" />
+        <label class="flex items-center gap-2 text-sm text-slate-300">
+            <input type="checkbox" @bind="_showDone" class="w-4 h-4 accent-indigo-500" />
+            @L["Show finished"]
+        </label>
+        <button type="button" @onclick="ToggleAll" class="text-xs font-medium text-slate-400 hover:text-slate-100">@(_expandAll ? L["Collapse all"] : L["Expand all"])</button>
+    </header>
+    <p class="text-xs text-slate-500 mb-4">@L["Each business requirement with its product items and technical tasks. Progress counts finished tasks at the bottom of each branch."]</p>
+
+    @if (_loaded && !Roots.Any())
+    {
+        <p class="text-sm text-slate-500 py-10 text-center">@L["No requirements match."]</p>
+    }
+
+    <ul id="requirements-tree" class="flex flex-col gap-2 max-w-4xl" role="tree">
+        @foreach (var root in Roots)
+        {
+            <li role="treeitem" aria-expanded="@(IsOpen(root) ? "true" : "false")" class="bg-slate-900 border border-slate-800 rounded-xl">
+                @Node((root, 0))
+            </li>
+        }
+    </ul>
+
+    @if (Orphans.Any())
+    {
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-6 mb-2">@L["Product items without a business requirement"]</h2>
+        <ul class="flex flex-col gap-2 max-w-4xl" role="tree">
+            @foreach (var item in Orphans)
+            {
+                <li role="treeitem" aria-expanded="@(IsOpen(item) ? "true" : "false")" class="bg-slate-900/60 border border-slate-800 rounded-xl">
+                    @Node((item, 0))
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private List<KanbanTask> _all = [];
+    private Dictionary<int, KanbanTask> _byId = [];
+    private int _userId;
+    private bool _loaded;
+    private string _search = "";
+    private bool _showDone;
+    private bool _expandAll;
+    private readonly HashSet<int> _toggled = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        int.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out _userId);
+        _all = await KanbanService.GetTasksAsync(_userId);
+        _byId = _all.ToDictionary(t => t.Id);
+        _loaded = true;
+    }
+
+    private IEnumerable<KanbanTask> Roots => Filter(_all.Where(t => t.Type == WorkItemType.Business));
+    private IEnumerable<KanbanTask> Orphans => Filter(_all.Where(t => t.Type == WorkItemType.Product && t.ParentId is null));
+
+    private IEnumerable<KanbanTask> Filter(IEnumerable<KanbanTask> items) => items
+        .Where(t => _showDone || t.Status != KanbanTaskStatus.Done)
+        .Where(t => _search.Length == 0 || Matches(t))
+        .OrderBy(t => t.Status == KanbanTaskStatus.Done).ThenBy(t => t.BoardId).ThenBy(t => t.Number);
+
+    // A branch matches when any item in it does, so a search for a task still shows where it sits.
+    private bool Matches(KanbanTask t) =>
+        t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || t.Key.Contains(_search, StringComparison.OrdinalIgnoreCase)
+        || t.Children.Any(c => _byId.TryGetValue(c.Id, out var child) && Matches(child));
+
+    // Business and product items start open, tasks have nothing below them; a search opens everything.
+    private bool IsOpen(KanbanTask t) => (_expandAll || _search.Length > 0 || t.Type == WorkItemType.Business) ^ _toggled.Contains(t.Id);
+
+    private void Toggle(int id)
+    {
+        if (!_toggled.Remove(id)) _toggled.Add(id);
+    }
+
+    private void ToggleAll()
+    {
+        _expandAll = !_expandAll;
+        _toggled.Clear();
+    }
+
+    private (int Done, int Total) Progress(KanbanTask t)
+    {
+        if (t.Children.Count == 0) return (t.Status == KanbanTaskStatus.Done ? 1 : 0, 1);
+        var (done, total) = (0, 0);
+        foreach (var child in t.Children)
+        {
+            // Private children the viewer can't see still count, using the status on the parent's own list.
+            var (d, n) = _byId.TryGetValue(child.Id, out var full) ? Progress(full) : (child.Status == KanbanTaskStatus.Done ? 1 : 0, 1);
+            done += d;
+            total += n;
+        }
+        return (done, total);
+    }
+
+    private RenderFragment Node((KanbanTask Item, int Depth) n) => __builder =>
+    {
+        var t = n.Item;
+        var open = IsOpen(t);
+        var (done, total) = Progress(t);
+        var pct = total == 0 ? 0 : done * 100 / total;
+        var children = t.Children.OrderBy(c => c.Status == KanbanTaskStatus.Done).ThenBy(c => c.Id).ToList();
+        <div class="flex items-center gap-2 px-3 py-2 @(n.Depth > 0 ? "border-t border-slate-800/60" : "")" style="padding-inline-start:@(0.75 + n.Depth * 1.25)rem">
+            @if (children.Count > 0)
+            {
+                <button type="button" @onclick="() => Toggle(t.Id)" class="text-slate-500 hover:text-slate-100 w-4 shrink-0" aria-label="@(open ? L["Collapse"] : L["Expand"])">
+                    <svg class="w-3.5 h-3.5 transition-transform @(open ? "rotate-90" : "") rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+            }
+            else
+            {
+                <span class="w-4 shrink-0"></span>
+            }
+            <TypeIcon Type="t.Type" />
+            <span class="font-mono text-[11px] text-slate-500 shrink-0">@t.Key</span>
+            <a href="@($"board?board={t.BoardId}&item={t.Id}")" class="truncate text-sm @(n.Depth == 0 ? "font-semibold text-slate-100" : "text-slate-200") hover:text-indigo-300">@t.Title</a>
+            @if (t.IsBlocked)
+            {
+                <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 bg-red-500/15 text-red-400">@L["Blocked"]</span>
+            }
+            <span class="ms-auto flex items-center gap-2 shrink-0">
+                @if (children.Count > 0)
+                {
+                    <span class="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden hidden sm:block" role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100">
+                        <span class="block h-full @(pct == 100 ? "bg-emerald-500" : "bg-indigo-500")" style="width:@pct%"></span>
+                    </span>
+                    <span class="text-[11px] text-slate-400 w-12 text-end">@DateHelper.Digits(done)/@DateHelper.Digits(total)</span>
+                }
+                <span class="text-[11px] font-medium w-20 text-end @StatusText(t.Status)">@L[StatusLabels.For(t.Status)]</span>
+            </span>
+        </div>
+        @if (open)
+        {
+            @foreach (var child in children)
+            {
+                if (_byId.TryGetValue(child.Id, out var full))
+                {
+                    if (_showDone || full.Status != KanbanTaskStatus.Done || t.Status == KanbanTaskStatus.Done)
+                    {
+                        @Node((full, n.Depth + 1))
+                    }
+                }
+                else
+                {
+                    <div class="flex items-center gap-2 px-3 py-2 border-t border-slate-800/60 text-sm text-slate-500 italic" style="padding-inline-start:@(0.75 + (n.Depth + 1) * 1.25 + 1.5)rem">
+                        @L["Private item"]
+                        <span class="ms-auto text-[11px] not-italic w-20 text-end @StatusText(child.Status)">@L[StatusLabels.For(child.Status)]</span>
+                    </div>
+                }
+            }
+        }
+    };
+
+    private static string StatusText(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.InProgress => "text-amber-400",
+        KanbanTaskStatus.Review => "text-purple-400",
+        KanbanTaskStatus.Done => "text-emerald-400",
+        _ => "text-blue-400"
+    };
+}

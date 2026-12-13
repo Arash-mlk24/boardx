@@ -66,4 +66,46 @@ public class SprintRulesTests
         Assert.Equal(3, limits[KanbanTaskStatus.InProgress]);
         Assert.Equal("InProgress=3;Review=2", SprintRules.FormatWipLimits(limits));
     }
+
+    private static readonly DateTime Day1 = new(2026, 12, 1);
+
+    [Fact]
+    public void Burndown_DropsOnTheDayAnItemIsFinished()
+    {
+        var items = new List<BurndownItem>
+        {
+            new(5, false, [(Day1.AddDays(1), true)]),
+            new(3, false, []),
+        };
+        var b = SprintRules.BuildBurndown(Day1, Day1.AddDays(4), Day1.AddDays(2), items);
+
+        Assert.Equal(8, b.Total);
+        Assert.Equal([8, 3, 3, null, null], b.Days.Select(d => d.Remaining));
+        Assert.Equal(8, b.Days[0].Ideal);
+        Assert.Equal(0, b.Days[^1].Ideal);
+    }
+
+    [Fact]
+    public void Burndown_ReopenedItemCountsAgain()
+    {
+        var items = new List<BurndownItem> { new(2, false, [(Day1, true), (Day1.AddDays(1), false)]) };
+        var b = SprintRules.BuildBurndown(Day1, Day1.AddDays(2), Day1.AddDays(2), items);
+        Assert.Equal([0, 2, 2], b.Days.Select(d => d.Remaining));
+    }
+
+    [Fact]
+    public void Burndown_CountsItemsWhenNothingIsEstimated()
+    {
+        var items = new List<BurndownItem> { new(null, true, []), new(null, false, []) };
+        var b = SprintRules.BuildBurndown(Day1, Day1, Day1, items);
+        Assert.True(b.ByItemCount);
+        Assert.Equal(2, b.Total);
+        Assert.Equal(1, b.Days[0].Remaining);
+    }
+
+    [Theory]
+    [InlineData("1,5,x,5,,9", new[] { 1, 5, 9 })]
+    [InlineData("", new int[0])]
+    public void ParseIds_SkipsJunkAndDuplicates(string text, int[] expected) =>
+        Assert.Equal(expected, SprintRules.ParseIds(text));
 }

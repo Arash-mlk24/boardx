@@ -1,3 +1,4 @@
+using BoardX.Helpers;
 using BoardX.Models;
 using System.Text;
 using System.Text.Json;
@@ -67,6 +68,37 @@ public class TelegramNotifierStrategy(HttpClient httpClient, EncryptionService e
         catch (Exception ex)
         {
             logger.LogError(ex, "Error sending Telegram notification for task {TaskId}", task.Id);
+        }
+    }
+
+    public async Task SendDueRemindersAsync(IReadOnlyList<DueReminder> reminders, SystemSetting settings)
+    {
+        var token = encryptionService.Decrypt(settings.TelegramBotToken);
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(settings.TelegramGroupId) || reminders.Count == 0) return;
+
+        var today = DateTime.Today;
+        var text = new StringBuilder("Due soon or overdue:\n");
+        foreach (var reminder in reminders)
+        {
+            text.Append('\n').Append(reminder.Assignee.Name).Append('\n');
+            foreach (var item in reminder.Items) text.Append("• ").Append(DueReminders.Line(item, today)).Append('\n');
+        }
+
+        var payload = new Dictionary<string, object> { { "chat_id", settings.TelegramGroupId }, { "text", text.ToString() } };
+        if (int.TryParse(settings.TelegramTopicId, out var threadId)) payload.Add("message_thread_id", threadId);
+
+        try
+        {
+            var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            var response = await httpClient.PostAsync($"https://api.telegram.org/bot{token}/sendMessage", content);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogError("Failed to send Telegram due reminders. Status Code: {StatusCode}", response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error sending Telegram due reminders");
         }
     }
 }

@@ -15,6 +15,8 @@ public class Sprint
     public int? CommittedPoints { get; set; }
     public int? FinishedPoints { get; set; }
     public DateTime? ClosedAt { get; set; }
+    // Ids of the items in the sprint when it closed ("1,5,9"), so the report still knows them after they move on.
+    public string ScopeItemIds { get; set; } = string.Empty;
 
     public ICollection<KanbanTask> Tasks { get; set; } = [];
 }

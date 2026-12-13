@@ -17,6 +17,9 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.Shares)
             .Include(t => t.Board)
             .Include(t => t.Sprint)
+            .Include(t => t.Labels)
+            .Include(t => t.BlockedBy).ThenInclude(b => b.Board)
+            .Include(t => t.MergeRequests)
             .Include(t => t.Parent).ThenInclude(p => p!.Board)
             .Include(t => t.Children).ThenInclude(c => c.Shares)
             .Include(t => t.Children).ThenInclude(c => c.Board)
@@ -114,6 +117,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var sprintError = await ValidateSprintFieldsAsync(db, task, hasChildren: false);
         if (sprintError is not null) return TaskSaveResult.Fail(sprintError);
 
+        // The panel sends detached Label/KanbanTask stubs carrying only ids; swap in tracked rows.
+        var labelIds = task.Labels.Select(l => l.Id).ToList();
+        var blockerIds = task.BlockedBy.Select(b => b.Id).ToList();
+        task.Labels = await db.Labels.Where(l => labelIds.Contains(l.Id)).ToListAsync();
+        task.BlockedBy = await ViewableBlockersAsync(db, blockerIds, null, actorId);
+
         task.Number = board.NextNumber++;
         task.Activities.Add(new TaskActivity { UserId = actorId, Kind = ActivityKinds.Created });
         db.KanbanTasks.Add(task);
@@ -133,9 +142,15 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.AssociatedUsers)
             .Include(t => t.Shares)
             .Include(t => t.Children)
+            .Include(t => t.Labels)
+            .Include(t => t.BlockedBy).ThenInclude(b => b.Board)
             .FirstAsync(t => t.Id == task.Id);
 
         if (!existing.CanEdit(actorId)) return TaskSaveResult.Fail("You cannot edit this task.");
+
+        var blockerIds = task.BlockedBy.Select(b => b.Id).Distinct().ToList();
+        if (blockerIds.Contains(existing.Id)) return TaskSaveResult.Fail("An item cannot block itself.");
+        if (await WouldCycleAsync(db, existing.Id, blockerIds)) return TaskSaveResult.Fail("That would make two items wait for each other.");
 
         if (task.Type != existing.Type && existing.Children.Count > 0)
         {
@@ -198,6 +213,20 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         existing.Discipline = task.Discipline;
         existing.IsBug = task.IsBug;
         existing.Documents = await db.Documents.Where(d => documentIds.Contains(d.Id)).ToListAsync();
+
+        var labelIds = task.Labels.Select(l => l.Id).ToHashSet();
+        if (!labelIds.SetEquals(existing.Labels.Select(l => l.Id)))
+        {
+            var labels = await db.Labels.Where(l => labelIds.Contains(l.Id)).ToListAsync();
+            Log(db, existing.Id, actorId, ActivityKinds.Labels, JoinNames(existing.Labels.Select(l => l.Name)), JoinNames(labels.Select(l => l.Name)));
+            existing.Labels = labels;
+        }
+        if (!blockerIds.ToHashSet().SetEquals(existing.BlockedBy.Select(b => b.Id)))
+        {
+            var blockers = await ViewableBlockersAsync(db, blockerIds, existing.Id, actorId);
+            Log(db, existing.Id, actorId, ActivityKinds.BlockedBy, JoinNames(existing.BlockedBy.Select(b => b.Key)), JoinNames(blockers.Select(b => b.Key)));
+            existing.BlockedBy = blockers;
+        }
 
         if (canManage)
         {
@@ -311,6 +340,76 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         taskId is { } id
             ? await db.KanbanTasks.Where(t => t.Id == id).Select(t => t.Board.KeyPrefix + "-" + t.Number).FirstOrDefaultAsync()
             : null;
+
+    private static string? JoinNames(IEnumerable<string> names)
+    {
+        var text = string.Join(", ", names.Order());
+        return text.Length == 0 ? null : text;
+    }
+
+    private static async Task<List<KanbanTask>> ViewableBlockersAsync(AppDbContext db, List<int> ids, int? selfId, int actorId)
+    {
+        var found = await db.KanbanTasks.Include(t => t.Shares).Include(t => t.Board)
+            .Where(t => ids.Contains(t.Id) && t.Id != selfId).ToListAsync();
+        return found.Where(t => t.CanView(actorId)).ToList();
+    }
+
+    // Walks the blockers' own blockers; reaching the item itself means a cycle.
+    private static async Task<bool> WouldCycleAsync(AppDbContext db, int itemId, List<int> blockerIds)
+    {
+        var links = await db.KanbanTasks.Where(t => t.BlockedBy.Any())
+            .Select(t => new { t.Id, Blockers = t.BlockedBy.Select(b => b.Id).ToList() })
+            .ToDictionaryAsync(x => x.Id, x => x.Blockers);
+        var seen = new HashSet<int>();
+        var queue = new Queue<int>(blockerIds);
+        while (queue.Count > 0)
+        {
+            var id = queue.Dequeue();
+            if (id == itemId) return true;
+            if (!seen.Add(id) || !links.TryGetValue(id, out var next)) continue;
+            foreach (var n in next) queue.Enqueue(n);
+        }
+        return false;
+    }
+
+    public async Task<List<Label>> GetLabelsAsync()
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Labels.OrderBy(l => l.Name).ToListAsync();
+    }
+
+    public async Task<string?> SaveLabelAsync(Label label)
+    {
+        var name = label.Name.Trim();
+        if (name.Length == 0) return "Give the label a name.";
+        if (name.Length > 40) return "Keep label names under 40 characters.";
+        if (!LabelColors.All.Contains(label.Color)) label.Color = LabelColors.All[0];
+
+        await using var db = await factory.CreateDbContextAsync();
+        if (await db.Labels.AnyAsync(l => l.Id != label.Id && l.Name.ToLower() == name.ToLower()))
+        {
+            return "A label with that name already exists.";
+        }
+        if (label.Id == 0)
+        {
+            db.Labels.Add(new Label { Name = name, Color = label.Color });
+        }
+        else
+        {
+            var existing = await db.Labels.FindAsync(label.Id);
+            if (existing is null) return "Label not found.";
+            existing.Name = name;
+            existing.Color = label.Color;
+        }
+        await db.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task DeleteLabelAsync(int id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Labels.Where(l => l.Id == id).ExecuteDeleteAsync();
+    }
 
     private static void Log(AppDbContext db, int taskId, int? userId, string kind, string? oldValue, string? newValue) =>
         db.TaskActivities.Add(new TaskActivity { TaskId = taskId, UserId = userId, Kind = kind, OldValue = oldValue, NewValue = newValue });
@@ -573,6 +672,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         // Committed = everything in the sprint at its end, including items added after it started.
         sprint.CommittedPoints = SprintRules.SumPoints(sprint.Tasks);
         sprint.FinishedPoints = SprintRules.FinishedPoints(sprint.Tasks);
+        sprint.ScopeItemIds = string.Join(',', sprint.Tasks.Select(t => t.Id));
 
         foreach (var task in sprint.Tasks.Where(t => t.Status != KanbanTaskStatus.Done).ToList())
         {
@@ -586,7 +686,49 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return TaskSaveResult.Ok(sprint.Id);
     }
 
-    public async Task<TaskSaveResult> DeleteSprintAsync(int sprintId)
+    public async Task<SprintReport?> GetSprintReportAsync(int sprintId, int viewerId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var sprint = await db.Sprints.Include(x => x.Board).Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
+        if (sprint is null) return null;
+
+        // A closed sprint's items may have moved on; its stored scope still names them.
+        var ids = sprint.State == SprintState.Closed && sprint.ScopeItemIds.Length > 0
+            ? SprintRules.ParseIds(sprint.ScopeItemIds)
+            : sprint.Tasks.Select(t => t.Id).ToList();
+
+        var items = await db.KanbanTasks.Include(t => t.Board).Include(t => t.Shares).Include(t => t.Sprint).Include(t => t.User)
+            .Where(t => ids.Contains(t.Id)).ToListAsync();
+        var statusLog = await db.TaskActivities
+            .Where(a => ids.Contains(a.TaskId) && a.Kind == ActivityKinds.Status)
+            .OrderBy(a => a.CreatedAt).ToListAsync();
+
+        var cutoff = sprint.ClosedAt ?? DateTime.UtcNow;
+        var rows = new List<SprintReportItem>();
+        var burn = new List<BurndownItem>();
+        foreach (var item in items)
+        {
+            var log = statusLog.Where(a => a.TaskId == item.Id).ToList();
+            var beforeStart = log.LastOrDefault(a => a.CreatedAt.ToLocalTime().Date < sprint.StartDate.Date);
+            // Without an earlier change the item's first logged old value (or its current status) is where it began.
+            var startStatus = beforeStart?.NewValue ?? log.FirstOrDefault()?.OldValue ?? item.Status.ToString();
+            var changes = log.Where(a => a.CreatedAt <= cutoff && a.CreatedAt.ToLocalTime().Date >= sprint.StartDate.Date)
+                .Select(a => (a.CreatedAt.ToLocalTime().Date, a.NewValue == nameof(KanbanTaskStatus.Done))).ToList();
+            var finished = sprint.State == SprintState.Closed
+                ? (changes.Count > 0 ? changes[^1].Item2 : startStatus == nameof(KanbanTaskStatus.Done))
+                : item.Status == KanbanTaskStatus.Done;
+
+            burn.Add(new BurndownItem(item.Estimate, startStatus == nameof(KanbanTaskStatus.Done), changes));
+            rows.Add(new SprintReportItem(item, item.CanView(viewerId), finished));
+        }
+
+        // The chart keeps the planned dates; the actual line stops when the sprint closed (or today).
+        var actualUntil = sprint.ClosedAt?.ToLocalTime().Date ?? DateTime.Today;
+        var burndown = SprintRules.BuildBurndown(sprint.StartDate, sprint.EndDate, actualUntil, burn);
+        return new SprintReport(sprint, rows.OrderBy(r => r.Finished).ThenBy(r => r.Item.Number).ToList(), burndown);
+    }
+
+        public async Task<TaskSaveResult> DeleteSprintAsync(int sprintId)
     {
         await using var db = await factory.CreateDbContextAsync();
         var sprint = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprintId);
@@ -595,6 +737,90 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         db.Sprints.Remove(sprint);
         await db.SaveChangesAsync();
         return TaskSaveResult.Ok(sprintId);
+    }
+
+    public async Task<string?> GetGitLabSecretAsync(int boardId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Boards.Where(b => b.Id == boardId).Select(b => b.GitLabSecret).FirstOrDefaultAsync();
+    }
+
+    public async Task SetGitLabSecretAsync(int boardId, string encryptedSecret)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.GitLabSecret, encryptedSecret));
+    }
+
+    // Applies one webhook delivery. GitLab may send the same event twice, so every step is idempotent:
+    // links are upserted by URL and statuses only move forward.
+    public async Task<int> ApplyGitLabEventAsync(GitLabEvent ev)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+
+        if (ev.Kind == GitLabEventKind.Pipeline)
+        {
+            var links = await db.MergeRequestLinks
+                .Where(m => (ev.Url != "" && m.Url == ev.Url) || (ev.SourceBranch != "" && m.SourceBranch == ev.SourceBranch && m.State == "opened"))
+                .ToListAsync();
+            foreach (var link in links)
+            {
+                link.PipelineStatus = ev.PipelineStatus;
+                link.UpdatedAt = DateTime.UtcNow;
+            }
+            await db.SaveChangesAsync();
+            return links.Count;
+        }
+
+        if (ev.Url.Length == 0) return 0;
+        var boards = await db.Boards.Where(b => !b.IsArchived).ToListAsync();
+        var keys = GitLabEvents.FindKeys(ev.SearchText, boards.Select(b => b.KeyPrefix));
+        var touched = 0;
+        foreach (var (prefix, number) in keys)
+        {
+            var board = boards.First(b => b.KeyPrefix.Equals(prefix, StringComparison.OrdinalIgnoreCase));
+            var task = await db.KanbanTasks.Include(t => t.MergeRequests).FirstOrDefaultAsync(t => t.BoardId == board.Id && t.Number == number);
+            if (task is null) continue;
+            touched++;
+
+            var link = task.MergeRequests.FirstOrDefault(m => m.Url == ev.Url);
+            if (link is null)
+            {
+                link = new MergeRequestLink { Url = ev.Url };
+                task.MergeRequests.Add(link);
+                Log(db, task.Id, null, ActivityKinds.MergeRequest, null, ev.Title);
+            }
+            link.Title = ev.Title.Length > 0 ? ev.Title : link.Title;
+            link.SourceBranch = ev.SourceBranch;
+            link.State = ev.State is "merged" or "closed" ? ev.State : "opened";
+            link.UpdatedAt = DateTime.UtcNow;
+
+            // Parents follow through roll-up; only items without children move directly.
+            var hasChildren = await db.KanbanTasks.AnyAsync(t => t.ParentId == task.Id);
+            if (!hasChildren && GitLabEvents.TargetStatus(ev, task.Status) is { } target)
+            {
+                Log(db, task.Id, null, ActivityKinds.Status, task.Status.ToString(), target.ToString());
+                task.Status = target;
+                task.StatusSetByRollup = false;
+            }
+        }
+        await db.SaveChangesAsync();
+
+        foreach (var (prefix, number) in keys)
+        {
+            var parentId = await db.KanbanTasks
+                .Where(t => t.Board.KeyPrefix == prefix && t.Number == number).Select(t => t.ParentId).FirstOrDefaultAsync();
+            if (parentId is { } id) await RollUpAsync(db, id);
+        }
+        return touched;
+    }
+
+    public async Task<KanbanTask?> FindByKeyAsync(string key)
+    {
+        var dash = key.LastIndexOf('-');
+        if (dash <= 0 || !int.TryParse(key[(dash + 1)..], out var number)) return null;
+        var prefix = key[..dash].ToUpperInvariant();
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.KanbanTasks.FirstOrDefaultAsync(t => t.Board.KeyPrefix == prefix && t.Number == number);
     }
 
     public async Task SaveWipLimitsAsync(int boardId, Dictionary<KanbanTaskStatus, int> limits)
@@ -718,6 +944,9 @@ public record TaskSaveResult(bool Success, int TaskId, string? Error)
     public static TaskSaveResult Ok(int id) => new(true, id, null);
     public static TaskSaveResult Fail(string error) => new(false, 0, error);
 }
+
+public record SprintReportItem(KanbanTask Item, bool CanView, bool Finished);
+public record SprintReport(Sprint Sprint, List<SprintReportItem> Items, Burndown Burndown);
 
 public record MyWorkData(User Me, List<KanbanTask> Mine, List<TaskComment> Mentions, List<TaskActivity> Changes, DateTime ChangesSince,
     List<Sprint> ActiveSprints);

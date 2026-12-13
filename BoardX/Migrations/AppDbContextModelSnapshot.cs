@@ -27,6 +27,10 @@ namespace BoardX.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("GitLabSecret")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsArchived")
                         .HasColumnType("INTEGER");
 
@@ -57,6 +61,7 @@ namespace BoardX.Migrations
                         {
                             Id = 1,
                             Description = "",
+                            GitLabSecret = "",
                             IsArchived = false,
                             KeyPrefix = "BX",
                             Name = "Main",
@@ -212,6 +217,67 @@ namespace BoardX.Migrations
                     b.ToTable("KanbanTasks");
                 });
 
+            modelBuilder.Entity("BoardX.Models.Label", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Labels");
+                });
+
+            modelBuilder.Entity("BoardX.Models.MergeRequestLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PipelineStatus")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceBranch")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId", "Url")
+                        .IsUnique();
+
+                    b.ToTable("MergeRequestLinks");
+                });
+
             modelBuilder.Entity("BoardX.Models.Sprint", b =>
                 {
                     b.Property<int>("Id")
@@ -238,6 +304,10 @@ namespace BoardX.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScopeItemIds")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -269,6 +339,9 @@ namespace BoardX.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("DueRemindersEnabled")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("EmailPort")
                         .HasColumnType("INTEGER");
 
@@ -290,6 +363,9 @@ namespace BoardX.Migrations
 
                     b.Property<bool>("EmailUseSSL")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastDueReminderOn")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("TelegramBotToken")
                         .IsRequired()
@@ -327,6 +403,7 @@ namespace BoardX.Migrations
                             Id = 1,
                             ActiveNotificationMethods = "Telegram",
                             DefaultAssociatedUserIds = "",
+                            DueRemindersEnabled = false,
                             EmailPort = 587,
                             EmailReceiverEmails = "",
                             EmailSenderEmail = "",
@@ -491,6 +568,21 @@ namespace BoardX.Migrations
                     b.ToTable("DocumentKanbanTask");
                 });
 
+            modelBuilder.Entity("KanbanTaskLabel", b =>
+                {
+                    b.Property<int>("LabelsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TasksId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("LabelsId", "TasksId");
+
+                    b.HasIndex("TasksId");
+
+                    b.ToTable("TaskLabels", (string)null);
+                });
+
             modelBuilder.Entity("KanbanTaskUser", b =>
                 {
                     b.Property<int>("AssociatedUsersId")
@@ -504,6 +596,21 @@ namespace BoardX.Migrations
                     b.HasIndex("KanbanTaskId");
 
                     b.ToTable("TaskAssociatedUsers", (string)null);
+                });
+
+            modelBuilder.Entity("TaskBlocks", b =>
+                {
+                    b.Property<int>("BlockedId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BlockerId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("BlockedId", "BlockerId");
+
+                    b.HasIndex("BlockerId");
+
+                    b.ToTable("TaskBlocks");
                 });
 
             modelBuilder.Entity("BoardX.Models.Document", b =>
@@ -565,6 +672,17 @@ namespace BoardX.Migrations
                     b.Navigation("Sprint");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoardX.Models.MergeRequestLink", b =>
+                {
+                    b.HasOne("BoardX.Models.KanbanTask", "Task")
+                        .WithMany("MergeRequests")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("BoardX.Models.Sprint", b =>
@@ -649,6 +767,21 @@ namespace BoardX.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("KanbanTaskLabel", b =>
+                {
+                    b.HasOne("BoardX.Models.Label", null)
+                        .WithMany()
+                        .HasForeignKey("LabelsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.KanbanTask", null)
+                        .WithMany()
+                        .HasForeignKey("TasksId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("KanbanTaskUser", b =>
                 {
                     b.HasOne("BoardX.Models.User", null)
@@ -660,6 +793,21 @@ namespace BoardX.Migrations
                     b.HasOne("BoardX.Models.KanbanTask", null)
                         .WithMany()
                         .HasForeignKey("KanbanTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TaskBlocks", b =>
+                {
+                    b.HasOne("BoardX.Models.KanbanTask", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.KanbanTask", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -688,6 +836,8 @@ namespace BoardX.Migrations
                     b.Navigation("Children");
 
                     b.Navigation("Comments");
+
+                    b.Navigation("MergeRequests");
 
                     b.Navigation("Shares");
                 });

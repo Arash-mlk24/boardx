@@ -63,6 +63,13 @@
         <div class="w-36 relative">
             <CustomSelect TValue="int" @bind-Value="_filterDiscipline" Options="_disciplineFilterOptions" Placeholder="@L["Any discipline"]" />
         </div>
+        @if (_labels.Count > 0)
+        {
+            <div class="w-36 relative">
+                <CustomSelect TValue="int" @bind-Value="_filterLabel" Options="_labelFilterOptions" />
+            </div>
+        }
+        <button type="button" @onclick="() => _onlyBlocked = !_onlyBlocked" class="@Chip(_onlyBlocked)">@L["Blocked"]</button>
         <div class="w-36 relative">
             <CustomSelect TValue="int" @bind-Value="_groupBy" Options="_groupOptions" />
         </div>
@@ -214,9 +221,30 @@
                                 }
 
                                 @* Quieter cards: priority only when High, a date only when it is close; everything else is in the side panel. *@
-                                @if (task.Priority == KanbanTaskPriority.High || IsDueSoon(task) || task.Documents.Count > 0)
+                                @if (task.Priority == KanbanTaskPriority.High || IsDueSoon(task) || task.Documents.Count > 0 || task.Labels.Count > 0 || task.IsBlocked || task.MergeRequests.Count > 0)
                                 {
                                     <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                        @if (task.IsBlocked)
+                                        {
+                                            var waiting = task.BlockedBy.Where(b => b.Status != KanbanTaskStatus.Done).Select(b => b.Key);
+                                            <span class="flex items-center gap-1 text-[10px] font-bold uppercase rounded px-1.5 py-0.5 bg-red-500/15 text-red-400"
+                                                  title="@L["Waiting for {0}", string.Join(", ", waiting)]">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path></svg>
+                                                @L["Blocked"]
+                                            </span>
+                                        }
+                                        @foreach (var label in task.Labels.OrderBy(l => l.Name))
+                                        {
+                                            <span class="text-[10px] font-semibold rounded-full px-2 py-0.5 @LabelColors.Classes(label.Color)">@label.Name</span>
+                                        }
+                                        @if (task.MergeRequests.OrderByDescending(m => m.UpdatedAt).FirstOrDefault() is { } mr)
+                                        {
+                                            <span class="flex items-center gap-1 text-[11px] @(mr.State == "merged" ? "text-violet-400" : mr.PipelineStatus == "failed" ? "text-red-400" : "text-slate-400")"
+                                                  title="@mr.Title">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2" stroke-width="2"></circle><circle cx="6" cy="18" r="2" stroke-width="2"></circle><circle cx="18" cy="18" r="2" stroke-width="2"></circle><path stroke-linecap="round" stroke-width="2" d="M6 8v8M18 16V9a3 3 0 00-3-3h-3"></path></svg>
+                                                @DateHelper.Digits(task.MergeRequests.Count)
+                                            </span>
+                                        }
                                         @if (task.Priority == KanbanTaskPriority.High)
                                         {
                                             <span class="text-[10px] font-bold uppercase rounded px-1.5 py-0.5 @PriorityClass(task.Priority)">@L[task.Priority.ToString()]</span>
@@ -285,6 +313,7 @@
            NewItemParent="_newItemParent"
            ServerError="@_saveError"
                OpenSprints="_openSprints"
+               Labels="_labels"
                DefaultSprintId="@(_sprintView == "active" ? _activeSprint?.Id : null)"
            OnAddChild="OpenAddChildModal"
            AllDocuments="_allDocuments"
@@ -306,6 +335,7 @@
     [SupplyParameterFromQuery(Name = "board")] public int? BoardQuery { get; set; }
     [SupplyParameterFromQuery(Name = "item")] public int? ItemQuery { get; set; }
     [SupplyParameterFromQuery(Name = "sprint")] public string? SprintQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "new")] public int? NewQuery { get; set; }
 
     private List<Sprint> _openSprints = [];
     private Sprint? _activeSprint;
@@ -358,15 +388,25 @@
     private bool _onlyBugs;
     private bool _onlyOverdue;
     private int  _filterDiscipline;
+    private int  _filterLabel;
+    private bool _onlyBlocked;
+    private List<Label> _labels = [];
+
+    private IEnumerable<CustomSelectOption<int>> _labelFilterOptions =>
+    [
+        new() { Value = 0, Label = L["Any label"] },
+        .. _labels.Select(l => new CustomSelectOption<int> { Value = l.Id, Label = l.Name })
+    ];
     private int? _openedItemQuery;
 
-    private bool AnyFilter => _onlyMine || _onlyBugs || _onlyOverdue || _filterDiscipline != 0 || _filterUserId != 0
+    private bool AnyFilter => _onlyMine || _onlyBugs || _onlyOverdue || _filterDiscipline != 0 || _filterUserId != 0 || _filterLabel != 0 || _onlyBlocked
                               || _filterType != 0 || _filterPriority != 0 || !string.IsNullOrWhiteSpace(_search);
 
     private void ClearFilters()
     {
         (_onlyMine, _onlyBugs, _onlyOverdue) = (false, false, false);
-        (_filterDiscipline, _filterUserId, _filterType, _filterPriority) = (0, 0, 0, 0);
+        (_filterDiscipline, _filterUserId, _filterType, _filterPriority, _filterLabel) = (0, 0, 0, 0, 0);
+        _onlyBlocked = false;
         _search = string.Empty;
     }
 
@@ -442,12 +482,15 @@
             (_filterPriority == 0 || (int)t.Priority + 1 == _filterPriority) &&
             (_filterDiscipline == 0 || (t.Discipline is { } d && (int)d + 1 == _filterDiscipline)) &&
             InSprintView(t) &&
+            (_filterLabel == 0 || t.Labels.Any(l => l.Id == _filterLabel)) &&
+            (!_onlyBlocked || t.IsBlocked) &&
             (!_onlyMine || IsMine(t)) &&
             (!_onlyBugs || t.IsBug) &&
             (!_onlyOverdue || IsDueSoon(t)) &&
             (string.IsNullOrWhiteSpace(_search) ||
              t.Title.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
              t.Key.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+             t.Labels.Any(l => l.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)) ||
              t.Description.Contains(_search, StringComparison.OrdinalIgnoreCase)));
 
     private async Task MoveAsync(KanbanTask task, int delta)
@@ -472,6 +515,7 @@
                                             await KanbanService.GetBoardsAsync());
         
         _openSprints = await KanbanService.GetOpenSprintsAsync();
+        _labels = await KanbanService.GetLabelsAsync();
         var settings = await KanbanService.GetSystemSettingAsync();
         _defaultAssociatedUserIds = string.IsNullOrWhiteSpace(settings.DefaultAssociatedUserIds)
             ? new List<int>()
@@ -505,6 +549,13 @@
         {
             _openedItemQuery = ItemQuery;
             OpenEditTaskModal(linked);
+        }
+
+        // "c" anywhere lands here with ?new=1; drop the flag so a refresh doesn't reopen the panel.
+        if (NewQuery == 1)
+        {
+            OpenAddTaskModal();
+            Nav.NavigateTo($"board?board={_boardId}", replace: true);
         }
     }
 

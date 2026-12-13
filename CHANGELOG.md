@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Requirements page: a tree of business requirements, product items and technical tasks with progress bars.
+- Sprint report with committed and finished points and a burndown chart.
+- Coloured labels (managed on the Boards page), label filter and search, and blocked-by links with a red Blocked marker on cards.
+- GitLab and HamGit integration: a per-board webhook links merge requests that mention an item key, moves the item to Review when one opens and to Done when it merges, and shows pipeline status. `/i/BX-42` short links open an item.
+- Keyboard shortcuts: `c` create, `/` search, `g` then `m`/`b`/`s`/`r`/`d` to move between pages, `?` for the list.
+- Optional morning reminders for items due tomorrow or overdue, sent through Telegram or email.
 - Optional sprints per board: plan them by moving items from the backlog, start one, and close it, sending unfinished items to the next sprint or back to the backlog. Closed sprints keep their committed and finished points.
 - Optional story points (1, 2, 3, 5, 8) on technical tasks and childless product items, with a tooltip explaining them.
 - Board switcher for Active sprint / Backlog / All work, soft work-in-progress limits per column, and grouping cards by assignee, parent or priority.
