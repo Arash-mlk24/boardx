@@ -1,6 +1,7 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject KanbanService KanbanService
 @inject WorkLogService WorkLogs
+@inject AttachmentService Attachments
 
 
 @if (IsOpen || _ghost)
@@ -154,6 +155,24 @@
 
                     <PanelSection Title="@L["Description"]" Icon="M4 6h16M4 10h16M4 14h10">
 <MarkdownEditor @key="_editorKey" Value="@_description" ValueChanged="v => _description = v" Placeholder="@L["Details (markdown supported)..."]" ReadOnly="!_canEdit" StartInPreview="EditingTask is not null" />
+                        <div class="mt-3 flex flex-col gap-2">
+                            @if (EditingTask is null)
+                            {
+                                <p class="text-xs text-slate-500">@L["Save the item first, then you can attach files."]</p>
+                            }
+                            else
+                            {
+                                <AttachmentList Items="ItemFiles" CanRemove="a => a.UserId == CurrentUserId" OnRemove="RemoveAttachmentAsync" />
+                                @if (_canEdit)
+                                {
+                                    <FilePicker OnPicked="AttachToItemAsync" />
+                                }
+                                @if (!string.IsNullOrEmpty(_attachError))
+                                {
+                                    <p role="alert" class="text-xs text-red-400">@_attachError</p>
+                                }
+                            }
+                        </div>
                     </PanelSection>
 
                     @if (EditingTask is not null)
@@ -479,6 +498,7 @@
                                         {
                                             <div class="md-body prose prose-sm prose-invert max-w-none text-slate-200 text-sm">@MarkdownHelper.ToHtml(Mentions.Highlight(c.Body, _usernames))</div>
                                         }
+                                        <AttachmentList Items="CommentFiles(c.Id)" Class="mt-2" CanRemove="a => a.UserId == CurrentUserId" OnRemove="RemoveAttachmentAsync" />
                                     </div>
                                 </li>
                             }
@@ -498,8 +518,12 @@
                                     }
                                 </div>
                             }
+                            <PendingFileList Files="_commentFiles" OnRemove="f => _commentFiles.Remove(f)" Class="mt-1.5" />
                             <div class="flex items-center justify-between mt-1">
-                                <span class="text-xs text-red-400">@_commentError</span>
+                                <span class="flex items-center gap-2">
+                                    <FilePicker OnPicked="files => _commentFiles.AddRange(files)" Label="@L["Attach"]" />
+                                    <span class="text-xs text-red-400">@_commentError</span>
+                                </span>
                                 <button type="button" @onclick="AddCommentAsync" disabled="@string.IsNullOrWhiteSpace(_newComment)"
                                         class="bg-slate-700 hover:bg-slate-600 disabled:opacity-40 text-slate-100 text-xs font-semibold rounded-md px-3 py-1.5">@L["Comment"]</button>
                             </div>
@@ -520,6 +544,10 @@
                                     @if (a.Kind is ActivityKinds.Comment or ActivityKinds.MergeRequest)
                                     {
                                         <span>: “@a.NewValue”</span>
+                                    }
+                                    else if (a.Kind == ActivityKinds.Attachment)
+                                    {
+                                        <span>: @(a.NewValue is not null ? "+ " + a.NewValue : "− " + a.OldValue)</span>
                                     }
                                     else if (a.OldValue is not null || a.NewValue is not null)
                                     {
@@ -626,6 +654,9 @@
     private string _newComment = string.Empty;
     private string? _commentError;
     private List<WorkLog> _workLogs = [];
+    private List<Attachment> _attachments = [];
+    private List<PendingFile> _commentFiles = [];
+    private string? _attachError;
     private DateTime? _logDay = DateTime.Today;
     private TimeOnly? _logFrom = new(9, 0), _logTo = new(10, 0);
     private string _logNote = "";
@@ -676,6 +707,7 @@
     {
         if (EditingTask is null) return;
         _comments = await KanbanService.GetCommentsAsync(EditingTask.Id, CurrentUserId);
+        _attachments = await Attachments.GetForTaskAsync(EditingTask.Id, CurrentUserId);
         _activity = await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
     }
 
@@ -727,13 +759,51 @@
         _workLogs = await WorkLogs.GetForTaskAsync(EditingTask.Id, CurrentUserId);
     }
 
+    private IReadOnlyList<Attachment> ItemFiles => _attachments.Where(a => a.CommentId is null).ToList();
+
+    private IReadOnlyList<Attachment> CommentFiles(int commentId) => _attachments.Where(a => a.CommentId == commentId).ToList();
+
+    private async Task AttachToItemAsync(List<PendingFile> files)
+    {
+        if (EditingTask is null) return;
+        _attachError = null;
+        foreach (var file in files)
+        {
+            var result = await Attachments.AddAsync(EditingTask.Id, null, file, CurrentUserId);
+            if (!result.Success) _attachError = $"{AttachmentTypes.SafeName(file.Name)}: {L[result.Error!]}";
+        }
+        await ReloadAttachmentsAsync();
+    }
+
+    private async Task RemoveAttachmentAsync(Attachment attachment)
+    {
+        await Attachments.RemoveAsync(attachment.Id, CurrentUserId);
+        await ReloadAttachmentsAsync();
+    }
+
+    private async Task ReloadAttachmentsAsync()
+    {
+        if (EditingTask is null) return;
+        _attachments = await Attachments.GetForTaskAsync(EditingTask.Id, CurrentUserId);
+        _activity = await KanbanService.GetActivityAsync(EditingTask.Id, CurrentUserId);
+    }
+
     private async Task AddCommentAsync()
     {
         if (EditingTask is null) return;
         var result = await KanbanService.AddCommentAsync(EditingTask.Id, _newComment, CurrentUserId);
         if (!result.Success) { _commentError = L[result.Error!]; return; }
+
+        var failed = new List<string>();
+        foreach (var file in _commentFiles)
+        {
+            var attached = await Attachments.AddAsync(EditingTask.Id, result.TaskId, file, CurrentUserId);
+            if (!attached.Success) failed.Add($"{AttachmentTypes.SafeName(file.Name)}: {L[attached.Error!]}");
+        }
+
         _newComment = string.Empty;
-        _commentError = null;
+        _commentFiles = [];
+        _commentError = failed.Count > 0 ? string.Join(" ", failed) : null;
         await ReloadCommentsAsync();
     }
 
@@ -865,6 +935,9 @@
             _commentError = null;
             _editingCommentId = null;
             _workLogs = EditingTask is null ? [] : await WorkLogs.GetForTaskAsync(EditingTask.Id, CurrentUserId);
+            _attachments = EditingTask is null ? [] : await Attachments.GetForTaskAsync(EditingTask.Id, CurrentUserId);
+            _commentFiles = [];
+            _attachError = null;
             _logDay = DateTime.Today;
             _logFrom = new TimeOnly(9, 0);
             _logTo = new TimeOnly(10, 0);

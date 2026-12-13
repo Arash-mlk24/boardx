@@ -1,0 +1,23 @@
+@* Files picked but not saved yet (a new comment or report): name, size and a remove button. *@
+@if (Files.Count > 0)
+{
+    <ul class="flex flex-wrap gap-1.5 @Class">
+        @foreach (var f in Files)
+        {
+            <li class="flex items-center gap-1.5 max-w-[16rem] text-xs bg-slate-800 border border-slate-700 rounded-md ps-2 pe-1 py-1 text-slate-200">
+                <span class="truncate">@AttachmentTypes.SafeName(f.Name)</span>
+                <span class="text-slate-500 shrink-0">@DateHelper.Digits(AttachmentTypes.FormatSize(f.Data.Length))</span>
+                <button type="button" @onclick="() => OnRemove.InvokeAsync(f)" aria-label="@L["Remove {0}", AttachmentTypes.SafeName(f.Name)]" title="@L["Remove"]"
+                        class="w-4 h-4 rounded flex items-center justify-center text-slate-500 hover:text-red-400">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PendingFile> Files { get; set; } = [];
+    [Parameter] public EventCallback<PendingFile> OnRemove { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

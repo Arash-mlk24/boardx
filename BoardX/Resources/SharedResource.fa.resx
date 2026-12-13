@@ -542,4 +542,16 @@
   <data name="By person" xml:space="preserve"><value>به تفکیک فرد</value></data>
   <data name="Show only this person" xml:space="preserve"><value>فقط این فرد را نشان بده</value></data>
   <data name="Entries: {0}" xml:space="preserve"><value>ثبت‌ها: {0}</value></data>
+  <data name="Attachments" xml:space="preserve"><value>پیوست‌ها</value></data>
+  <data name="Attach files" xml:space="preserve"><value>پیوست فایل</value></data>
+  <data name="Attach" xml:space="preserve"><value>پیوست</value></data>
+  <data name="Attach screenshots or logs" xml:space="preserve"><value>پیوست تصویر یا لاگ</value></data>
+  <data name="Remove {0}" xml:space="preserve"><value>حذف {0}</value></data>
+  <data name="Save the item first, then you can attach files." xml:space="preserve"><value>ابتدا آیتم را ذخیره کنید، سپس می‌توانید فایل پیوست کنید.</value></data>
+  <data name="This file type isn't allowed." xml:space="preserve"><value>این نوع فایل مجاز نیست.</value></data>
+  <data name="The file is empty." xml:space="preserve"><value>فایل خالی است.</value></data>
+  <data name="The file is larger than 10 MB." xml:space="preserve"><value>حجم فایل بیشتر از ۱۰ مگابایت است.</value></data>
+  <data name="You cannot attach files here." xml:space="preserve"><value>شما نمی‌توانید در اینجا فایل پیوست کنید.</value></data>
+  <data name="This item has too many attachments." xml:space="preserve"><value>این آیتم پیوست‌های زیادی دارد.</value></data>
+  <data name="changed attachments" xml:space="preserve"><value>پیوست‌ها را تغییر داد</value></data>
 </root>

@@ -1,0 +1,45 @@
+@* Files already saved on an item or comment: image thumbnails and file chips, with a remove button where allowed. *@
+@if (Items.Count > 0)
+{
+    <ul class="flex flex-wrap gap-2 @Class">
+        @foreach (var a in Items)
+        {
+            <li class="group relative">
+                @if (a.IsImage)
+                {
+                    <a href="@Url(a)" target="_blank" rel="noopener" title="@a.FileName"
+                       class="block w-28 h-20 rounded-lg overflow-hidden border border-slate-700 bg-slate-900 hover:border-indigo-500">
+                        <img src="@Url(a)" alt="@a.FileName" loading="lazy" class="w-full h-full object-cover" />
+                    </a>
+                }
+                else
+                {
+                    <a href="@Url(a)" target="_blank" rel="noopener" title="@a.FileName"
+                       class="flex items-center gap-2 max-w-[14rem] h-10 px-2.5 rounded-lg border border-slate-700 bg-slate-800/60 hover:border-indigo-500 text-slate-200">
+                        <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium truncate">@a.FileName</span>
+                            <span class="block text-[10px] text-slate-500">@DateHelper.Digits(AttachmentTypes.FormatSize(a.Size))</span>
+                        </span>
+                    </a>
+                }
+                @if (CanRemove?.Invoke(a) == true)
+                {
+                    <button type="button" @onclick="() => OnRemove.InvokeAsync(a)" aria-label="@L["Remove {0}", a.FileName]" title="@L["Remove"]"
+                            class="absolute -top-1.5 -end-1.5 w-5 h-5 rounded-full bg-slate-900 border border-slate-600 text-slate-400 hover:text-red-400 hover:border-red-500 flex items-center justify-center">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Attachment> Items { get; set; } = [];
+    [Parameter] public Func<Attachment, bool>? CanRemove { get; set; }
+    [Parameter] public EventCallback<Attachment> OnRemove { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private static string Url(Attachment a) => $"attachments/{a.Id}";
+}

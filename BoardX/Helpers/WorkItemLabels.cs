@@ -36,6 +36,7 @@ public static class WorkItemLabels
         ActivityKinds.Labels => "changed labels",
         ActivityKinds.BlockedBy => "changed blockers",
         ActivityKinds.MergeRequest => "linked a merge request",
+        ActivityKinds.Attachment => "changed attachments",
         _ => kind
     };
 }
