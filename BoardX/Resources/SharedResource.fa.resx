@@ -496,4 +496,21 @@
   <data name="Your role can't create this kind of item." xml:space="preserve"><value>نقش شما اجازه ساخت این نوع آیتم را ندارد.</value></data>
   <data name="Your role can't make this kind of item." xml:space="preserve"><value>نقش شما اجازه تبدیل به این نوع آیتم را ندارد.</value></data>
   <data name="Your role can't manage sprints." xml:space="preserve"><value>نقش شما اجازه مدیریت اسپرینت‌ها را ندارد.</value></data>
+  <data name="Support" xml:space="preserve"><value>پشتیبانی</value></data>
+  <data name="File a report for the product team and follow what happens to it." xml:space="preserve"><value>برای تیم محصول گزارش ثبت کنید و پیگیری کنید چه بر سر آن می‌آید.</value></data>
+  <data name="New support report" xml:space="preserve"><value>گزارش پشتیبانی جدید</value></data>
+  <data name="A short summary of the problem" xml:space="preserve"><value>خلاصه‌ای کوتاه از مشکل</value></data>
+  <data name="What happened" xml:space="preserve"><value>چه اتفاقی افتاد</value></data>
+  <data name="Steps to reproduce" xml:space="preserve"><value>مراحل بازتولید</value></data>
+  <data name="Impact" xml:space="preserve"><value>تأثیر</value></data>
+  <data name="Who reported it" xml:space="preserve"><value>چه کسی گزارش داد</value></data>
+  <data name="Report {0} filed." xml:space="preserve"><value>گزارش {0} ثبت شد.</value></data>
+  <data name="File report" xml:space="preserve"><value>ثبت گزارش</value></data>
+  <data name="Reports" xml:space="preserve"><value>گزارش‌ها</value></data>
+  <data name="Search reports..." xml:space="preserve"><value>جستجوی گزارش‌ها...</value></data>
+  <data name="Only mine" xml:space="preserve"><value>فقط مال من</value></data>
+  <data name="No reports match." xml:space="preserve"><value>گزارشی پیدا نشد.</value></data>
+  <data name="Give the report a title." xml:space="preserve"><value>برای گزارش عنوان بنویسید.</value></data>
+  <data name="Describe what happened." xml:space="preserve"><value>شرح دهید چه اتفاقی افتاد.</value></data>
+  <data name="Could not save the report." xml:space="preserve"><value>گزارش ذخیره نشد.</value></data>
 </root>

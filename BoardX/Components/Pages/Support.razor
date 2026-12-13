@@ -1,0 +1,199 @@
+@page "/support"
+@attribute [Authorize(Policy = nameof(Permission.CreateSupport))]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Support"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="mb-4">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Support"]</h1>
+        <p class="text-xs text-slate-500 mt-1">@L["File a report for the product team and follow what happens to it."]</p>
+    </header>
+
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] items-start">
+
+        <section aria-labelledby="new-report-title" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h2 id="new-report-title" class="text-sm font-semibold text-slate-100 mb-3">@L["New support report"]</h2>
+
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label for="sr-title" class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
+                    <input id="sr-title" type="text" @bind="_title" @bind:event="oninput" maxlength="200" placeholder="@L["A short summary of the problem"]"
+                           class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+
+                @Field("sr-what", L["What happened"], _what, v => _what = v, 4)
+                @Field("sr-steps", L["Steps to reproduce"], _steps, v => _steps = v, 3)
+                @Field("sr-impact", L["Impact"], _impact, v => _impact = v, 2)
+                @Field("sr-who", L["Who reported it"], _who, v => _who = v, 2)
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Priority"]</label>
+                        <CustomSelect TValue="KanbanTaskPriority" @bind-Value="_priority" Options="_priorityOptions" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">@L["Board"]</label>
+                        <CustomSelect TValue="int" @bind-Value="_boardId" Options="_boardOptions" />
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <p role="alert" class="text-sm text-red-400">@L[_error]</p>
+                }
+                @if (_justCreated is { } key)
+                {
+                    <p role="status" class="text-sm text-emerald-400">@L["Report {0} filed.", key]</p>
+                }
+
+                <div class="flex justify-end">
+                    <button type="button" @onclick="SubmitAsync" disabled="@_saving"
+                            class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["File report"]</button>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="reports-title" class="min-w-0">
+            <div class="flex flex-wrap items-center gap-3 mb-2">
+                <h2 id="reports-title" class="text-sm font-semibold text-slate-100 me-auto">@L["Reports"] <span class="text-slate-500 font-normal">@DateHelper.Digits(Shown.Count)</span></h2>
+                <input type="search" @bind="_search" @bind:event="oninput" placeholder="@L["Search reports..."]" aria-label="@L["Search reports..."]"
+                       class="w-48 bg-slate-900 border border-slate-800 text-sm rounded-lg px-2.5 py-1.5" />
+                <label class="flex items-center gap-2 text-sm text-slate-300">
+                    <input type="checkbox" @bind="_onlyMine" class="w-4 h-4 accent-indigo-500" />
+                    @L["Only mine"]
+                </label>
+                <label class="flex items-center gap-2 text-sm text-slate-300">
+                    <input type="checkbox" @bind="_showDone" class="w-4 h-4 accent-indigo-500" />
+                    @L["Show finished"]
+                </label>
+            </div>
+
+            @if (_loaded && Shown.Count == 0)
+            {
+                <p class="text-sm text-slate-500 py-10 text-center bg-slate-900 border border-slate-800 rounded-xl">@L["No reports match."]</p>
+            }
+            else
+            {
+                <ul class="bg-slate-900 border border-slate-800 rounded-xl divide-y divide-slate-800/70 overflow-hidden">
+                    @foreach (var report in Shown)
+                    {
+                        var children = report.Children.Count;
+                        var done = report.Children.Count(c => c.Status == KanbanTaskStatus.Done);
+                        <li>
+                            <ItemLink Task="report" OnChanged="LoadAsync" Class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800/60">
+                                <span class="w-2 h-2 rounded-full shrink-0 @Dot(report.Status)" aria-hidden="true"></span>
+                                <span class="font-mono text-[11px] text-slate-500 shrink-0">@report.Key</span>
+                                <span class="text-sm text-slate-100 truncate flex-1">@report.Title</span>
+                                @if (report.Priority == KanbanTaskPriority.High)
+                                {
+                                    <span class="text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded px-1.5 shrink-0">@L["High"]</span>
+                                }
+                                @if (children > 0)
+                                {
+                                    <span class="text-[11px] text-slate-400 shrink-0" title="@L["{0} of {1} children done", DateHelper.Digits(done), DateHelper.Digits(children)]">@DateHelper.Digits(done)/@DateHelper.Digits(children)</span>
+                                }
+                                <span class="text-[11px] font-medium text-slate-300 bg-slate-800 rounded px-2 py-0.5 shrink-0">@L[StatusLabels.For(report.Status)]</span>
+                            </ItemLink>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private List<KanbanTask> _reports = [];
+    private List<Board> _boards = [];
+    private int _userId;
+    private bool _loaded, _saving, _onlyMine, _showDone;
+    private string _search = "";
+
+    private string _title = "", _what = "", _steps = "", _impact = "", _who = "";
+    private KanbanTaskPriority _priority = KanbanTaskPriority.Medium;
+    private int _boardId;
+    private string? _error, _justCreated;
+
+    private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions => Enum.GetValues<KanbanTaskPriority>()
+        .Select(p => new CustomSelectOption<KanbanTaskPriority> { Value = p, Label = L[p.ToString()] });
+    private IEnumerable<CustomSelectOption<int>> _boardOptions => _boards
+        .Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name });
+
+    private List<KanbanTask> Shown => _reports
+        .Where(r => _showDone || r.Status != KanbanTaskStatus.Done)
+        .Where(r => !_onlyMine || r.UserId == _userId || r.OwnerId == _userId)
+        .Where(r => string.IsNullOrWhiteSpace(_search)
+                    || r.Title.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                    || r.Key.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(r => r.Id)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _boards = await KanbanService.GetBoardsAsync();
+        _boardId = _boards.FirstOrDefault()?.Id ?? 0;
+        await LoadAsync();
+    }
+
+    private async System.Threading.Tasks.Task LoadAsync()
+    {
+        _reports = (await KanbanService.GetTasksAsync(_userId)).Where(t => t.Type == WorkItemType.Support).ToList();
+        _loaded = true;
+    }
+
+    private async System.Threading.Tasks.Task SubmitAsync()
+    {
+        _error = null;
+        _justCreated = null;
+        if (string.IsNullOrWhiteSpace(_title)) { _error = "Give the report a title."; return; }
+        if (string.IsNullOrWhiteSpace(_what)) { _error = "Describe what happened."; return; }
+
+        _saving = true;
+        var task = new KanbanTask
+        {
+            Type = WorkItemType.Support,
+            Title = _title.Trim(),
+            Description = Compose(),
+            Priority = _priority,
+            BoardId = _boardId,
+            UserId = _userId,
+            Status = BoardLists.StartFor(WorkItemType.Support)
+        };
+        var result = await KanbanService.CreateTaskAsync(task, [], [], [], _userId);
+        _saving = false;
+
+        if (!result.Success) { _error = result.Error ?? "Could not save the report."; return; }
+
+        _justCreated = $"{_boards.FirstOrDefault(b => b.Id == _boardId)?.KeyPrefix}-{task.Number}";
+        _title = _what = _steps = _impact = _who = "";
+        _priority = KanbanTaskPriority.Medium;
+        await LoadAsync();
+    }
+
+    // Keeps the same headings as the Support report template, so a report filed here reads like one made on the board.
+    private string Compose() =>
+        $"## What happened\n{_what.Trim()}\n\n## Steps to reproduce\n{_steps.Trim()}\n\n## Impact\n{_impact.Trim()}\n\n## Who reported it\n{_who.Trim()}\n";
+
+    private RenderFragment Field(string id, string label, string value, Action<string> set, int rows) => __builder =>
+    {
+        <div>
+            <label for="@id" class="block text-xs font-medium text-slate-400 mb-1">@label</label>
+            <textarea id="@id" rows="@rows" value="@value" @oninput="e => set(e.Value?.ToString() ?? string.Empty)"
+                      class="w-full bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"></textarea>
+        </div>
+    };
+
+    private static string Dot(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo => "bg-blue-400",
+        KanbanTaskStatus.InProgress => "bg-amber-400",
+        KanbanTaskStatus.Review => "bg-purple-400",
+        KanbanTaskStatus.Discovery => "bg-cyan-400",
+        KanbanTaskStatus.Testing => "bg-orange-400",
+        _ => "bg-emerald-400"
+    };
+}

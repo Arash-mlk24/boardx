@@ -27,6 +27,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Helpers/WorkItemLabels.cs` | Type/activity display text (also the translation keys) and the fixed per-type description templates |
 | `Components/Pages/Boards.razor` | Admin page to create, rename and archive boards, and set per-column WIP limits (`Board.WipLimits`, e.g. `InProgress=3`) |
 | `Models/Sprint.cs` / `Helpers/SprintRules.cs` | Sprints (Planned/Active/Closed, points snapshot at close) and their pure rules: point scale, eligibility, default dates, WIP parsing |
+| `Components/Pages/Support.razor` | `/support` (policy `CreateSupport`): structured form that files a Support report (description composed with the template headings, starts in Discovery, assigned to the filer) and a list of visible reports that open in the item panel |
 | `Components/Pages/Requirements.razor` | `/requirements`: Business → Product → Technical tree with leaf-based progress; private children count but stay unnamed |
 | `Components/Pages/SprintReportPage.razor` | `/sprints/{id}/report`: committed/finished points and an SVG burndown (`SprintRules.BuildBurndown`, fed by the status activity log and `Sprint.ScopeItemIds`) |
 | `Models/Label.cs` | Global coloured labels (`LabelColors` holds the fixed palette and full Tailwind class strings); managed on the Boards page |
