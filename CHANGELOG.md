@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 - Release notes (`/releases`, in the sidebar for every role except support agents): pick a board (or all), a period (presets, a sprint's dates or your own From/To) and get the product items finished in it, grouped into "New and improved" and "Fixes" (bugs), with technical tasks under "Under the hood" when you include them. Shows a preview, copies the notes as Markdown, and can hide the item keys. An item counts from the last time it moved to Done; private items and archived boards are left out.
 - Support dashboard (`/support/dashboard`, in the sidebar and linked from Support and Triage): open reports, longest wait, typical time to done (median, and the share finished within a week), reports filed and finished in the last 4, 8 or 12 weeks, open reports by age and by list, a weekly filed-versus-finished chart with a table view, and the ten reports waiting longest. Time to done runs from the report's creation to the last time it moved to Done. Everyone who sees support reports can open it, including support agents; private reports follow the usual sharing rules.
