@@ -5,7 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- Tour: the highlight now glides from one target to the next and the popover slides with it, instead of disappearing and reappearing. When a step has nothing to point at, the highlight fades out and the page dims evenly. People who ask their system for reduced motion get the old instant change.
+
 ### Fixed
+- Board bulk-action bar: on a phone in Persian the selected count wrapped onto two lines. The count stays on one line and the links wrap as whole items.
 - Light theme: accent text (indigo, amber, emerald, red, rose and the other coloured text shades) was too pale on the light theme, for example the selected period on the support dashboard and the "20 d" figure. Those shades now switch to darker ones in the light theme, app-wide, and darken on hover.
 - Persian: "Dismiss" and "Last 30 days" were untranslated, durations on the Time page wrapped onto two lines, and the release notes list put its bullets on the opposite side from the text.
 

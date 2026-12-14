@@ -9,17 +9,13 @@
 {
     var step = Steps[_step];
     <div class="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-        @if (_rect is { } r)
-        {
-            <div class="absolute rounded-lg outline outline-2 outline-indigo-400 pointer-events-none transition-all duration-200"
-                 style="left:@Px(r.X - 4);top:@Px(r.Y - 4);width:@Px(r.Width + 8);height:@Px(r.Height + 8);box-shadow:0 0 0 9999px rgb(0 0 0 / .65)"></div>
-        }
-        else
-        {
-            <div class="absolute inset-0 bg-black/65"></div>
-        }
+        @* Both layers stay in the DOM so the highlight glides to the next target (and fades when a step has none) instead of
+           disappearing and reappearing. The hole keeps its last position while hidden. *@
+        <div class="absolute inset-0 bg-black/65 transition-opacity duration-300 motion-reduce:transition-none @(_rect is null ? "opacity-100" : "opacity-0")"></div>
+        <div class="absolute rounded-lg outline outline-2 outline-indigo-400 pointer-events-none ease-out motion-reduce:transition-none @(_holePlaced ? "transition-[left,top,width,height,opacity] duration-300" : "transition-opacity duration-300") @(_rect is null ? "opacity-0" : "opacity-100")"
+             style="@HoleStyle()"></div>
 
-        <div class="absolute w-[min(22rem,calc(100vw-1.5rem))] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-4"
+        <div class="absolute w-[min(22rem,calc(100vw-1.5rem))] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-4 ease-out transition-[left,top,transform] duration-300 motion-reduce:transition-none"
              style="@PopoverStyle()">
             <p class="text-[11px] font-semibold text-indigo-400 mb-1">@L["Step {0} of {1}", DateHelper.Digits(_step + 1), DateHelper.Digits(Steps.Length)]</p>
             <h2 id="tour-title" class="text-base font-semibold text-white mb-1">@L[step.Title]</h2>
@@ -80,6 +76,8 @@
     private int _step;
     private int _userId;
     private TargetRect? _rect;
+    private TargetRect? _holeRect;
+    private bool _holePlaced;
     private IJSObjectReference? _module;
     private bool _measure;
 
@@ -94,7 +92,9 @@
     private Task GoAsync(int step)
     {
         _step = step;
-        _rect = null;
+        // Keep the previous highlight until the next target is measured so it can glide there; a step with no target fades it out.
+        if (Steps[step].TargetId is null) _rect = null;
+        if (_holeRect is not null) _holePlaced = true;
         var route = Steps[step].Route;
         var current = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
         if (!string.Equals(current, route, StringComparison.OrdinalIgnoreCase)) Nav.NavigateTo(route);
@@ -111,12 +111,16 @@
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./tour.js");
         // The target page may still be loading after navigation; retry briefly, then fall back to a centred popover.
         var step = _step;
-        for (var attempt = 0; attempt < 15 && _rect is null && step == _step; attempt++)
+        TargetRect? found = null;
+        for (var attempt = 0; attempt < 15 && found is null && step == _step; attempt++)
         {
-            _rect = await _module.InvokeAsync<TargetRect?>("rect", id);
-            if (_rect is null) await Task.Delay(150);
+            found = await _module.InvokeAsync<TargetRect?>("rect", id);
+            if (found is null) await Task.Delay(150);
         }
-        if (step == _step) StateHasChanged();
+        if (step != _step) return;
+        _rect = found;
+        if (found is not null) _holeRect = found;
+        StateHasChanged();
     }
 
     private async Task FinishAsync()
@@ -124,6 +128,10 @@
         _active = false;
         await KanbanService.MarkTourSeenAsync(_userId);
     }
+
+    private string HoleStyle() => _holeRect is { } r
+        ? $"left:{Px(r.X - 4)};top:{Px(r.Y - 4)};width:{Px(r.Width + 8)};height:{Px(r.Height + 8)};box-shadow:0 0 0 9999px rgb(0 0 0 / .65)"
+        : "left:0;top:0;width:0;height:0";
 
     private static string Px(double value) => $"{value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}px";
 

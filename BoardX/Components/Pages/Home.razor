@@ -266,8 +266,8 @@
             }
 
             <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl px-3 py-2.5 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-x-4">
-                <div class="flex items-center gap-3 text-sm">
-                    <span class="font-semibold text-slate-100" aria-live="polite">@L["{0} selected", DateHelper.Digits(SelectedTasks.Count)]</span>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span class="font-semibold text-slate-100 whitespace-nowrap" aria-live="polite">@L["{0} selected", DateHelper.Digits(SelectedTasks.Count)]</span>
                     <button type="button" @onclick="SelectAllShown" class="text-indigo-400 hover:text-indigo-300 font-medium">@L["Select all shown"]</button>
                     <button type="button" @onclick="() => _selected.Clear()" disabled="@(SelectedTasks.Count == 0)" class="text-slate-400 hover:text-slate-100 disabled:opacity-40">@L["Clear"]</button>
                     <button type="button" @onclick="ToggleSelecting" class="ms-auto md:ms-0 text-slate-400 hover:text-slate-100">@L["Done"]</button>
