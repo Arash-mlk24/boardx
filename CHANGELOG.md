@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Time page (`/time`, admins only): working time by person and period, with a person filter, From/To dates, quick presets (today, last 7 days, this month, last month in your calendar) and the entries behind the totals. Hours on private items count, but their titles stay hidden.
 
 ### Fixed
+- Users: deleting a user no longer deletes the items assigned to them. The delete dialog asks who takes the items over (required when there are any), the move is logged on each item, and their private items, which can't be handed over without exposing them, are the only ones deleted with the account, with the count shown first. Items filed under one of those private items stay, without the parent.
 - Users: the last admin can no longer lose the Admin role or be deleted, and you can't delete your own account. The rules now live in the server (the first admin was already protected in the page). Deleting a user asks for confirmation and says how many assigned items go with the account.
 - My work: "Since your last visit" was always empty because the page marked the visit as seen during prerender, before the live page loaded.
 

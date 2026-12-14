@@ -38,4 +38,22 @@ public class UserRulesTests
         Assert.Null(UserRules.DeleteError(UserRole.Member, false, false, 0));
         Assert.Null(UserRules.DeleteError(UserRole.Admin, false, false, 1));
     }
+
+    [Fact]
+    public void Reassign_NotNeededWithoutItems() =>
+        Assert.Null(UserRules.ReassignError(itemsToMove: 0, targetId: null, deletedId: 5, targetExists: false));
+
+    [Fact]
+    public void Reassign_NeedsATargetWhenThereAreItems() =>
+        Assert.Equal("Choose who takes over their items.", UserRules.ReassignError(3, null, 5, false));
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(9, false)]
+    public void Reassign_TargetMustBeAnotherExistingUser(int target, bool exists) =>
+        Assert.Equal("Choose another user to take over their items.", UserRules.ReassignError(3, target, 5, exists));
+
+    [Fact]
+    public void Reassign_AcceptsAnotherUser() =>
+        Assert.Null(UserRules.ReassignError(3, 7, 5, true));
 }

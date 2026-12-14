@@ -591,7 +591,6 @@
   <data name="{0} created {1} as {2}" xml:space="preserve"><value>{0} کاربر {1} را با نقش {2} ساخت</value></data>
   <data name="{0} deleted {1} ({2})" xml:space="preserve"><value>{0} کاربر {1} ({2}) را حذف کرد</value></data>
   <data name="{0} changed {1} from {2} to {3}" xml:space="preserve"><value>{0} نقش {1} را از {2} به {3} تغییر داد</value></data>
-  <data name="Delete {0}? The {1} item(s) assigned to them are deleted too, with their comments, time entries and files. This cannot be undone." xml:space="preserve"><value>{0} حذف شود؟ {1} آیتم واگذارشده به او نیز با نظرات، زمان‌های ثبت‌شده و فایل‌هایش حذف می‌شود. این کار قابل بازگشت نیست.</value></data>
   <data name="Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone." xml:space="preserve"><value>{0} حذف شود؟ نظرات، زمان‌های ثبت‌شده و فایل‌های او نیز حذف می‌شوند. این کار قابل بازگشت نیست.</value></data>
   <data name="Saved views" xml:space="preserve"><value>نماهای ذخیره‌شده</value></data>
   <data name="Views" xml:space="preserve"><value>نماها</value></data>
@@ -667,4 +666,11 @@
   <data name="New and improved" xml:space="preserve"><value>جدید و بهبودیافته</value></data>
   <data name="Fixes" xml:space="preserve"><value>رفع اشکال‌ها</value></data>
   <data name="Under the hood" xml:space="preserve"><value>پشت صحنه</value></data>
+  <data name="Delete {0}?" xml:space="preserve"><value>{0} حذف شود؟</value></data>
+  <data name="{0} item(s) are assigned to them. They stay on the board and go to the person you choose." xml:space="preserve"><value>{0} آیتم به این کاربر واگذار شده است. آیتم‌ها روی برد می‌مانند و به فردی که انتخاب می‌کنید منتقل می‌شوند.</value></data>
+  <data name="Hand their items to" xml:space="preserve"><value>واگذاری آیتم‌ها به</value></data>
+  <data name="Choose a user" xml:space="preserve"><value>یک کاربر انتخاب کنید</value></data>
+  <data name="{0} private item(s) they own can't be handed over without exposing them, so they are deleted with the account." xml:space="preserve"><value>{0} آیتم خصوصی متعلق به این کاربر بدون افشا شدن قابل واگذاری نیست و همراه حساب حذف می‌شود.</value></data>
+  <data name="Choose who takes over their items." xml:space="preserve"><value>مشخص کنید چه کسی آیتم‌های او را تحویل می‌گیرد.</value></data>
+  <data name="Choose another user to take over their items." xml:space="preserve"><value>کاربر دیگری را برای تحویل آیتم‌های او انتخاب کنید.</value></data>
 </root>
