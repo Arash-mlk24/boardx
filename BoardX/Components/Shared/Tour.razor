@@ -127,25 +127,10 @@
 
     private static string Px(double value) => $"{value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}px";
 
-    // Below the target when there is room, otherwise above; beside it for tall targets such as the sidebar.
     private string PopoverStyle()
     {
-        const double width = 352, height = 190, gap = 12;
         if (_rect is not { } r) return "left:50%;top:50%;transform:translate(-50%,-50%)";
-
-        double left, top;
-        if (r.Height > r.ViewHeight * 0.6 || (r.Width < 260 && r.Height < 60 && (r.X < 300 || r.X > r.ViewWidth - 300)))
-        {
-            left = r.X < r.ViewWidth / 2 ? r.X + r.Width + gap : r.X - width - gap;
-            top = Math.Clamp(r.Y, gap, r.ViewHeight - height - gap);
-        }
-        else
-        {
-            left = Math.Clamp(r.X, gap, r.ViewWidth - width - gap);
-            top = r.Y + r.Height + gap + height < r.ViewHeight ? r.Y + r.Height + gap : Math.Max(gap, r.Y - height - gap);
-            if (r.Height > r.ViewHeight * 0.45) top = Math.Clamp(r.Y + r.Height / 2 - height / 2, gap, r.ViewHeight - height - gap);
-        }
-        left = Math.Clamp(left, gap, Math.Max(gap, r.ViewWidth - width - gap));
+        var (left, top) = TourPlacement.Compute(r.X, r.Y, r.Width, r.Height, r.ViewWidth, r.ViewHeight);
         return $"left:{Px(left)};top:{Px(top)}";
     }
 
