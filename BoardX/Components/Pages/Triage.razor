@@ -1,0 +1,189 @@
+@page "/triage"
+@attribute [Authorize(Policy = nameof(Permission.TriageSupport))]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Triage"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="mb-4">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Triage"]</h1>
+        <p class="text-xs text-slate-500 mt-1">@L["Support reports nobody has started on. Turn each into a product item, or close it with a reason."]</p>
+    </header>
+
+    @if (!_loaded)
+    {
+        <p class="text-sm text-slate-500">@L["Loading..."]</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="text-center bg-slate-900 border border-slate-800 rounded-xl py-12 px-4">
+            <p class="text-sm font-medium text-slate-200">@L["Nothing to triage"]</p>
+            <p class="text-xs text-slate-500 mt-1">@L["New support reports show up here until someone starts on them."]</p>
+        </div>
+    }
+    else
+    {
+        <p class="text-xs text-slate-500 mb-2" aria-live="polite">@L["Reports waiting: {0}", DateHelper.Digits(_items.Count)]</p>
+        <ul class="flex flex-col gap-3">
+            @foreach (var item in _items)
+            {
+                var report = item.Report;
+                var age = TriageRules.AgeInDays(item.CreatedAt, DateTime.UtcNow);
+                <li class="bg-slate-900 border border-slate-800 rounded-xl p-3 md:p-4">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span class="font-mono text-[11px] text-slate-500">@report.Key</span>
+                        @if (report.Priority == KanbanTaskPriority.High)
+                        {
+                            <span class="text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded px-1.5">@L["High"]</span>
+                        }
+                        <ItemLink Task="report" OnChanged="LoadAsync" Class="text-sm font-semibold text-slate-100 hover:text-indigo-300 min-w-0 truncate flex-1 basis-full sm:basis-0 order-last sm:order-none">@report.Title</ItemLink>
+                        <span class="text-[11px] text-slate-400 ms-auto shrink-0" title="@DateHelper.Format(item.CreatedAt.ToLocalTime(), Calendar)">
+                            @(age == 0 ? L["Today"] : L["{0} d old", DateHelper.Digits(age)])
+                        </span>
+                    </div>
+
+                    @if (Summary(report) is { Length: > 0 } summary)
+                    {
+                        <p class="text-xs text-slate-400 mt-1.5 line-clamp-3">@summary</p>
+                    }
+                    else
+                    {
+                        <p class="text-xs text-slate-500 italic mt-1.5">@L["No details were given."]</p>
+                    }
+
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
+                        @if (item.FilerName is not null)
+                        {
+                            <span>@L["Filed by {0}", item.FilerName]</span>
+                        }
+                        @if (item.FileCount > 0)
+                        {
+                            <span class="inline-flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.586-6.586a4 4 0 00-5.656-5.656l-6.586 6.586a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                                @DateHelper.Digits(item.FileCount)
+                            </span>
+                        }
+                    </div>
+
+                    @if (_busy == report.Id)
+                    {
+                        <p class="text-xs text-slate-500 mt-3">@L["Working..."]</p>
+                    }
+                    else if (_creating == report.Id)
+                    {
+                        <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <input type="text" @bind="_title" @bind:event="oninput" maxlength="200" autofocus aria-label="@L["Product item title"]"
+                                   class="flex-1 min-w-0 bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <span class="flex gap-2">
+                                <button type="button" @onclick="() => CreateAsync(report)" disabled="@string.IsNullOrWhiteSpace(_title)"
+                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-onaccent disabled:opacity-50">@L["Create"]</button>
+                                <button type="button" @onclick="Cancel" class="px-3 py-1.5 rounded-lg text-sm text-slate-400 hover:text-slate-100">@L["Cancel"]</button>
+                            </span>
+                        </div>
+                    }
+                    else if (_closing == report.Id)
+                    {
+                        <div class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <input type="text" @bind="_reason" @bind:event="oninput" maxlength="500" autofocus placeholder="@L["Why is it being closed?"]" aria-label="@L["Reason for closing"]"
+                                   class="flex-1 min-w-0 bg-slate-800 border border-slate-700 text-slate-100 text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            <span class="flex gap-2">
+                                <button type="button" @onclick="() => CloseAsync(report)" disabled="@string.IsNullOrWhiteSpace(_reason)"
+                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-700 hover:bg-slate-600 text-slate-100 disabled:opacity-50">@L["Close report"]</button>
+                                <button type="button" @onclick="Cancel" class="px-3 py-1.5 rounded-lg text-sm text-slate-400 hover:text-slate-100">@L["Cancel"]</button>
+                            </span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <button type="button" @onclick="() => StartCreate(report)"
+                                    class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-onaccent">@L["Turn into product item"]</button>
+                            <button type="button" @onclick="() => StartClose(report)"
+                                    class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700">@L["Close without work"]</button>
+                        </div>
+                    }
+
+                    @if (_errorFor == report.Id && !string.IsNullOrEmpty(_error))
+                    {
+                        <p role="alert" class="text-xs text-red-400 mt-2">@_error</p>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private List<TriageItem> _items = [];
+    private int _userId;
+    private bool _loaded;
+    private int? _creating, _closing, _busy, _errorFor;
+    private string _title = "", _reason = "";
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        await LoadAsync();
+    }
+
+    private async System.Threading.Tasks.Task LoadAsync()
+    {
+        _items = await KanbanService.GetTriageQueueAsync(_userId);
+        _loaded = true;
+        StateHasChanged();
+    }
+
+    private static string Summary(KanbanTask report) => TriageRules.Summary(report.Description);
+
+    private void StartCreate(KanbanTask report)
+    {
+        Cancel();
+        _creating = report.Id;
+        _title = report.Title;
+    }
+
+    private void StartClose(KanbanTask report)
+    {
+        Cancel();
+        _closing = report.Id;
+    }
+
+    private void Cancel()
+    {
+        _creating = _closing = null;
+        _title = _reason = "";
+        _error = null;
+        _errorFor = null;
+    }
+
+    private async System.Threading.Tasks.Task CreateAsync(KanbanTask report)
+    {
+        await RunAsync(report, () => KanbanService.TurnIntoProductItemAsync(report.Id, _title, _userId));
+    }
+
+    private async System.Threading.Tasks.Task CloseAsync(KanbanTask report)
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User.Identity?.Name;
+        await RunAsync(report, () => KanbanService.CloseReportAsync(report.Id, _reason, _userId, user));
+    }
+
+    private async System.Threading.Tasks.Task RunAsync(KanbanTask report, Func<Task<TaskSaveResult>> action)
+    {
+        _busy = report.Id;
+        var result = await action();
+        _busy = null;
+        if (!result.Success)
+        {
+            _error = L[result.Error!];
+            _errorFor = report.Id;
+            return;
+        }
+        Cancel();
+        await LoadAsync();
+    }
+}

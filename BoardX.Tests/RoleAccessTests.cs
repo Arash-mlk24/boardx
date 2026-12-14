@@ -125,4 +125,11 @@ public class RoleAccessTests
         Assert.True(RoleAccess.Can(UserRole.Admin, Permission.ViewTimeReport));
         Assert.All([UserRole.Member, UserRole.ProductManager, UserRole.Developer, UserRole.SupportAgent], r => Assert.False(RoleAccess.Can(r, Permission.ViewTimeReport)));
     }
+
+    [Fact]
+    public void Triage_IsForTheRolesThatScopeWork()
+    {
+        Assert.All([UserRole.Admin, UserRole.Member, UserRole.ProductManager], r => Assert.True(RoleAccess.Can(r, Permission.TriageSupport)));
+        Assert.All([UserRole.Developer, UserRole.SupportAgent], r => Assert.False(RoleAccess.Can(r, Permission.TriageSupport)));
+    }
 }
