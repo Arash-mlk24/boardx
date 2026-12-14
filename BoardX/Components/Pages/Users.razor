@@ -116,12 +116,42 @@
     </div>
 </div>
 
-<ConfirmDialog IsOpen="_deleting is not null"
-               Message="@(_deletingItems > 0
-                   ? L["Delete {0}? The {1} item(s) assigned to them are deleted too, with their comments, time entries and files. This cannot be undone.", _deleting?.Name ?? "", DateHelper.Digits(_deletingItems)]
-                   : L["Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone.", _deleting?.Name ?? ""])"
+<ConfirmDialog IsOpen="_deleting is not null && !HasItemsToHandle"
+               Message="@L["Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone.", _deleting?.Name ?? ""]"
                OnConfirm="ConfirmDeleteAsync"
                OnCancel="CancelDelete" />
+
+@if (_deleting is not null && HasItemsToHandle)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="delete-user-title" class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl">
+            <h2 id="delete-user-title" class="text-sm font-semibold text-slate-100 mb-3">@L["Delete {0}?", _deleting.Name]</h2>
+
+            @if (_impact.Assigned > 0)
+            {
+                <p class="text-sm text-slate-300 mb-2">@L["{0} item(s) are assigned to them. They stay on the board and go to the person you choose.", DateHelper.Digits(_impact.Assigned)]</p>
+                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Hand their items to"]</label>
+                <CustomSelect TValue="int" Value="_handoverId" ValueChanged="id => _handoverId = id" Options="_handoverOptions" Placeholder="@L["Choose a user"]" />
+            }
+            @if (_impact.Private > 0)
+            {
+                <p class="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-3">@L["{0} private item(s) they own can't be handed over without exposing them, so they are deleted with the account.", DateHelper.Digits(_impact.Private)]</p>
+            }
+            <p class="text-xs text-slate-500 mt-3">@L["Their comments, time entries and files are deleted too. This cannot be undone."]</p>
+
+            @if (!string.IsNullOrEmpty(_dialogError))
+            {
+                <p role="alert" class="text-xs text-red-400 mt-3">@_dialogError</p>
+            }
+
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" @onclick="CancelDelete" class="text-sm font-semibold text-slate-300 hover:text-white rounded-lg px-3 py-2 transition-colors">@L["Cancel"]</button>
+                <button type="button" @onclick="ConfirmDeleteAsync" disabled="@(_impact.Assigned > 0 && _handoverId == 0)"
+                        class="bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:hover:bg-red-600 text-onaccent text-sm font-semibold rounded-lg px-4 py-2 transition-colors">@L["Delete"]</button>
+            </div>
+        </div>
+    </div>
+}
 
 @if (_isModalOpen)
 {
@@ -286,11 +316,21 @@
     {
         if (user.IsBootstrapAdmin) return;
         _deleteError = null;
-        _deletingItems = await UserAdmin.CountAssignedItemsAsync(user.Id, _actorId);
+        _dialogError = null;
+        _handoverId = 0;
+        _impact = await UserAdmin.GetDeletionImpactAsync(user.Id, _actorId);
         _deleting = user;
     }
 
-    private int _deletingItems;
+    private UserDeletionImpact _impact = new(0, 0);
+    private int _handoverId;
+    private string? _dialogError;
+
+    private bool HasItemsToHandle => _impact.Assigned > 0 || _impact.Private > 0;
+
+    private IEnumerable<CustomSelectOption<int>> _handoverOptions => _users
+        .Where(u => u.Id != _deleting?.Id)
+        .Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name, SubLabel = L[RoleAccess.Label(u.Role)] });
 
     private void CancelDelete() => _deleting = null;
 
@@ -299,7 +339,13 @@
     private async Task ConfirmDeleteAsync()
     {
         if (_deleting is null) return;
-        var result = await UserAdmin.DeleteAsync(_deleting.Id, _actorId);
+        var result = await UserAdmin.DeleteAsync(_deleting.Id, _actorId, _handoverId == 0 ? null : _handoverId);
+        if (!result.Success && HasItemsToHandle)
+        {
+            _dialogError = L[result.Error!];
+            return;
+        }
+
         _deleting = null;
         _deleteError = result.Success ? null : L[result.Error!];
         await LoadUsersAsync();

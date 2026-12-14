@@ -18,4 +18,12 @@ public static class UserRules
         if (isSelf) return "You can't delete your own account.";
         return role == UserRole.Admin && otherAdmins == 0 ? "At least one admin is required." : null;
     }
+
+    // Items assigned to a deleted user go to someone else, so one has to be named whenever there are items to hand over.
+    public static string? ReassignError(int itemsToMove, int? targetId, int deletedId, bool targetExists)
+    {
+        if (itemsToMove == 0) return null;
+        if (targetId is null) return "Choose who takes over their items.";
+        return targetId == deletedId || !targetExists ? "Choose another user to take over their items." : null;
+    }
 }

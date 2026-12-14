@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardX.Services;
 
+public record UserDeletionImpact(int Assigned, int Private);
+
 public record UserResult(bool Success, string? Error)
 {
     public static UserResult Ok() => new(true, null);
@@ -24,11 +26,15 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         return await db.UserAudit.OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Take(MaxAuditEntries).ToListAsync();
     }
 
-    // Deleting a user also deletes the items assigned to them (and, with them, their comments, time and files).
-    public async Task<int> CountAssignedItemsAsync(int userId, int actorId)
+    // What deleting the user touches: items assigned to them move to someone else; their private items can't be handed
+    // over without exposing them, so those go with the account.
+    public async Task<UserDeletionImpact> GetDeletionImpactAsync(int userId, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await ActorAsync(db, actorId) is null ? 0 : await db.KanbanTasks.CountAsync(t => t.UserId == userId);
+        if (await ActorAsync(db, actorId) is null) return new(0, 0);
+        return new(
+            await db.KanbanTasks.CountAsync(t => t.UserId == userId && !t.IsPrivate),
+            await db.KanbanTasks.CountAsync(t => t.IsPrivate && t.OwnerId == userId));
     }
 
     public async Task<UserResult> CreateAsync(string name, string username, string email, UserRole role, string password, int actorId)
@@ -84,7 +90,7 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         return UserResult.Ok();
     }
 
-    public async Task<UserResult> DeleteAsync(int userId, int actorId)
+    public async Task<UserResult> DeleteAsync(int userId, int actorId, int? reassignToId = null)
     {
         await using var db = await factory.CreateDbContextAsync();
         if (await ActorAsync(db, actorId) is not { } actor) return UserResult.Fail("You can't manage users.");
@@ -95,9 +101,33 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         var otherAdmins = await db.Users.CountAsync(u => u.Role == UserRole.Admin && u.Id != userId);
         if (UserRules.DeleteError(user.Role, user.IsBootstrapAdmin, userId == actorId, otherAdmins) is { } error) return UserResult.Fail(error);
 
+        var items = await db.KanbanTasks.Where(t => t.UserId == userId && !t.IsPrivate).ToListAsync();
+        var target = reassignToId is { } id ? await db.Users.FirstOrDefaultAsync(u => u.Id == id) : null;
+        if (UserRules.ReassignError(items.Count, reassignToId, userId, target is not null) is { } reassignError) return UserResult.Fail(reassignError);
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        foreach (var item in items)
+        {
+            db.TaskActivities.Add(new TaskActivity { TaskId = item.Id, UserId = actorId, Kind = ActivityKinds.Assignee, OldValue = user.Name, NewValue = target!.Name });
+            item.UserId = target.Id;
+        }
+
+        // Private items go with their owner; anything filed under one keeps existing, just without that parent.
+        var privateIds = await db.KanbanTasks.Where(t => t.IsPrivate && t.OwnerId == userId).Select(t => t.Id).ToListAsync();
+        if (privateIds.Count > 0)
+        {
+            foreach (var child in await db.KanbanTasks.Where(t => t.ParentId != null && privateIds.Contains(t.ParentId.Value) && !privateIds.Contains(t.Id)).ToListAsync())
+            {
+                child.ParentId = null;
+            }
+        }
+        await db.SaveChangesAsync();
+
         db.UserAudit.Add(Entry(actor, user, UserAuditKinds.Deleted, user.Role, null));
         db.Users.Remove(user);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return UserResult.Ok();
     }
 
