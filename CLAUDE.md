@@ -2,7 +2,7 @@
 
 ## Project overview
 Blazor Web App (.NET 10, Interactive Server mode) implementing a lightweight Kanban board.
-SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is Blazor Server SignalR. The one exception is the EasyMDE markdown editor (CDN) wrapped by `Components/Shared/MarkdownEditor.razor` + `wwwroot/markdown-editor.js`. Small plain-JS helpers (`tour.js`, `shortcuts.js`) only measure or read input; behaviour stays in Blazor.
+SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is Blazor Server SignalR. The one exception is the EasyMDE markdown editor (CDN) wrapped by `Components/Shared/MarkdownEditor.razor` + `wwwroot/markdown-editor.js`. Small plain-JS helpers (`tour.js`, `shortcuts.js`, `menu-bubble.js`) only measure, read input or move the phone menu button; behaviour stays in Blazor.
 
 ## Stack
 | Layer | Technology |
@@ -68,7 +68,8 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/App.razor` | Root HTML shell; loads Tailwind CDN, strips Bootstrap |
 | `Components/Layout/AppHeader.razor` | Layout header: profile card (opens on hover/focus) with language, calendar and theme switches (each posts to `POST /Account/Preferences`), tour replay, logout, and the avatar picker modal. There is no preferences page |
 | `Services/AvatarCatalog.cs` + `wwwroot/avatars/` | 20 selectable pictures `avatar-01`…`avatar-20` (png/webp/jpg/svg, first found wins; placeholders are svg). `User.Avatar` holds the id |
-| `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
+| `Components/Layout/MainLayout.razor` | Renders the collapsible `Sidebar` (+ `MenuBubble` on phones) + `@Body` when authenticated; bare `@Body` (no sidebar) when not, so `Login.razor` stays chrome-free |
+| `Components/Layout/MenuBubble.razor` + `wwwroot/menu-bubble.js` | Phone navigation (replaces the old bottom bar): a round button, `#menu-bubble`, floating at `z-[43]`, that opens a bottom sheet of tiles for every page the role can reach (`AuthorizeView` per policy, mirroring `Sidebar`; add new pages to both) and Logout. The JS only drags it and docks it to the nearest edge (position in `localStorage`, applied through `--bubble-x/--bubble-y` on `<html>`; "start" flips in RTL) and suppresses the click that ends a drag. `.page-h` is the full height under the 3.5rem header |
 | `Components/Layout/Sidebar.razor` | Collapsible nav rail (Board/Docs tabs, user name, logout) — pure-CSS collapse via a hidden checkbox + Tailwind `peer`/`peer-checked`, no JS |
 | `wwwroot/app.css` | Blazor framework essentials only (error boundary, validation) |
 | `Configuration/BoardXOptions.cs` | All runtime config, read from `BOARDX_*` env vars (admin credentials, org name, data path). Injected as a singleton; available in every component as `AppOptions` (`_Imports.razor`) |
