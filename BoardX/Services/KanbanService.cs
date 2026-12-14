@@ -97,11 +97,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         }
         await db.SaveChangesAsync();
 
-        foreach (var parentId in changedParents) await RollUpAsync(db, parentId);
+        foreach (var parentId in changedParents) await RollUpAndNotifyAsync(db, parentId, actorId);
 
         foreach (var t in notify)
         {
             await notifierService.NotifyTaskStatusChangeAsync(t, t.User?.Name ?? "Unknown", t.User, currentUsername);
+            await NotifyFilerAsync(db, t, actorId, movedByPerson: true);
         }
     }
 
@@ -155,7 +156,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         db.KanbanTasks.Add(task);
         await db.SaveChangesAsync();
 
-        if (task.ParentId is { } parentId) await RollUpAsync(db, parentId);
+        if (task.ParentId is { } parentId) await RollUpAndNotifyAsync(db, parentId, actorId);
         return TaskSaveResult.Ok(task.Id);
     }
 
@@ -285,13 +286,14 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
 
         await db.SaveChangesAsync();
 
-        if (oldParentId is { } oldParent && oldParent != existing.ParentId) await RollUpAsync(db, oldParent);
-        if (existing.ParentId is { } newParent && (statusChanged || newParent != oldParentId)) await RollUpAsync(db, newParent);
+        if (oldParentId is { } oldParent && oldParent != existing.ParentId) await RollUpAndNotifyAsync(db, oldParent, actorId);
+        if (existing.ParentId is { } newParent && (statusChanged || newParent != oldParentId)) await RollUpAndNotifyAsync(db, newParent, actorId);
 
         if (statusChanged && isReviewOrDone)
         {
             var user = existing.UserId == task.UserId ? existing.User : await db.Users.FindAsync(existing.UserId);
             await notifierService.NotifyTaskStatusChangeAsync(existing, user?.Name ?? "Unknown", user, currentUsername);
+            await NotifyFilerAsync(db, existing, actorId, movedByPerson: true);
         }
 
         return TaskSaveResult.Ok(existing.Id);
@@ -316,33 +318,63 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         db.KanbanTasks.Remove(task);
         await db.SaveChangesAsync();
 
-        if (parentId is { } p) await RollUpAsync(db, p);
+        if (parentId is { } p) await RollUpAndNotifyAsync(db, p, actorId);
         return true;
     }
 
     // Walks up the hierarchy, applying StatusRollup at each level, inside the caller's context.
     // Runs as the system: it may update a parent the acting user cannot edit.
-    private static async Task RollUpAsync(AppDbContext db, int parentId)
+    private static async Task<List<KanbanTask>> RollUpAsync(AppDbContext db, int parentId)
     {
         int? currentId = parentId;
         var visited = new HashSet<int>();
+        var finished = new List<KanbanTask>();
 
         while (currentId is { } id && visited.Add(id))
         {
             var parent = await db.KanbanTasks.FirstOrDefaultAsync(t => t.Id == id);
-            if (parent is null) return;
+            if (parent is null) return finished;
 
             var childStatuses = await db.KanbanTasks.Where(t => t.ParentId == id).Select(t => t.Status).ToListAsync();
             var next = StatusRollup.Compute(parent.Type, parent.Status, childStatuses);
-            if (next is not { } status) return;
+            if (next is not { } status) return finished;
 
             Log(db, parent.Id, null, ActivityKinds.Status, parent.Status.ToString(), status.ToString());
             parent.Status = status;
             parent.StatusSetByRollup = true;
             await db.SaveChangesAsync();
+            if (ReportFollowUp.IsFinishStatus(status)) finished.Add(parent);
 
             currentId = parent.ParentId;
         }
+        return finished;
+    }
+
+    // A roll-up runs as the system, so a support report that finishes this way is announced to whoever filed it here.
+    private async Task RollUpAndNotifyAsync(AppDbContext db, int parentId, int? actorId)
+    {
+        foreach (var report in await RollUpAsync(db, parentId))
+        {
+            await NotifyFilerAsync(db, report, actorId, movedByPerson: false);
+        }
+    }
+
+    private async Task NotifyFilerAsync(AppDbContext db, KanbanTask report, int? actorId, bool movedByPerson)
+    {
+        if (report.Type != WorkItemType.Support || report.IsPrivate) return;
+
+        var filerId = await db.TaskActivities
+            .Where(a => a.TaskId == report.Id && a.Kind == ActivityKinds.Created)
+            .Select(a => a.UserId)
+            .FirstOrDefaultAsync();
+        var associated = await db.KanbanTasks.Where(t => t.Id == report.Id).SelectMany(t => t.AssociatedUsers.Select(u => u.Id)).ToListAsync();
+        if (!ReportFollowUp.ShouldNotifyFiler(filerId, actorId, movedByPerson, report.UserId, associated)) return;
+
+        var filer = await db.Users.FirstOrDefaultAsync(u => u.Id == filerId);
+        if (filer is null) return;
+
+        var board = await db.Boards.Where(b => b.Id == report.BoardId).Select(b => b.KeyPrefix).FirstOrDefaultAsync();
+        await notifierService.NotifyReportFilerAsync(report, $"{board}-{report.Number}", filer);
     }
 
     private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int? selfId, int actorId, UserRole role)
@@ -506,12 +538,14 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return plain.Length <= 80 ? plain : plain[..80] + "…";
     }
 
-    public async Task<MyWorkData> GetMyWorkAsync(int userId)
+    // The page loads twice (prerender, then the live circuit), so only the live load marks the visit as seen, and a
+    // reload keeps the same "since" so the changes list doesn't empty itself.
+    public async Task<MyWorkData> GetMyWorkAsync(int userId, bool markSeen = true, DateTime? since = null)
     {
         await using var db = await factory.CreateDbContextAsync();
         var me = await db.Users.FirstAsync(u => u.Id == userId);
         var viewableTypes = RoleAccess.TypesFor(me.Role, ItemAction.View);
-        var since = me.LastSeenMyWorkAt ?? DateTime.UtcNow.AddDays(-7);
+        since ??= me.LastSeenMyWorkAt ?? DateTime.UtcNow.AddDays(-7);
 
         var visible = db.KanbanTasks
             .Include(t => t.Board)
@@ -522,7 +556,8 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
 
         var recentlyDone = DateTime.UtcNow.AddDays(-7);
         var mine = await visible
-            .Where(t => t.UserId == userId || (t.IsPrivate && t.OwnerId == userId) || t.AssociatedUsers.Any(u => u.Id == userId))
+            .Where(t => t.UserId == userId || (t.IsPrivate && t.OwnerId == userId) || t.AssociatedUsers.Any(u => u.Id == userId)
+                || (t.Type == WorkItemType.Support && t.Activities.Any(a => a.Kind == ActivityKinds.Created && a.UserId == userId)))
             .Where(t => t.Status != KanbanTaskStatus.Done || t.Activities.Any(a => a.CreatedAt >= recentlyDone))
             .OrderBy(t => t.DisplayOrder)
             .ToListAsync();
@@ -558,10 +593,13 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
                 .ToListAsync()
             : [];
 
-        me.LastSeenMyWorkAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+        if (markSeen)
+        {
+            me.LastSeenMyWorkAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
 
-        return new MyWorkData(me, mine, mentionComments, changes, since, activeSprints);
+        return new MyWorkData(me, mine, mentionComments, changes, since.Value, activeSprints);
     }
 
     public async Task<bool> NeedsTourAsync(int userId)
@@ -865,7 +903,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         {
             var parentId = await db.KanbanTasks
                 .Where(t => t.Board.KeyPrefix == prefix && t.Number == number).Select(t => t.ParentId).FirstOrDefaultAsync();
-            if (parentId is { } id) await RollUpAsync(db, id);
+            if (parentId is { } id) await RollUpAndNotifyAsync(db, id, null);
         }
         return touched;
     }

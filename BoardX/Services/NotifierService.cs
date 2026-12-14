@@ -43,4 +43,23 @@ public class NotifierService(
             }
         }
     }
+
+    public async Task NotifyReportFilerAsync(KanbanTask report, string key, User filer)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var settings = await db.SystemSettings.FirstOrDefaultAsync() ?? new SystemSetting();
+        if (!(settings.ActiveNotificationMethods ?? "").Contains("Email")) return;
+
+        var email = strategies.OfType<EmailNotifierStrategy>().FirstOrDefault();
+        if (email is null) return;
+
+        try
+        {
+            await email.NotifyReportFilerAsync(report, key, filer, settings);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error telling the filer of report {Key}", key);
+        }
+    }
 }

@@ -282,14 +282,14 @@
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         var userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
         _userId = userId;
-        _data = await KanbanService.GetMyWorkAsync(userId);
+        _data = await KanbanService.GetMyWorkAsync(userId, markSeen: RendererInfo.IsInteractive);
     }
 
     private int _userId;
 
     private async Task ReloadAsync()
     {
-        _data = await KanbanService.GetMyWorkAsync(_userId);
+        _data = await KanbanService.GetMyWorkAsync(_userId, markSeen: false, since: _data?.ChangesSince);
         StateHasChanged();
     }
 

@@ -554,4 +554,7 @@
   <data name="You cannot attach files here." xml:space="preserve"><value>شما نمی‌توانید در اینجا فایل پیوست کنید.</value></data>
   <data name="This item has too many attachments." xml:space="preserve"><value>این آیتم پیوست‌های زیادی دارد.</value></data>
   <data name="changed attachments" xml:space="preserve"><value>پیوست‌ها را تغییر داد</value></data>
+  <data name="No work has been linked to this report yet." xml:space="preserve"><value>هنوز کاری به این گزارش متصل نشده است.</value></data>
+  <data name="{0} of {1} items done" xml:space="preserve"><value>{0} از {1} مورد انجام شده</value></data>
+  <data name="The work behind this report is not listed here. Its status follows the work." xml:space="preserve"><value>کارهای پشت این گزارش در اینجا فهرست نمی‌شوند. وضعیت آن از روی کارها تعیین می‌شود.</value></data>
 </root>

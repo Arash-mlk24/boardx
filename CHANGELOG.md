@@ -6,9 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Support follow-up: a support report shows how many of its work items are done (progress bar, no titles) in its panel for roles that can't see those items, and in the `/support` list. The person who filed a report sees it on My work and, when it reaches Review or Done, even by roll-up, gets an email (when email notifications are on) unless they made the change or the normal status email already reaches them.
 - Attachments: attach files to an item's description, to comments, and to a support report as it is filed. Images, PDF, text, log, CSV, JSON and zip files up to 10 MB each (30 per item); images show as thumbnails. The file's content must match its type, and downloads follow the same role and private-item rules as the item. Only the person who attached a file removes it, and the item's activity records the change.
 - Work log: a Time section in the item panel to log a period (day, from, to, optional note) against an item, with a running total. Only the author edits or deletes their entries. Support agents don't log time.
 - Time page (`/time`, admins only): working time by person and period, with a person filter, From/To dates, quick presets (today, last 7 days, this month, last month in your calendar) and the entries behind the totals. Hours on private items count, but their titles stay hidden.
+
+### Fixed
+- My work: "Since your last visit" was always empty because the page marked the visit as seen during prerender, before the live page loaded.
 
 ## [0.3.0] - 2026-12-13
 
