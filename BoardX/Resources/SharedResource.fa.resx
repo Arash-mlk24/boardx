@@ -623,4 +623,32 @@
   <data name="The sprint belongs to another board." xml:space="preserve"><value>این اسپرینت متعلق به برد دیگری است.</value></data>
   <data name="Choose a valid option." xml:space="preserve"><value>یک گزینه معتبر انتخاب کنید.</value></data>
   <data name="changed priority" xml:space="preserve"><value>اولویت را تغییر داد</value></data>
+  <data name="Support dashboard" xml:space="preserve"><value>داشبورد پشتیبانی</value></data>
+  <data name="How support reports are doing: what is open, how long it has waited and how fast reports get finished." xml:space="preserve"><value>وضعیت گزارش‌های پشتیبانی: چه چیزی باز است، چه مدت منتظر مانده و گزارش‌ها با چه سرعتی تمام می‌شوند.</value></data>
+  <data name="Period" xml:space="preserve"><value>بازه</value></data>
+  <data name="{0} weeks" xml:space="preserve"><value>{0} هفته</value></data>
+  <data name="No support reports yet" xml:space="preserve"><value>هنوز گزارش پشتیبانی‌ای نیست</value></data>
+  <data name="Numbers show up here once reports are filed." xml:space="preserve"><value>با ثبت گزارش‌ها، آمار اینجا نمایش داده می‌شود.</value></data>
+  <data name="Overview" xml:space="preserve"><value>نمای کلی</value></data>
+  <data name="Open reports" xml:space="preserve"><value>گزارش‌های باز</value></data>
+  <data name="{0} waiting · {1} active · {2} in review" xml:space="preserve"><value>{0} در انتظار · {1} در جریان · {2} در بازبینی</value></data>
+  <data name="Longest waiting" xml:space="preserve"><value>طولانی‌ترین انتظار</value></data>
+  <data name="{0} d" xml:space="preserve"><value>{0} روز</value></data>
+  <data name="Oldest report that is not done" xml:space="preserve"><value>قدیمی‌ترین گزارش انجام‌نشده</value></data>
+  <data name="Typical time to done" xml:space="preserve"><value>زمان معمول تا انجام</value></data>
+  <data name="Under a day" xml:space="preserve"><value>کمتر از یک روز</value></data>
+  <data name="Median · {0}% finished within a week" xml:space="preserve"><value>میانه · {0}٪ ظرف یک هفته تمام شد</value></data>
+  <data name="Nothing finished in this period" xml:space="preserve"><value>در این بازه چیزی تمام نشد</value></data>
+  <data name="Filed / finished" xml:space="preserve"><value>ثبت‌شده / تمام‌شده</value></data>
+  <data name="In the last {0} weeks" xml:space="preserve"><value>در {0} هفته گذشته</value></data>
+  <data name="Open reports by age" xml:space="preserve"><value>گزارش‌های باز بر اساس مدت انتظار</value></data>
+  <data name="Open reports by list" xml:space="preserve"><value>گزارش‌های باز بر اساس ستون</value></data>
+  <data name="{0}–{1} days" xml:space="preserve"><value>{0}–{1} روز</value></data>
+  <data name="{0} days or more" xml:space="preserve"><value>{0} روز یا بیشتر</value></data>
+  <data name="Filed and finished per week" xml:space="preserve"><value>ثبت و تمام‌شدن در هر هفته</value></data>
+  <data name="Filed" xml:space="preserve"><value>ثبت‌شده</value></data>
+  <data name="Week starting" xml:space="preserve"><value>هفته از</value></data>
+  <data name="Waiting the longest" xml:space="preserve"><value>بیشترین انتظار</value></data>
+  <data name="No open reports." xml:space="preserve"><value>گزارش بازی نیست.</value></data>
+  <data name="Now" xml:space="preserve"><value>اکنون</value></data>
 </root>

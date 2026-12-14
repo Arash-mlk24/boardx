@@ -26,7 +26,8 @@ public enum Permission
     ManageSettings,
     LogTime,
     ViewTimeReport,
-    TriageSupport
+    TriageSupport,
+    ViewSupportDashboard
 }
 
 // Fixed roles in code. Each role is built from another one with inclusions and exclusions, so the
@@ -65,8 +66,8 @@ public static class RoleAccess
                 .. Items(WorkItemType.Product, ItemAction.Create, ItemAction.Delete)
             ]);
 
-        // Sees and files support reports, and nothing else.
-        var supportAgent = Derive([], include: Items(WorkItemType.Support, ItemAction.View, ItemAction.Create, ItemAction.Edit));
+        // Sees and files support reports, and the dashboard of how they are doing; nothing else.
+        var supportAgent = Derive([], include: [.. Items(WorkItemType.Support, ItemAction.View, ItemAction.Create, ItemAction.Edit), Permission.ViewSupportDashboard]);
 
         return new()
         {

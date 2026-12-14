@@ -631,6 +631,44 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return TriageRules.Order(items, i => i.Report.Priority, i => i.CreatedAt).ToList();
     }
 
+    // Open and finished support reports the viewer may see, summarised for the dashboard. Time to done runs from the
+    // report's Created entry to the last time it moved to Done, so a reopened report counts as open again.
+    public async Task<SupportDashboard> GetSupportDashboardAsync(int viewerId, int weeks)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, viewerId);
+        weeks = SupportMetrics.ClampWeeks(weeks);
+        if (!RoleAccess.Can(role, Permission.ViewSupportDashboard) || !RoleAccess.Can(role, ItemAction.View, WorkItemType.Support))
+            return new SupportDashboard(SupportMetrics.Build([], DateTime.UtcNow, weeks), []);
+
+        var reports = await db.KanbanTasks
+            .Include(t => t.Board)
+            .Include(t => t.Shares)
+            .Where(t => t.Type == WorkItemType.Support && !t.Board.IsArchived)
+            .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId))
+            .ToListAsync();
+
+        var ids = reports.Select(t => t.Id).ToList();
+        var entries = await db.TaskActivities
+            .Where(a => ids.Contains(a.TaskId) && (a.Kind == ActivityKinds.Created || (a.Kind == ActivityKinds.Status && a.NewValue == nameof(KanbanTaskStatus.Done))))
+            .Select(a => new { a.TaskId, a.Kind, a.CreatedAt })
+            .ToListAsync();
+        var created = entries.Where(a => a.Kind == ActivityKinds.Created).GroupBy(a => a.TaskId).ToDictionary(g => g.Key, g => g.Min(a => a.CreatedAt));
+        var done = entries.Where(a => a.Kind == ActivityKinds.Status).GroupBy(a => a.TaskId).ToDictionary(g => g.Key, g => g.Max(a => a.CreatedAt));
+
+        var now = DateTime.UtcNow;
+        var rows = reports.Select(t =>
+        {
+            var start = created.GetValueOrDefault(t.Id, now);
+            DateTime? finish = t.Status == KanbanTaskStatus.Done ? done.GetValueOrDefault(t.Id, start) : null;
+            return new SupportRow(t.Id, t.Key, t.Title, t.Priority, t.Status, start, finish);
+        }).ToList();
+
+        var summary = SupportMetrics.Build(rows, now, weeks);
+        var shown = summary.Oldest.Select(r => r.Id).ToHashSet();
+        return new SupportDashboard(summary, reports.Where(t => shown.Contains(t.Id)).ToList());
+    }
+
     // Creates a product item under the report with the report's text as its problem. The roll-up and the
     // normal create checks do the rest, so the report leaves the queue as soon as it has a child.
     public async Task<TaskSaveResult> TurnIntoProductItemAsync(int reportId, string title, int actorId)
@@ -1226,6 +1264,8 @@ public record SprintReport(Sprint Sprint, List<SprintReportItem> Items, Burndown
 public record BulkSkip(string Key, string Reason);
 
 public record BulkResult(int Updated, int Skipped, List<BulkSkip> Details, string? Error);
+
+public record SupportDashboard(SupportSummary Summary, List<KanbanTask> OldestTasks);
 
 public record TriageItem(KanbanTask Report, DateTime CreatedAt, string? FilerName, int FileCount);
 
