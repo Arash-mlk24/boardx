@@ -106,6 +106,114 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         }
     }
 
+    // Applies one change to several items. Each item is checked like a single edit would be: the ones that can't take
+    // it are skipped with a reason and the rest are still updated.
+    public async Task<BulkResult> BulkUpdateAsync(IReadOnlyCollection<int> taskIds, BulkKind kind, int value, int actorId, string? currentUsername = null)
+    {
+        var ids = taskIds.Distinct().Take(BulkRules.MaxItems).ToList();
+        if (ids.Count == 0) return new BulkResult(0, 0, [], null);
+
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, actorId);
+        var tasks = await db.KanbanTasks
+            .Include(t => t.Board).Include(t => t.User).Include(t => t.Shares).Include(t => t.Children)
+            .Include(t => t.Labels).Include(t => t.AssociatedUsers)
+            .Where(t => ids.Contains(t.Id))
+            .ToListAsync();
+        tasks = tasks.Where(t => t.CanView(actorId, role)).OrderBy(t => t.Id).ToList();
+
+        User? assignee = null;
+        Sprint? sprint = null;
+        Label? label = null;
+        switch (kind)
+        {
+            case BulkKind.Status when !Enum.IsDefined((KanbanTaskStatus)value):
+            case BulkKind.Priority when !Enum.IsDefined((KanbanTaskPriority)value):
+                return new BulkResult(0, 0, [], "Choose a valid option.");
+            case BulkKind.Assignee:
+                assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == value);
+                if (assignee is null) return new BulkResult(0, 0, [], "User not found.");
+                break;
+            case BulkKind.Sprint when value != 0:
+                sprint = await db.Sprints.FirstOrDefaultAsync(x => x.Id == value);
+                if (sprint is null) return new BulkResult(0, 0, [], "Sprint not found.");
+                if (sprint.State == SprintState.Closed) return new BulkResult(0, 0, [], "This sprint is closed.");
+                break;
+            case BulkKind.AddLabel:
+                label = await db.Labels.FirstOrDefaultAsync(l => l.Id == value);
+                if (label is null) return new BulkResult(0, 0, [], "Label not found.");
+                break;
+        }
+
+        var updated = 0;
+        var skipped = new List<BulkSkip>();
+        var changedParents = new HashSet<int>();
+        var finished = new List<KanbanTask>();
+        var sprintName = sprint?.Name;
+
+        foreach (var t in tasks)
+        {
+            if (!t.CanEdit(actorId, role))
+            {
+                skipped.Add(new(t.Key, "You cannot edit this task."));
+                continue;
+            }
+            if (BulkRules.SkipReason(kind, value, t.Type, t.IsPrivate, t.Children.Count > 0, t.BoardId, sprint?.BoardId) is { } reason)
+            {
+                skipped.Add(new(t.Key, reason));
+                continue;
+            }
+
+            switch (kind)
+            {
+                case BulkKind.Status:
+                    var status = (KanbanTaskStatus)value;
+                    if (t.Status == status) continue;
+                    Log(db, t.Id, actorId, ActivityKinds.Status, t.Status.ToString(), status.ToString());
+                    t.Status = status;
+                    t.StatusSetByRollup = false;
+                    if (t.ParentId is { } parentId) changedParents.Add(parentId);
+                    if (ReportFollowUp.IsFinishStatus(status)) finished.Add(t);
+                    break;
+                case BulkKind.Assignee:
+                    if (t.UserId == value) continue;
+                    Log(db, t.Id, actorId, ActivityKinds.Assignee, t.User?.Name, assignee!.Name);
+                    t.UserId = value;
+                    break;
+                case BulkKind.Priority:
+                    var priority = (KanbanTaskPriority)value;
+                    if (t.Priority == priority) continue;
+                    Log(db, t.Id, actorId, ActivityKinds.Priority, t.Priority.ToString(), priority.ToString());
+                    t.Priority = priority;
+                    break;
+                case BulkKind.Sprint:
+                    int? sprintId = value == 0 ? null : value;
+                    if (t.SprintId == sprintId) continue;
+                    Log(db, t.Id, actorId, ActivityKinds.Sprint, await SprintNameAsync(db, t.SprintId), sprintName);
+                    t.SprintId = sprintId;
+                    break;
+                case BulkKind.AddLabel:
+                    if (t.Labels.Any(l => l.Id == value)) continue;
+                    var before = JoinNames(t.Labels.Select(l => l.Name));
+                    t.Labels.Add(label!);
+                    Log(db, t.Id, actorId, ActivityKinds.Labels, before, JoinNames(t.Labels.Select(l => l.Name)));
+                    break;
+            }
+            updated++;
+        }
+
+        await db.SaveChangesAsync();
+
+        foreach (var parentId in changedParents) await RollUpAndNotifyAsync(db, parentId, actorId);
+        foreach (var t in finished)
+        {
+            await notifierService.NotifyTaskStatusChangeAsync(t, t.User?.Name ?? "Unknown", t.User, currentUsername);
+            await NotifyFilerAsync(db, t, actorId, movedByPerson: true);
+        }
+
+        return new BulkResult(updated, skipped.Count, skipped, null);
+    }
+
     public async Task<TaskSaveResult> CreateTaskAsync(KanbanTask task, List<int> documentIds, List<int> associatedUserIds,
         List<TaskShare> shares, int actorId)
     {
@@ -238,6 +346,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             existing.Status = task.Status;
             existing.StatusSetByRollup = false;
         }
+        if (existing.Priority != task.Priority) Log(db, existing.Id, actorId, ActivityKinds.Priority, existing.Priority.ToString(), task.Priority.ToString());
         existing.Priority = task.Priority;
         existing.Type = task.Type;
         existing.ParentId = task.ParentId;
@@ -1113,6 +1222,10 @@ public record TaskSaveResult(bool Success, int TaskId, string? Error)
 
 public record SprintReportItem(KanbanTask Item, bool CanView, bool Finished);
 public record SprintReport(Sprint Sprint, List<SprintReportItem> Items, Burndown Burndown);
+
+public record BulkSkip(string Key, string Reason);
+
+public record BulkResult(int Updated, int Skipped, List<BulkSkip> Details, string? Error);
 
 public record TriageItem(KanbanTask Report, DateTime CreatedAt, string? FilerName, int FileCount);
 
