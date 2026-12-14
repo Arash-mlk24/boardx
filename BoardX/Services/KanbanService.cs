@@ -1098,26 +1098,6 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.Avatar, avatar)) > 0;
     }
 
-    public async Task CreateUserAsync(User user)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-    }
-
-    public async Task UpdateUserAsync(User user)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        db.Users.Update(user);
-        await db.SaveChangesAsync();
-    }
-
-    public async Task DeleteUserAsync(int id)
-    {
-        await using var db = await factory.CreateDbContextAsync();
-        await db.Users.Where(u => u.Id == id && !u.IsBootstrapAdmin).ExecuteDeleteAsync();
-    }
-
     public async Task<SystemSetting> GetSystemSettingAsync()
     {
         await using var db = await factory.CreateDbContextAsync();

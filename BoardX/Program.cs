@@ -35,6 +35,7 @@ builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddScoped<KanbanService>();
 builder.Services.AddScoped<WorkLogService>();
 builder.Services.AddScoped<AttachmentService>();
+builder.Services.AddScoped<UserAdminService>();
 builder.Services.AddScoped<ItemPanelService>();
 builder.Services.AddSingleton<AvatarCatalog>();
 builder.Services.AddScoped<DocsService>();

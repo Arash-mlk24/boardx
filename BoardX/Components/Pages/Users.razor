@@ -2,6 +2,8 @@
 @attribute [Authorize(Policy = nameof(Permission.ManageUsers))]
 @inject KanbanService KanbanService
 @inject NavigationManager NavigationManager
+@inject UserAdminService UserAdmin
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>@L["User Management"] - @AppOptions.OrganizationName</PageTitle>
 
@@ -20,6 +22,10 @@
     </header>
 
     <div class="flex-1 overflow-y-auto custom-scrollbar">
+        @if (!string.IsNullOrEmpty(_deleteError))
+        {
+            <p role="alert" class="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2 mb-3">@_deleteError</p>
+        }
         <div class="md:hidden flex flex-col gap-2">
             @foreach (var user in _users)
             {
@@ -86,8 +92,36 @@
                 <div class="p-8 text-center text-slate-500 text-sm">@L["No users found."]</div>
             }
         </div>
+
+        <section aria-labelledby="role-log-title" class="mt-5">
+            <h2 id="role-log-title" class="text-sm font-semibold text-slate-100 mb-0.5">@L["Role changes"]</h2>
+            <p class="text-xs text-slate-500 mb-2">@L["Who created, re-roled or deleted an account, newest first."]</p>
+            @if (_audit.Count == 0)
+            {
+                <p class="text-sm text-slate-500 bg-slate-900/50 border border-slate-800/80 rounded-xl p-4">@L["No changes recorded yet."]</p>
+            }
+            else
+            {
+                <ul class="bg-slate-900/50 border border-slate-800/80 rounded-xl divide-y divide-slate-800/60 overflow-hidden">
+                    @foreach (var entry in _audit)
+                    {
+                        <li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 py-2 md:px-4 text-sm">
+                            <span class="text-slate-200 min-w-0">@AuditText(entry)</span>
+                            <span class="ms-auto text-[11px] text-slate-500 shrink-0">@DateHelper.Format(entry.At.ToLocalTime(), Calendar) · @DateHelper.Digits(entry.At.ToLocalTime().ToString("HH:mm"))</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
     </div>
 </div>
+
+<ConfirmDialog IsOpen="_deleting is not null"
+               Message="@(_deletingItems > 0
+                   ? L["Delete {0}? The {1} item(s) assigned to them are deleted too, with their comments, time entries and files. This cannot be undone.", _deleting?.Name ?? "", DateHelper.Digits(_deletingItems)]
+                   : L["Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone.", _deleting?.Name ?? ""])"
+               OnConfirm="ConfirmDeleteAsync"
+               OnCancel="CancelDelete" />
 
 @if (_isModalOpen)
 {
@@ -151,9 +185,14 @@
 }
 
 @code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
     private List<User> _users = [];
+    private List<UserAuditEntry> _audit = [];
     private bool _isModalOpen;
     private User? _editingUser;
+    private User? _deleting;
+    private int _actorId;
 
     private string _name = "";
     private string _username = "";
@@ -169,12 +208,27 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _actorId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
         await LoadUsersAsync();
     }
 
     private async Task LoadUsersAsync()
     {
         _users = await KanbanService.GetUsersAsync();
+        _audit = await UserAdmin.GetAuditAsync(_actorId);
+    }
+
+    private string AuditText(UserAuditEntry e)
+    {
+        var actor = string.IsNullOrEmpty(e.ActorName) ? L["System"] : e.ActorName;
+        return e.Kind switch
+        {
+            UserAuditKinds.Created => L["{0} created {1} as {2}", actor, e.TargetName, L[RoleAccess.Label(e.NewRole ?? UserRole.Member)]],
+            UserAuditKinds.Deleted => L["{0} deleted {1} ({2})", actor, e.TargetName, L[RoleAccess.Label(e.OldRole ?? UserRole.Member)]],
+            _ => L["{0} changed {1} from {2} to {3}", actor, e.TargetName,
+                L[RoleAccess.Label(e.OldRole ?? UserRole.Member)], L[RoleAccess.Label(e.NewRole ?? UserRole.Member)]]
+        };
     }
 
     private void OpenModal(User? user)
@@ -210,38 +264,13 @@
 
         try
         {
-            if (_editingUser == null)
+            var result = _editingUser == null
+                ? await UserAdmin.CreateAsync(_name, _username, _email, _role, _password, _actorId)
+                : await UserAdmin.UpdateAsync(_editingUser.Id, _name, _username, _email, _role, _password, _actorId);
+            if (!result.Success)
             {
-                var existing = await KanbanService.GetUserByUsernameAsync(_username);
-                if (existing != null)
-                {
-                    _error = L["Username is already taken."];
-                    return;
-                }
-
-                var user = new User
-                {
-                    Name = _name.Trim(),
-                    Username = _username.Trim(),
-                    Email = _email.Trim(),
-                    Role = _role
-                };
-                user.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<User>().HashPassword(user, _password);
-                await KanbanService.CreateUserAsync(user);
-            }
-            else
-            {
-                _editingUser.Name = _name.Trim();
-                _editingUser.Username = _username.Trim();
-                _editingUser.Email = _email.Trim();
-                _editingUser.Role = _role;
-                
-                if (!string.IsNullOrWhiteSpace(_password))
-                {
-                    _editingUser.PasswordHash = new Microsoft.AspNetCore.Identity.PasswordHasher<User>().HashPassword(_editingUser, _password);
-                }
-
-                await KanbanService.UpdateUserAsync(_editingUser);
+                _error = L[result.Error!];
+                return;
             }
 
             CloseModal();
@@ -256,9 +285,23 @@
     private async Task DeleteUserAsync(User user)
     {
         if (user.IsBootstrapAdmin) return;
-        
-        // Simple confirm logic. In a real app we'd show a modal.
-        await KanbanService.DeleteUserAsync(user.Id);
+        _deleteError = null;
+        _deletingItems = await UserAdmin.CountAssignedItemsAsync(user.Id, _actorId);
+        _deleting = user;
+    }
+
+    private int _deletingItems;
+
+    private void CancelDelete() => _deleting = null;
+
+    private string? _deleteError;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deleting is null) return;
+        var result = await UserAdmin.DeleteAsync(_deleting.Id, _actorId);
+        _deleting = null;
+        _deleteError = result.Success ? null : L[result.Error!];
         await LoadUsersAsync();
     }
 }

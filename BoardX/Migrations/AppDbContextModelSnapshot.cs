@@ -610,6 +610,46 @@ namespace BoardX.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("BoardX.Models.UserAuditEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("NewRole")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("OldRole")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TargetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TargetName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("UserAudit");
+                });
+
             modelBuilder.Entity("BoardX.Models.WorkLog", b =>
                 {
                     b.Property<int>("Id")

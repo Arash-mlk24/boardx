@@ -577,4 +577,20 @@
   <data name="Say why you are closing it." xml:space="preserve"><value>دلیل بستن را بنویسید.</value></data>
   <data name="Only a report nobody has started on can be closed here." xml:space="preserve"><value>در اینجا فقط گزارشی که کسی روی آن کار نکرده بسته می‌شود.</value></data>
   <data name="No details were given." xml:space="preserve"><value>توضیحی داده نشده است.</value></data>
+  <data name="The first admin always keeps the Admin role." xml:space="preserve"><value>مدیر اول همیشه نقش مدیر را حفظ می‌کند.</value></data>
+  <data name="The first admin can't be deleted." xml:space="preserve"><value>مدیر اول قابل حذف نیست.</value></data>
+  <data name="You can't delete your own account." xml:space="preserve"><value>نمی‌توانید حساب خودتان را حذف کنید.</value></data>
+  <data name="At least one admin is required." xml:space="preserve"><value>حداقل یک مدیر لازم است.</value></data>
+  <data name="You can't manage users." xml:space="preserve"><value>شما اجازه مدیریت کاربران را ندارید.</value></data>
+  <data name="User not found." xml:space="preserve"><value>کاربر پیدا نشد.</value></data>
+  <data name="The first admin's username is set from the environment." xml:space="preserve"><value>نام کاربری مدیر اول از متغیرهای محیطی تعیین می‌شود.</value></data>
+  <data name="Role changes" xml:space="preserve"><value>تغییرات نقش</value></data>
+  <data name="Who created, re-roled or deleted an account, newest first." xml:space="preserve"><value>چه کسی حسابی را ساخته، نقشش را عوض کرده یا حذفش کرده، جدیدترین اول.</value></data>
+  <data name="No changes recorded yet." xml:space="preserve"><value>هنوز تغییری ثبت نشده است.</value></data>
+  <data name="System" xml:space="preserve"><value>سیستم</value></data>
+  <data name="{0} created {1} as {2}" xml:space="preserve"><value>{0} کاربر {1} را با نقش {2} ساخت</value></data>
+  <data name="{0} deleted {1} ({2})" xml:space="preserve"><value>{0} کاربر {1} ({2}) را حذف کرد</value></data>
+  <data name="{0} changed {1} from {2} to {3}" xml:space="preserve"><value>{0} نقش {1} را از {2} به {3} تغییر داد</value></data>
+  <data name="Delete {0}? The {1} item(s) assigned to them are deleted too, with their comments, time entries and files. This cannot be undone." xml:space="preserve"><value>{0} حذف شود؟ {1} آیتم واگذارشده به او نیز با نظرات، زمان‌های ثبت‌شده و فایل‌هایش حذف می‌شود. این کار قابل بازگشت نیست.</value></data>
+  <data name="Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone." xml:space="preserve"><value>{0} حذف شود؟ نظرات، زمان‌های ثبت‌شده و فایل‌های او نیز حذف می‌شوند. این کار قابل بازگشت نیست.</value></data>
 </root>

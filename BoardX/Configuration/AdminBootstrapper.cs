@@ -23,6 +23,7 @@ public static class AdminBootstrapper
 
             ValidatePassword(options.AdminPassword!);
             admin.Username = options.AdminUsername!;
+            if (admin.Role != UserRole.Admin) db.UserAudit.Add(SystemEntry(admin, UserAuditKinds.RoleChanged, admin.Role));
             admin.Role = UserRole.Admin;
             admin.PasswordHash = new PasswordHasher<User>().HashPassword(admin, options.AdminPassword!);
             await db.SaveChangesAsync();
@@ -45,12 +46,27 @@ public static class AdminBootstrapper
             db.Users.Add(user);
         }
 
+        var previousRole = db.Entry(user).State == EntityState.Added ? (UserRole?)null : user.Role;
         user.Role = UserRole.Admin;
         user.IsBootstrapAdmin = true;
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, options.AdminPassword!);
         await db.SaveChangesAsync();
+        if (previousRole != UserRole.Admin)
+        {
+            db.UserAudit.Add(SystemEntry(user, previousRole is null ? UserAuditKinds.Created : UserAuditKinds.RoleChanged, previousRole));
+            await db.SaveChangesAsync();
+        }
         logger.LogInformation("Created admin account '{Username}'.", user.Username);
     }
+
+    private static UserAuditEntry SystemEntry(User target, string kind, UserRole? oldRole) => new()
+    {
+        TargetId = target.Id,
+        TargetName = target.Name,
+        Kind = kind,
+        OldRole = oldRole,
+        NewRole = UserRole.Admin
+    };
 
     private static void ValidatePassword(string password)
     {
