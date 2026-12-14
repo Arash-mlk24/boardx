@@ -673,4 +673,6 @@
   <data name="{0} private item(s) they own can't be handed over without exposing them, so they are deleted with the account." xml:space="preserve"><value>{0} آیتم خصوصی متعلق به این کاربر بدون افشا شدن قابل واگذاری نیست و همراه حساب حذف می‌شود.</value></data>
   <data name="Choose who takes over their items." xml:space="preserve"><value>مشخص کنید چه کسی آیتم‌های او را تحویل می‌گیرد.</value></data>
   <data name="Choose another user to take over their items." xml:space="preserve"><value>کاربر دیگری را برای تحویل آیتم‌های او انتخاب کنید.</value></data>
+  <data name="Menu" xml:space="preserve"><value>منو</value></data>
+  <data name="Go to" xml:space="preserve"><value>رفتن به</value></data>
 </root>

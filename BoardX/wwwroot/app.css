@@ -199,9 +199,13 @@ aside .nav-tip::before, aside .nav-tip::after { display: none; }
 #sidebar-collapse:checked ~ aside .nav-tip:focus-visible::before,
 #sidebar-collapse:checked ~ aside .nav-tip:focus-visible::after { display: block; }
 
-/* Pages fill the space under the layout header (3.5rem), and above the bottom nav on phones. */
-.page-h { height: calc(100dvh - 7rem - env(safe-area-inset-bottom)); }
-@media (min-width: 768px) { .page-h { height: calc(100dvh - 3.5rem); } }
+/* Pages fill the space under the layout header (3.5rem). */
+.page-h { height: calc(100dvh - 3.5rem); }
+
+/* The phone menu button: parked at the bottom start corner (the add button owns the end) until it has been dragged. */
+#menu-bubble { inset-inline-start: .75rem; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+html[data-bubble-placed] #menu-bubble { inset-inline-start: auto; bottom: auto; left: var(--bubble-x); top: var(--bubble-y); transition: left .18s ease-out, top .18s ease-out; }
+html[data-bubble-placed] #menu-bubble[data-dragging] { transition: none; transform: scale(1.06); }
 
 /* Sideways scrollers (list tabs, board columns): a slim themed bar, and no bar at all for chip rows. */
 .h-scroll { overflow-x: auto; }

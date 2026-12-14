@@ -218,7 +218,7 @@
     @if (CanCreateAny && !_selecting)
     {
     <button type="button" @onclick="OpenAddTaskModal" aria-label="@L["Add Task"]"
-            class="md:hidden fixed end-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-onaccent shadow-lg shadow-black/40 flex items-center justify-center">
+            class="md:hidden fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-onaccent shadow-lg shadow-black/40 flex items-center justify-center">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
     </button>
     }
@@ -226,7 +226,7 @@
 
     @if (_selecting)
     {
-        <div class="fixed inset-x-2 md:inset-x-auto md:end-5 md:w-max md:max-w-[calc(100vw-14rem)] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 z-[44]">
+        <div class="fixed inset-x-2 md:inset-x-auto md:end-5 md:w-max md:max-w-[calc(100vw-14rem)] bottom-[calc(1rem+env(safe-area-inset-bottom))] md:bottom-5 z-[44]">
             @if (_bulkResult is not null)
             {
                 <div role="status" class="mb-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl px-3 py-2 text-sm text-slate-200">
