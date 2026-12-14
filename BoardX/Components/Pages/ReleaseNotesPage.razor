@@ -1,0 +1,180 @@
+@page "/releases"
+@attribute [Authorize(Policy = nameof(Permission.ViewReleaseNotes))]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Release notes"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="mb-4">
+        <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Release notes"]</h1>
+        <p class="text-xs text-slate-500 mt-1">@L["Product items that were finished in a period, ready to copy. Private items are left out."]</p>
+    </header>
+
+    <section aria-label="@L["Filters"]" class="flex flex-wrap items-end gap-3 mb-3">
+        <div class="w-48">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["Board"]</label>
+            <CustomSelect TValue="int" Value="_boardId" ValueChanged="SetBoardAsync" Options="_boardOptions" />
+        </div>
+        @if (_sprintOptions.Count > 1)
+        {
+            <div class="w-48">
+                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Sprint"]</label>
+                <CustomSelect TValue="int" Value="_sprintId" ValueChanged="SetSprintAsync" Options="_sprintOptions" />
+            </div>
+        }
+        <div class="w-44">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["From"]</label>
+            <DatePicker Value="_from" ValueChanged="SetFromAsync" />
+        </div>
+        <div class="w-44">
+            <label class="block text-xs font-medium text-slate-400 mb-1">@L["To"]</label>
+            <DatePicker Value="_to" ValueChanged="SetToAsync" />
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+            @Preset("7", L["Last 7 days"])
+            @Preset("14", L["Last 14 days"])
+            @Preset("30", L["Last 30 days"])
+            @Preset("month", L["This month"])
+        </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mb-4 text-xs text-slate-300">
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" @bind="_includeTechnical" class="w-4 h-4 accent-indigo-500" />@L["Include technical tasks"]</label>
+        <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" @bind="_showKeys" class="w-4 h-4 accent-indigo-500" />@L["Show item keys"]</label>
+    </div>
+
+    @if (_entries is null)
+    {
+        <div class="flex justify-center items-center h-48">
+            <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        </div>
+    }
+    else
+    {
+        var sections = ReleaseNotes.Sections(_entries, _includeTechnical);
+        var count = sections.Sum(s => s.Entries.Count);
+        var markdown = ReleaseNotes.ToMarkdown(Heading, sections, _showKeys, key => L[key]);
+
+        @if (count == 0)
+        {
+            <div class="text-center bg-slate-900 border border-slate-800 rounded-xl py-12 px-4">
+                <p class="text-sm font-medium text-slate-200">@L["Nothing was finished in this period."]</p>
+                <p class="text-xs text-slate-500 mt-1">@L["Pick another period or board, or include technical tasks."]</p>
+            </div>
+        }
+        else
+        {
+            <section aria-label="@L["Release notes"]" class="bg-slate-900 border border-slate-800 rounded-xl">
+                <div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-800">
+                    <p class="me-auto text-xs text-slate-400" aria-live="polite">@L["{0} item(s) finished", DateHelper.Digits(count)]</p>
+                    <button type="button" data-copied="@L["Copied"]"
+                            onclick="var b=this,t=b.textContent;navigator.clipboard.writeText(document.getElementById('rn-markdown').value);b.textContent=b.dataset.copied;setTimeout(function(){b.textContent=t},1500)"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent">@L["Copy as Markdown"]</button>
+                </div>
+                <div class="md-body prose prose-invert prose-indigo prose-sm max-w-none px-4 py-3 prose-h1:text-lg prose-h1:mb-3 prose-h2:text-sm prose-h2:uppercase prose-h2:tracking-wider prose-h2:text-slate-400 prose-h2:mt-5 prose-h2:mb-2">
+                    @MarkdownHelper.ToHtml(markdown)
+                </div>
+                <details class="px-4 pb-3 text-xs">
+                    <summary class="cursor-pointer text-indigo-400 hover:text-indigo-300 font-medium w-max">@L["Show Markdown"]</summary>
+                    <textarea id="rn-markdown" readonly rows="@(Math.Min(20, markdown.Split('\n').Length + 1))" dir="auto"
+                              class="mt-2 w-full bg-slate-950 border border-slate-700 text-slate-200 font-mono text-xs rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">@markdown</textarea>
+                </details>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private List<ReleaseEntry>? _entries;
+    private List<Board> _boards = [];
+    private List<Sprint> _sprints = [];
+    private int _viewerId, _boardId, _sprintId;
+    private DateTime? _from, _to;
+    private string _preset = "14";
+    private bool _includeTechnical, _showKeys = true;
+
+    private IReadOnlyList<CustomSelectOption<int>> _boardOptions => [.. _boards.Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name }).Prepend(new CustomSelectOption<int> { Value = 0, Label = L["All boards"] })];
+
+    private IReadOnlyList<CustomSelectOption<int>> _sprintOptions =>
+        [.. _sprints.Select(x => new CustomSelectOption<int> { Value = x.Id, Label = x.Name, SubLabel = x.State == SprintState.Active ? L["Active"] : L["Closed"] }).Prepend(new CustomSelectOption<int> { Value = 0, Label = L["Any period"] })];
+
+    private string Heading
+    {
+        get
+        {
+            var (from, to) = Range();
+            var period = from == to ? DateHelper.Format(from, Calendar) : $"{DateHelper.Format(from, Calendar)} – {DateHelper.Format(to, Calendar)}";
+            var board = _boards.FirstOrDefault(b => b.Id == _boardId)?.Name;
+            return board is null ? $"{L["Release notes"]}: {period}" : $"{board} · {L["Release notes"]}: {period}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _viewerId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _boards = await KanbanService.GetBoardsAsync();
+        ApplyPreset("14");
+        await LoadAsync();
+    }
+
+    private (DateTime From, DateTime To) Range() => _from is { } f && _to is { } t ? (f <= t ? (f, t) : (t, f)) : (DateTime.Today, DateTime.Today);
+
+    private async System.Threading.Tasks.Task LoadAsync()
+    {
+        if (_from is null || _to is null) return;
+        var (from, to) = Range();
+        _entries = await KanbanService.GetFinishedItemsAsync(_viewerId, _boardId == 0 ? null : _boardId, from, to);
+    }
+
+    private async System.Threading.Tasks.Task SetBoardAsync(int id)
+    {
+        _boardId = id;
+        _sprintId = 0;
+        _sprints = id == 0 ? [] : (await KanbanService.GetSprintsAsync(id)).Where(x => x.State != SprintState.Planned).ToList();
+        await LoadAsync();
+    }
+
+    private async System.Threading.Tasks.Task SetSprintAsync(int id)
+    {
+        _sprintId = id;
+        if (_sprints.FirstOrDefault(x => x.Id == id) is { } sprint)
+        {
+            _preset = "";
+            (_from, _to) = (sprint.StartDate.Date, sprint.State == SprintState.Closed ? (sprint.ClosedAt ?? sprint.EndDate).Date : DateTime.Today);
+        }
+        await LoadAsync();
+    }
+
+    private async System.Threading.Tasks.Task SetFromAsync(DateTime? d) { _from = d; _preset = ""; _sprintId = 0; await LoadAsync(); }
+    private async System.Threading.Tasks.Task SetToAsync(DateTime? d) { _to = d; _preset = ""; _sprintId = 0; await LoadAsync(); }
+
+    private async System.Threading.Tasks.Task ChoosePresetAsync(string preset)
+    {
+        ApplyPreset(preset);
+        _sprintId = 0;
+        await LoadAsync();
+    }
+
+    private void ApplyPreset(string preset)
+    {
+        var today = DateTime.Today;
+        _preset = preset;
+        (_from, _to) = preset switch
+        {
+            "7" => (today.AddDays(-6), today),
+            "30" => (today.AddDays(-29), today),
+            "month" => (DateHelper.MonthStart(today, Calendar), today),
+            _ => (today.AddDays(-13), today)
+        };
+    }
+
+    private RenderFragment Preset(string key, string label) => __builder =>
+    {
+        <button type="button" @onclick="() => ChoosePresetAsync(key)" aria-pressed="@(_preset == key ? "true" : "false")"
+                class="text-xs font-medium rounded-full border px-3 py-1.5 @(_preset == key ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-300" : "bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500")">@label</button>
+    };
+}

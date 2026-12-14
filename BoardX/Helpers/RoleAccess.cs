@@ -27,7 +27,8 @@ public enum Permission
     LogTime,
     ViewTimeReport,
     TriageSupport,
-    ViewSupportDashboard
+    ViewSupportDashboard,
+    ViewReleaseNotes
 }
 
 // Fixed roles in code. Each role is built from another one with inclusions and exclusions, so the

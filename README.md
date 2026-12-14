@@ -13,6 +13,7 @@ Run it with one Docker command; your data stays on your server.
 - **Work log**: log time periods on items; admins get a Time page with hours per person and period
 - **Private tasks**: visible only to you and the people you share them with (view or edit)
 - **Roles**: Admin, Member, Product manager, Developer and Support agent decide which item types and pages each person can see and use (a support agent only sees and files support reports, from a simple Support page)
+- **Release notes**: finished product items for a period, copied as Markdown
 - **Support dashboard**: open reports by age and list, weekly flow and time to done
 - **Bulk actions**: select several cards and move, assign, prioritise, sprint or label them at once
 - **Saved views**: name and reuse your favourite board filters
