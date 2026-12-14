@@ -69,7 +69,7 @@
                                     <span class="block h-full rounded-full bg-indigo-500" style="width:@(person.Minutes * 100 / max)%"></span>
                                 </span>
                                 <span class="text-[11px] text-slate-500 shrink-0 hidden sm:inline">@L["Entries: {0}", DateHelper.Digits(person.Entries)]</span>
-                                <span class="text-sm font-semibold text-slate-100 w-20 text-end shrink-0">@Text(person.Minutes)</span>
+                                <span class="text-sm font-semibold text-slate-100 min-w-20 whitespace-nowrap text-end shrink-0">@Text(person.Minutes)</span>
                             </button>
                         </li>
                     }
@@ -102,7 +102,7 @@
                                     </span>
                                 }
                                 <span class="text-xs text-slate-400 shrink-0">@DateHelper.Digits(w.StartedAt.ToString("HH:mm"))–@DateHelper.Digits(w.EndedAt.ToString("HH:mm"))</span>
-                                <span class="text-sm font-semibold text-indigo-400 w-20 text-end shrink-0 ms-auto sm:ms-0">@Text(WorkLogRules.Minutes(w))</span>
+                                <span class="text-sm font-semibold text-indigo-400 min-w-20 whitespace-nowrap text-end shrink-0 ms-auto sm:ms-0">@Text(WorkLogRules.Minutes(w))</span>
                             </div>
                             @if (!string.IsNullOrWhiteSpace(w.Note))
                             {

@@ -682,4 +682,6 @@
   <data name="Who created, re-roled, deleted or restored an account, newest first." xml:space="preserve"><value>چه کسی حسابی را ساخته، نقشش را تغییر داده، حذف یا بازگردانده است؛ جدیدترین در بالا.</value></data>
   <data name="That username belongs to a deleted account. Restore it instead." xml:space="preserve"><value>این نام کاربری متعلق به یک حساب حذف‌شده است. به‌جای آن، حساب را بازگردانید.</value></data>
   <data name="(deleted)" xml:space="preserve"><value>(حذف‌شده)</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>بستن</value></data>
+  <data name="Last 30 days" xml:space="preserve"><value>۳۰ روز گذشته</value></data>
 </root>

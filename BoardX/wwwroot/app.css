@@ -88,6 +88,8 @@ html.light .shadow-lg, html.light .shadow-xl, html.light .shadow-2xl { --tw-shad
 
 /* Rendered markdown: per-paragraph direction for Persian/English mix */
 .md-body p, .md-body li, .md-body h1, .md-body h2, .md-body h3, .md-body h4, .md-body blockquote { unicode-bidi: plaintext; text-align: start; }
+/* Release notes lists: items follow the page direction so the bullet sits on the same side as the text, whatever language an item title is in. */
+.md-body.rn-body li { unicode-bidi: isolate; }
 
 /* Rendered markdown uses prose-invert for the dark theme; give it dark text in the light theme. */
 html.light .prose {
@@ -243,3 +245,20 @@ html.light input[type="time"].time-input { color-scheme: light; }
 @media (prefers-reduced-motion: reduce) {
     .sheet-panel, .sheet-backdrop, .sheet-root.is-closing .sheet-panel, .sheet-root.is-closing .sheet-backdrop { animation: none; }
 }
+
+/* Accent text. The -300/-400 shades are picked for dark surfaces and fail contrast on the light theme, so html.light uses the -700 shades (and darker on hover). */
+html.light .text-indigo-200, html.light .text-indigo-300, html.light .text-indigo-400 { color: rgb(67 56 202); }
+html.light .text-amber-200, html.light .text-amber-300, html.light .text-amber-400 { color: rgb(180 83 9); }
+html.light .text-emerald-200, html.light .text-emerald-300, html.light .text-emerald-400 { color: rgb(4 120 87); }
+html.light .text-red-200, html.light .text-red-300, html.light .text-red-400 { color: rgb(185 28 28); }
+html.light .text-rose-200, html.light .text-rose-300, html.light .text-rose-400 { color: rgb(190 18 60); }
+html.light .text-purple-200, html.light .text-purple-300, html.light .text-purple-400 { color: rgb(126 34 206); }
+html.light .text-orange-200, html.light .text-orange-300, html.light .text-orange-400 { color: rgb(194 65 12); }
+html.light .text-cyan-200, html.light .text-cyan-300, html.light .text-cyan-400 { color: rgb(14 116 144); }
+html.light .text-blue-200, html.light .text-blue-300, html.light .text-blue-400 { color: rgb(29 78 216); }
+html.light .text-violet-200, html.light .text-violet-300, html.light .text-violet-400 { color: rgb(109 40 217); }
+html.light .text-sky-200, html.light .text-sky-300, html.light .text-sky-400 { color: rgb(3 105 161); }
+html.light .hover\:text-indigo-300:hover, html.light .hover\:text-indigo-400:hover { color: rgb(49 46 129); }
+html.light .hover\:text-red-300:hover, html.light .hover\:text-red-400:hover { color: rgb(153 27 27); }
+html.light .hover\:text-rose-300:hover, html.light .hover\:text-rose-400:hover { color: rgb(159 18 57); }
+html.light .group:hover .group-hover\:text-indigo-400, html.light .focus\:text-indigo-400:focus { color: rgb(49 46 129); }
