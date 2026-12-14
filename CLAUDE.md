@@ -160,6 +160,7 @@ Do NOT introduce JSInterop or external libraries for drag-and-drop — native Bl
 - Dark (default) and light, stored on `User.Theme` and carried as the `Theme` claim; `App.razor` puts `class="light"` on `<html>`.
 - Tailwind's `slate-*` and `white` colours read CSS variables (`--s50`…`--s950`, `--c-white` in `wwwroot/app.css`), which the light theme swaps. Keep using the existing slate classes; don't add `dark:` variants.
 - Text that sits on a coloured button or badge must stay white in both themes: use `text-onaccent`, not `text-white`.
+- Accent text (`text-indigo-300/400`, `text-amber-400`, `text-red-400` and the other coloured shades) is written for dark surfaces; `html.light` overrides them to the -700 shades in `app.css`. Keep using the -300/-400 classes and add a new colour family to that block if you introduce one.
 
 ## Tailwind usage
 - CDN is in `App.razor` (`<script src="https://cdn.tailwindcss.com">`). No build step needed.

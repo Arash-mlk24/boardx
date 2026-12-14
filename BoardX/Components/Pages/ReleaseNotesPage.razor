@@ -72,7 +72,7 @@
                             onclick="var b=this,t=b.textContent;navigator.clipboard.writeText(document.getElementById('rn-markdown').value);b.textContent=b.dataset.copied;setTimeout(function(){b.textContent=t},1500)"
                             class="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-onaccent">@L["Copy as Markdown"]</button>
                 </div>
-                <div class="md-body prose prose-invert prose-indigo prose-sm max-w-none px-4 py-3 prose-h1:text-lg prose-h1:mb-3 prose-h2:text-sm prose-h2:uppercase prose-h2:tracking-wider prose-h2:text-slate-400 prose-h2:mt-5 prose-h2:mb-2">
+                <div class="md-body rn-body prose prose-invert prose-indigo prose-sm max-w-none px-4 py-3 prose-h1:text-lg prose-h1:mb-3 prose-h2:text-sm prose-h2:uppercase prose-h2:tracking-wider prose-h2:text-slate-400 prose-h2:mt-5 prose-h2:mb-2">
                     @MarkdownHelper.ToHtml(markdown)
                 </div>
                 <details class="px-4 pb-3 text-xs">
