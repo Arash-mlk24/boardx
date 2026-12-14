@@ -1,3 +1,6 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
 @* On phones this is a modal bottom sheet: the page dims, the sheet slides up and slides back down when it closes (app.css).
    On wide screens it is the anchored popover the caller positions with PanelClass, with no dimming and no animation.
    The parent owns IsOpen: set it to false from OnClose (backdrop, Escape) or from its own buttons. The sheet stays in the DOM
@@ -5,11 +8,13 @@
 @if (IsOpen || _ghost)
 {
     <div class="contents sheet-root @(!IsOpen ? "is-closing" : "")">
-        <button type="button" tabindex="-1" aria-hidden="true" @onclick="OnClose"
+        <button @ref="_backdrop" type="button" tabindex="-1" aria-hidden="true" @onclick="OnClose"
                 class="sheet-backdrop fixed inset-0 z-50 cursor-default bg-black/60 md:bg-transparent @(HideOnDesktop ? "md:hidden" : "")"></button>
         <div @ref="_panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="@Label" @onkeydown="OnKeyDown"
              class="sheet-panel fixed inset-x-0 bottom-0 z-[51] max-h-[85dvh] outline-none overscroll-contain bg-slate-900 border border-slate-700 rounded-t-2xl shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] @(Scroll ? "overflow-y-auto custom-scrollbar md:overflow-visible" : "") @(HideOnDesktop ? "md:hidden" : "md:inset-x-auto md:bottom-auto md:max-h-none md:rounded-2xl md:pb-4 " + PanelClass)">
-            <div class="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mb-3" aria-hidden="true"></div>
+            <div @ref="_handle" class="md:hidden -mx-4 -mt-4 pt-3 pb-3 touch-none cursor-grab active:cursor-grabbing" aria-hidden="true">
+                <div class="w-10 h-1 rounded-full bg-slate-700 mx-auto"></div>
+            </div>
             @ChildContent
         </div>
     </div>
@@ -25,6 +30,10 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private ElementReference _panel;
+    private ElementReference _handle;
+    private ElementReference _backdrop;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<BottomSheet>? _self;
     private bool _wasOpen;
     private bool _ghost;
     private bool _focusPending;
@@ -53,6 +62,24 @@
         if (!_focusPending || !IsOpen) return;
         _focusPending = false;
         await _panel.FocusAsync(preventScroll: true);
+
+        // The handle only exists below md, so the swipe never competes with the desktop popover.
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./sheet-swipe.js");
+        _self ??= DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("attach", _handle, _panel, _backdrop, _self);
+    }
+
+    [JSInvokable]
+    public Task Dismiss() => OnClose.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        _self?.Dispose();
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
     }
 
     private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;

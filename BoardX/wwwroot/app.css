@@ -226,12 +226,12 @@ html.light input[type="time"].time-input { color-scheme: light; }
 
 /* Bottom sheets (BottomSheet.razor): phones only. From md up the panel is a plain popover and a closing one disappears at once. */
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@keyframes sheet-down { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
 @keyframes sheet-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sheet-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-fade-out { to { opacity: 0; } }
 @media (max-width: 767.98px) {
-    .sheet-panel { animation: sheet-up 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-    .sheet-backdrop { animation: sheet-fade-in 220ms ease-out both; }
+    .sheet-panel { animation: sheet-up 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+    .sheet-backdrop { animation: sheet-fade-in 220ms ease-out backwards; }
     .sheet-root.is-closing .sheet-panel { animation: sheet-down 220ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
     .sheet-root.is-closing .sheet-backdrop { animation: sheet-fade-out 220ms ease-in forwards; pointer-events: none; }
     .sheet-root.is-closing .sheet-panel { pointer-events: none; }

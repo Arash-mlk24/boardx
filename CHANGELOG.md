@@ -20,7 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - Deleting a user is now a soft delete: the account can no longer sign in and disappears from lists and pickers, but its comments, time entries, files, private items and history stay. A "Deleted accounts" list on the Users page has a Restore button (audited). The username stays reserved, the Time page still lists the person (marked deleted), and notifications skip deleted users. Items assigned to them are still handed to someone else when you delete.
-- Phones: the board's Filters and Views sheets and the new menu are now real modal bottom sheets: the page dims (the header too), the sheet slides up and slides back down when it closes, and Escape closes it. They share one `BottomSheet` component; wide screens keep the anchored popovers. Respects reduced-motion.
+- Phones: the board's Filters and Views sheets and the new menu are now real modal bottom sheets: the page dims (the header too), the sheet slides up and slides back down when it closes, and Escape closes it, and you can drag the handle down (a short drag snaps back, a long drag or a flick closes it). They share one `BottomSheet` component; wide screens keep the anchored popovers. Respects reduced-motion.
 - Phones: the bottom bar is replaced by a round menu button that floats over the page. Tap it for a sheet with every page your role can reach (including Triage, Support dashboard, Release notes and Time, which had no link on a phone) and Logout; drag it anywhere and it settles against the nearest edge and is remembered on the device. It starts at the bottom start corner, opposite the add button. Pages now use the full height under the header.
 
 ### Fixed
