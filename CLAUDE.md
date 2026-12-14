@@ -57,7 +57,7 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Components/Pages/Home.razor` | Board (`/board`): 4-column kanban, drag-and-drop, filters and quick-filter chips; `?board=` picks the board, `?item=` opens an item |
 | `Components/Pages/MyWork.razor` | Home page (`/`): the signed-in user's items, requirements progress, due dates, mentions and changes since `User.LastSeenMyWorkAt` (`KanbanService.GetMyWorkAsync`) |
 | `Models/TaskComment.cs` / `Helpers/Mentions.cs` | Item comments (markdown, author-only edit/delete, anyone who can view may comment) and `@username` parsing |
-| `Components/Shared/Tour.razor` + `wwwroot/tour.js` | First-login tour in `MainLayout`; steps target element ids; the JS only measures positions. `User.HasSeenTour` records completion |
+| `Components/Shared/Tour.razor` + `wwwroot/tour.js` + `Helpers/TourPlacement.cs` | First-login tour in `MainLayout`; steps target element ids; the JS only measures positions and `TourPlacement.Compute` (pure, tested for narrow and short screens; never use `Math.Clamp` with a max that can fall below its min) places the popover. `User.HasSeenTour` records completion |
 | `Components/Pages/Docs.razor` | "Docs" tab: folders (one layer) containing uploaded `.md`/`.pdf` files (InputFile upload, rename, delete, search). Markdown renders inline; PDFs open/download via `GET /files/{id}`. Admin only |
 | `Components/Shared/MarkdownEditor.razor` | EasyMDE wrapper used for the task description (markdown); task cards show it as plain text via `MarkdownHelper.ToPlainText` |
 | `Helpers/MarkdownHelper.cs` | Markdig rendering with raw HTML disabled and `javascript:` links stripped — always use it instead of calling Markdig directly |

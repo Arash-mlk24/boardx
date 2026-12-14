@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Tour: it crashed on phones as soon as a step highlighted something (the popover placement threw on screens narrower than about 376px, which ended the session). Placement now lives in `TourPlacement`, adapts its width to the screen and is tested, and on a phone the popover no longer covers the element it points at.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added
