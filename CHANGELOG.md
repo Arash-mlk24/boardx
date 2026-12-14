@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-14
+
 ### Changed
 - Tour: the highlight now glides from one target to the next and the popover slides with it, instead of disappearing and reappearing. When a step has nothing to point at, the highlight fades out and the page dims evenly. People who ask their system for reduced motion get the old instant change.
 
