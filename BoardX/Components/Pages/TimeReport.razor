@@ -127,14 +127,14 @@
     private string _preset = "month";
 
     private IEnumerable<CustomSelectOption<int>> _personOptions => _users
-        .Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name })
+        .Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.IsDeleted ? $"{u.Name} {L["(deleted)"]}" : u.Name })
         .Prepend(new CustomSelectOption<int> { Value = 0, Label = L["Everyone"] });
 
     protected override async Task OnInitializedAsync()
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _viewerId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
-        _users = await KanbanService.GetUsersAsync();
+        _users = await KanbanService.GetUsersAsync(includeDeleted: true);
         ApplyPreset("month");
         await LoadAsync();
     }

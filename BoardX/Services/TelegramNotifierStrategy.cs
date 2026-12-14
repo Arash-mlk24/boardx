@@ -26,12 +26,12 @@ public class TelegramNotifierStrategy(HttpClient httpClient, EncryptionService e
         {
             if (isAssigneeTheChanger)
             {
-                notifiedNames.AddRange(task.AssociatedUsers.Select(u => u.Name));
+                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted).Select(u => u.Name));
             }
             else
             {
                 if (assignee != null) notifiedNames.Add(assignee.Name);
-                notifiedNames.AddRange(task.AssociatedUsers.Where(u => u.Username != currentUsername).Select(u => u.Name));
+                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted && u.Username != currentUsername).Select(u => u.Name));
             }
         }
 

@@ -25,7 +25,7 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
 
         if (isAssigneeTheChanger)
         {
-            foreach (var associate in task.AssociatedUsers)
+            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted))
             {
                 if (!string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
                 {
@@ -40,7 +40,7 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
                 receiverEmails.Add(assignee.Email);
             }
             
-            foreach (var associate in task.AssociatedUsers)
+            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted))
             {
                 if (associate.Username != currentUsername && !string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
                 {

@@ -585,13 +585,11 @@
   <data name="User not found." xml:space="preserve"><value>کاربر پیدا نشد.</value></data>
   <data name="The first admin's username is set from the environment." xml:space="preserve"><value>نام کاربری مدیر اول از متغیرهای محیطی تعیین می‌شود.</value></data>
   <data name="Role changes" xml:space="preserve"><value>تغییرات نقش</value></data>
-  <data name="Who created, re-roled or deleted an account, newest first." xml:space="preserve"><value>چه کسی حسابی را ساخته، نقشش را عوض کرده یا حذفش کرده، جدیدترین اول.</value></data>
   <data name="No changes recorded yet." xml:space="preserve"><value>هنوز تغییری ثبت نشده است.</value></data>
   <data name="System" xml:space="preserve"><value>سیستم</value></data>
   <data name="{0} created {1} as {2}" xml:space="preserve"><value>{0} کاربر {1} را با نقش {2} ساخت</value></data>
   <data name="{0} deleted {1} ({2})" xml:space="preserve"><value>{0} کاربر {1} ({2}) را حذف کرد</value></data>
   <data name="{0} changed {1} from {2} to {3}" xml:space="preserve"><value>{0} نقش {1} را از {2} به {3} تغییر داد</value></data>
-  <data name="Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone." xml:space="preserve"><value>{0} حذف شود؟ نظرات، زمان‌های ثبت‌شده و فایل‌های او نیز حذف می‌شوند. این کار قابل بازگشت نیست.</value></data>
   <data name="Saved views" xml:space="preserve"><value>نماهای ذخیره‌شده</value></data>
   <data name="Views" xml:space="preserve"><value>نماها</value></data>
   <data name="No saved views yet. Set up the filters you use often, then save them here." xml:space="preserve"><value>هنوز نمایی ذخیره نشده است. فیلترهای پرکاربرد را تنظیم کنید و اینجا ذخیره کنید.</value></data>
@@ -670,9 +668,18 @@
   <data name="{0} item(s) are assigned to them. They stay on the board and go to the person you choose." xml:space="preserve"><value>{0} آیتم به این کاربر واگذار شده است. آیتم‌ها روی برد می‌مانند و به فردی که انتخاب می‌کنید منتقل می‌شوند.</value></data>
   <data name="Hand their items to" xml:space="preserve"><value>واگذاری آیتم‌ها به</value></data>
   <data name="Choose a user" xml:space="preserve"><value>یک کاربر انتخاب کنید</value></data>
-  <data name="{0} private item(s) they own can't be handed over without exposing them, so they are deleted with the account." xml:space="preserve"><value>{0} آیتم خصوصی متعلق به این کاربر بدون افشا شدن قابل واگذاری نیست و همراه حساب حذف می‌شود.</value></data>
   <data name="Choose who takes over their items." xml:space="preserve"><value>مشخص کنید چه کسی آیتم‌های او را تحویل می‌گیرد.</value></data>
   <data name="Choose another user to take over their items." xml:space="preserve"><value>کاربر دیگری را برای تحویل آیتم‌های او انتخاب کنید.</value></data>
   <data name="Menu" xml:space="preserve"><value>منو</value></data>
   <data name="Go to" xml:space="preserve"><value>رفتن به</value></data>
+  <data name="Delete {0}? They can no longer sign in and disappear from lists. Their comments, time entries and files stay, and you can restore the account later." xml:space="preserve"><value>{0} حذف شود؟ دیگر نمی‌تواند وارد شود و از فهرست‌ها ناپدید می‌شود. نظرات، زمان‌های ثبت‌شده و فایل‌هایش می‌مانند و بعداً می‌توانید حساب را بازگردانید.</value></data>
+  <data name="They can no longer sign in. Their comments, time entries and files stay, and you can restore the account later." xml:space="preserve"><value>دیگر نمی‌تواند وارد شود. نظرات، زمان‌های ثبت‌شده و فایل‌هایش می‌مانند و بعداً می‌توانید حساب را بازگردانید.</value></data>
+  <data name="{0} private item(s) they own can't be handed over without exposing them, so they stay with the account." xml:space="preserve"><value>{0} مورد خصوصی متعلق به او بدون افشا قابل واگذاری نیست؛ بنابراین نزد همان حساب می‌مانند.</value></data>
+  <data name="Deleted accounts" xml:space="preserve"><value>حساب‌های حذف‌شده</value></data>
+  <data name="They can't sign in. Restore one to give the account back, with its history." xml:space="preserve"><value>این حساب‌ها نمی‌توانند وارد شوند. با بازگردانی، حساب با تاریخچه‌اش برمی‌گردد.</value></data>
+  <data name="Restore" xml:space="preserve"><value>بازگردانی</value></data>
+  <data name="{0} restored {1} ({2})" xml:space="preserve"><value>{0} حساب {1} را بازگرداند ({2})</value></data>
+  <data name="Who created, re-roled, deleted or restored an account, newest first." xml:space="preserve"><value>چه کسی حسابی را ساخته، نقشش را تغییر داده، حذف یا بازگردانده است؛ جدیدترین در بالا.</value></data>
+  <data name="That username belongs to a deleted account. Restore it instead." xml:space="preserve"><value>این نام کاربری متعلق به یک حساب حذف‌شده است. به‌جای آن، حساب را بازگردانید.</value></data>
+  <data name="(deleted)" xml:space="preserve"><value>(حذف‌شده)</value></data>
 </root>

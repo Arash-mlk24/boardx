@@ -223,3 +223,23 @@ html[data-bubble-placed] #menu-bubble[data-dragging] { transition: none; transfo
 /* Native time inputs: dark picker icon and popup in the dark theme, light in the light theme. */
 input[type="time"].time-input { color-scheme: dark; }
 html.light input[type="time"].time-input { color-scheme: light; }
+
+/* Bottom sheets (BottomSheet.razor): phones only. From md up the panel is a plain popover and a closing one disappears at once. */
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-fade-out { to { opacity: 0; } }
+@media (max-width: 767.98px) {
+    .sheet-panel { animation: sheet-up 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+    .sheet-backdrop { animation: sheet-fade-in 220ms ease-out backwards; }
+    .sheet-root.is-closing .sheet-panel { animation: sheet-down 220ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+    .sheet-root.is-closing .sheet-backdrop { animation: sheet-fade-out 220ms ease-in forwards; pointer-events: none; }
+    .sheet-root.is-closing .sheet-panel { pointer-events: none; }
+    .sheet-host:has(.sheet-root) { z-index: 55; }
+}
+@media (min-width: 768px) {
+    .sheet-root.is-closing { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sheet-panel, .sheet-backdrop, .sheet-root.is-closing .sheet-panel, .sheet-root.is-closing .sheet-backdrop { animation: none; }
+}

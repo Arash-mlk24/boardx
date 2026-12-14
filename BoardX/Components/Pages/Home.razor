@@ -12,7 +12,7 @@
 <div class="page-h flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="relative z-[45] flex flex-wrap items-center gap-x-2 md:gap-x-3 gap-y-2 mb-2">
+    <header class="sheet-host relative z-[45] flex flex-wrap items-center gap-x-2 md:gap-x-3 gap-y-2 mb-2">
         <div id="board-picker" class="order-1 flex-1 min-w-0 md:flex-none md:w-52 z-30 relative">
             <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
         </div>
@@ -42,11 +42,8 @@
                     }
                 </button>
 
-                @if (_showFilters)
-                {
-                    <button type="button" tabindex="-1" aria-hidden="true" class="fixed inset-0 cursor-default bg-black/50 md:bg-transparent" @onclick="() => _showFilters = false"></button>
-                    <div role="dialog" aria-label="@L["Filters"]" class="fixed inset-x-0 bottom-0 md:absolute md:inset-x-auto md:bottom-auto md:end-0 md:top-full md:mt-2 md:w-[22rem] bg-slate-900 border border-slate-700 rounded-t-2xl md:rounded-2xl shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4 z-10">
-                        <div class="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mb-3" aria-hidden="true"></div>
+                <BottomSheet IsOpen="_showFilters" OnClose="() => _showFilters = false" Label="@L["Filters"]" Scroll="false"
+                             PanelClass="md:absolute md:end-0 md:top-full md:mt-2 md:w-[22rem]">
                         <div class="grid grid-cols-2 gap-3">
                             <div class="relative z-[60]">
                                 <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">@L["Assignee"]</label>
@@ -81,8 +78,7 @@
                             <button type="button" @onclick="ClearFilters" disabled="@(!AnyFilter)" class="text-sm text-slate-400 hover:text-slate-100 disabled:opacity-40 disabled:hover:text-slate-400">@L["Clear filters"]</button>
                             <button type="button" @onclick="() => _showFilters = false" class="bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["Done"]</button>
                         </div>
-                    </div>
-                }
+                </BottomSheet>
             </div>
 
         @if (CanCreateAny)
@@ -96,7 +92,7 @@
     </header>
 
     <!-- Quick filters and what is currently applied -->
-    <div id="board-filters" class="relative @(_showViews ? "z-[46]" : "z-40") flex items-center gap-1.5 mb-3 text-xs flex-nowrap overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible">
+    <div id="board-filters" class="sheet-host relative z-40 flex items-center gap-1.5 mb-3 text-xs flex-nowrap overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible">
         <div class="relative shrink-0 me-1">
             <button type="button" id="board-views-button" @onclick="ToggleViews" aria-haspopup="dialog" aria-expanded="@(_showViews ? "true" : "false")"
                     aria-label="@L["Saved views"]" title="@L["Saved views"]"
@@ -105,11 +101,8 @@
                 <span class="max-w-[9rem] truncate">@(ActiveView?.Name ?? L["Views"])</span>
             </button>
 
-            @if (_showViews)
-            {
-                <button type="button" tabindex="-1" aria-hidden="true" class="fixed inset-0 cursor-default bg-black/50 md:bg-transparent" @onclick="() => _showViews = false"></button>
-                <div role="dialog" aria-label="@L["Saved views"]" class="fixed inset-x-0 bottom-0 md:absolute md:inset-x-auto md:bottom-auto md:start-0 md:top-full md:mt-2 md:w-[20rem] bg-slate-900 border border-slate-700 rounded-t-2xl md:rounded-2xl shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4 z-10">
-                    <div class="md:hidden w-10 h-1 rounded-full bg-slate-700 mx-auto mb-3" aria-hidden="true"></div>
+            <BottomSheet IsOpen="_showViews" OnClose="() => _showViews = false" Label="@L["Saved views"]"
+                         PanelClass="md:absolute md:start-0 md:top-full md:mt-2 md:w-[20rem]">
                     <h3 class="text-sm font-semibold text-slate-100 mb-2">@L["Saved views"]</h3>
 
                     @if (_views.Count == 0)
@@ -155,8 +148,7 @@
                             <p role="alert" class="text-xs text-red-400 mt-1">@_viewError</p>
                         }
                     </div>
-                </div>
-            }
+            </BottomSheet>
         </div>
 
         @if (_activeSprint is not null || _hasSprints)

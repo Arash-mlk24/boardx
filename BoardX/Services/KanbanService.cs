@@ -131,7 +131,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             case BulkKind.Priority when !Enum.IsDefined((KanbanTaskPriority)value):
                 return new BulkResult(0, 0, [], "Choose a valid option.");
             case BulkKind.Assignee:
-                assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == value);
+                assignee = await db.Users.FirstOrDefaultAsync(u => u.Id == value && u.DeletedAt == null);
                 if (assignee is null) return new BulkResult(0, 0, [], "User not found.");
                 break;
             case BulkKind.Sprint when value != 0:
@@ -246,7 +246,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             task.OwnerId = null;
             if (associatedUserIds.Count > 0)
             {
-                task.AssociatedUsers = await db.Users.Where(u => associatedUserIds.Contains(u.Id)).ToListAsync();
+                task.AssociatedUsers = await db.Users.Where(u => associatedUserIds.Contains(u.Id) && u.DeletedAt == null).ToListAsync();
             }
         }
 
@@ -389,7 +389,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
                 existing.OwnerId = null;
                 existing.Shares.Clear();
                 existing.UserId = task.UserId;
-                existing.AssociatedUsers = await db.Users.Where(u => associatedUserIds.Contains(u.Id)).ToListAsync();
+                existing.AssociatedUsers = await db.Users.Where(u => associatedUserIds.Contains(u.Id) && u.DeletedAt == null).ToListAsync();
             }
         }
 
@@ -479,7 +479,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var associated = await db.KanbanTasks.Where(t => t.Id == report.Id).SelectMany(t => t.AssociatedUsers.Select(u => u.Id)).ToListAsync();
         if (!ReportFollowUp.ShouldNotifyFiler(filerId, actorId, movedByPerson, report.UserId, associated)) return;
 
-        var filer = await db.Users.FirstOrDefaultAsync(u => u.Id == filerId);
+        var filer = await db.Users.FirstOrDefaultAsync(u => u.Id == filerId && u.DeletedAt == null);
         if (filer is null) return;
 
         var board = await db.Boards.Where(b => b.Id == report.BoardId).Select(b => b.KeyPrefix).FirstOrDefaultAsync();
@@ -1233,7 +1233,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     private static async Task<List<TaskShare>> BuildSharesAsync(AppDbContext db, List<TaskShare> requested, int ownerId)
     {
         var ids = requested.Select(r => r.UserId).Where(id => id != ownerId).Distinct().ToList();
-        var validIds = await db.Users.Where(u => ids.Contains(u.Id)).Select(u => u.Id).ToListAsync();
+        var validIds = await db.Users.Where(u => ids.Contains(u.Id) && u.DeletedAt == null).Select(u => u.Id).ToListAsync();
         return requested
             .Where(r => validIds.Contains(r.UserId))
             .GroupBy(r => r.UserId)
@@ -1259,16 +1259,16 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         }
     }
 
-    public async Task<List<User>> GetUsersAsync()
+    public async Task<List<User>> GetUsersAsync(bool includeDeleted = false)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Users.OrderBy(u => u.Name).ToListAsync();
+        return await db.Users.Where(u => includeDeleted || u.DeletedAt == null).OrderBy(u => u.Name).ToListAsync();
     }
 
     public async Task<User?> GetUserByUsernameAsync(string username)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Users.FirstOrDefaultAsync(u => u.Username == username);
+        return await db.Users.FirstOrDefaultAsync(u => u.Username == username && u.DeletedAt == null);
     }
 
     public async Task<bool> SetAvatarAsync(int userId, string? avatar)
