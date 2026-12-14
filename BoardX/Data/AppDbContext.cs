@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
     public DbSet<UserAuditEntry> UserAudit => Set<UserAuditEntry>();
+    public DbSet<SavedView> SavedViews => Set<SavedView>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<AttachmentBlob> AttachmentBlobs => Set<AttachmentBlob>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
@@ -153,6 +154,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .HasIndex(w => new { w.UserId, w.StartedAt });
 
         modelBuilder.Entity<UserAuditEntry>().HasIndex(a => a.At);
+
+        modelBuilder.Entity<SavedView>(e =>
+        {
+            e.HasOne(v => v.User).WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(v => v.Name).UseCollation("NOCASE");
+            e.HasIndex(v => new { v.UserId, v.Name }).IsUnique();
+        });
 
         modelBuilder.Entity<Attachment>()
             .HasOne(a => a.Task)
