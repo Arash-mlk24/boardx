@@ -96,6 +96,32 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
         }
     }
 
+    public async Task NotifyReportFilerAsync(KanbanTask report, string key, User filer, SystemSetting settings)
+    {
+        if (string.IsNullOrWhiteSpace(filer.Email) || string.IsNullOrEmpty(settings.EmailServer) || string.IsNullOrEmpty(settings.EmailSenderEmail)) return;
+
+        var password = encryptionService.Decrypt(settings.EmailSenderPassword) ?? string.Empty;
+        var outcome = report.Status == KanbanTaskStatus.Done ? "is done" : "is ready for review";
+        var title = System.Net.WebUtility.HtmlEncode(report.Title);
+
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(boardX.OrganizationName, settings.EmailSenderEmail));
+        message.To.Add(new MailboxAddress(filer.Name, filer.Email));
+        message.Subject = $"Your support report {key} {outcome}";
+        message.Body = new BodyBuilder
+        {
+            HtmlBody = $"<h2>Support report update</h2><p>The report you filed, <strong>{key}: {title}</strong>, {outcome}.</p>",
+            TextBody = $"The report you filed, {key}: {report.Title}, {outcome}."
+        }.ToMessageBody();
+
+        using var client = new SmtpClient();
+        await client.ConnectAsync(settings.EmailServer, settings.EmailPort, settings.EmailUseSSL ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls);
+        await client.AuthenticateAsync(settings.EmailSenderEmail, password);
+        await client.SendAsync(new SendRequest(message));
+        await client.DisconnectAsync(true);
+        logger.LogInformation("Filer of report {Key} notified", key);
+    }
+
     public async Task SendDueRemindersAsync(IReadOnlyList<DueReminder> reminders, SystemSetting settings)
     {
         if (string.IsNullOrEmpty(settings.EmailServer) || string.IsNullOrEmpty(settings.EmailSenderEmail)) return;

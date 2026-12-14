@@ -99,7 +99,10 @@
                                 }
                                 @if (children > 0)
                                 {
-                                    <span class="text-[11px] text-slate-400 shrink-0" title="@L["{0} of {1} children done", DateHelper.Digits(done), DateHelper.Digits(children)]">@DateHelper.Digits(done)/@DateHelper.Digits(children)</span>
+                                    <span class="flex items-center gap-1.5 shrink-0" title="@L["{0} of {1} items done", DateHelper.Digits(done), DateHelper.Digits(children)]">
+                                        <span class="hidden xl:block w-14 h-1.5 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full bg-emerald-500" style="width:@ReportFollowUp.Percent(done, children)%"></span></span>
+                                        <span class="text-[11px] text-slate-400">@DateHelper.Digits(done)/@DateHelper.Digits(children)</span>
+                                    </span>
                                 }
                                 <span class="text-[11px] font-medium text-slate-300 bg-slate-800 rounded px-2 py-0.5 shrink-0">@L[StatusLabels.For(report.Status)]</span>
                             </ItemLink>

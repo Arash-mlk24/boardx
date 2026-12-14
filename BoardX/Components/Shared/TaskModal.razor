@@ -355,6 +355,8 @@
                 {
                     var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId, _role)).OrderBy(c => c.Number).ToList();
                     var hidden = EditingTask.Children.Count - visible.Count;
+                    var listable = RoleAccess.Can(_role, ItemAction.View, childType);
+                    var childDone = EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done);
                     <PanelSection Class="mt-7 pt-5 border-t border-slate-800" Title="@L["Children"]" Icon="M4 6h16M4 12h16M4 18h16"
                                   Count="@($"{DateHelper.Digits(EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done))}/{DateHelper.Digits(EditingTask.Children.Count)}")">
                         <Aside>
@@ -367,7 +369,15 @@
                         <ChildContent>
                         @if (EditingTask.Children.Count == 0)
                         {
-                            <p class="text-xs text-slate-500">@L["No children yet. Its status follows its children once it has some."]</p>
+                            <p class="text-xs text-slate-500">@(listable ? L["No children yet. Its status follows its children once it has some."] : L["No work has been linked to this report yet."])</p>
+                        }
+                        else if (!listable)
+                        {
+                            <div class="flex items-center gap-3" role="group" aria-label="@L["{0} of {1} items done", DateHelper.Digits(childDone), DateHelper.Digits(EditingTask.Children.Count)]">
+                                <span class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden"><span class="block h-full bg-emerald-500" style="width:@ReportFollowUp.Percent(childDone, EditingTask.Children.Count)%"></span></span>
+                                <span class="text-xs text-slate-300 shrink-0">@L["{0} of {1} items done", DateHelper.Digits(childDone), DateHelper.Digits(EditingTask.Children.Count)]</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1.5">@L["The work behind this report is not listed here. Its status follows the work."]</p>
                         }
                         <ul class="flex flex-col gap-1">
                             @foreach (var child in visible)
@@ -380,7 +390,7 @@
                                 </li>
                             }
                         </ul>
-                        @if (hidden > 0)
+                        @if (hidden > 0 && listable)
                         {
                             <p class="text-xs text-slate-500 mt-1">@L["{0} private item(s) you can't see", DateHelper.Digits(hidden)]</p>
                         }
