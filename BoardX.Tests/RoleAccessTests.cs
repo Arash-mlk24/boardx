@@ -132,4 +132,10 @@ public class RoleAccessTests
         Assert.All([UserRole.Admin, UserRole.Member, UserRole.ProductManager], r => Assert.True(RoleAccess.Can(r, Permission.TriageSupport)));
         Assert.All([UserRole.Developer, UserRole.SupportAgent], r => Assert.False(RoleAccess.Can(r, Permission.TriageSupport)));
     }
+
+    [Fact]
+    public void SupportDashboard_IsForEveryoneWhoSeesSupportReports()
+    {
+        Assert.All(Enum.GetValues<UserRole>(), r => Assert.True(RoleAccess.Can(r, Permission.ViewSupportDashboard)));
+    }
 }

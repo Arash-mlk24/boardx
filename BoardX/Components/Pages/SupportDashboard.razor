@@ -1,0 +1,234 @@
+@page "/support/dashboard"
+@attribute [Authorize(Policy = nameof(Permission.ViewSupportDashboard))]
+@inject KanbanService KanbanService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>@L["Support dashboard"] - @AppOptions.OrganizationName</PageTitle>
+
+<div class="page-h overflow-y-auto custom-scrollbar bg-slate-950 text-slate-100 px-3 py-3 md:px-6 md:py-5">
+    <header class="flex flex-wrap items-start gap-x-4 gap-y-2 mb-4">
+        <div class="me-auto min-w-0">
+            <h1 class="text-lg md:text-xl font-bold text-white tracking-tight">@L["Support dashboard"]</h1>
+            <p class="text-xs text-slate-500 mt-1">@L["How support reports are doing: what is open, how long it has waited and how fast reports get finished."]</p>
+        </div>
+        <div role="group" aria-label="@L["Period"]" class="flex shrink-0 rounded-full border border-slate-700/60 overflow-hidden text-xs">
+            @foreach (var w in SupportMetrics.RangeWeeks)
+            {
+                <button type="button" @onclick="() => SetWeeksAsync(w)" aria-pressed="@(_weeks == w ? "true" : "false")"
+                        class="px-3 py-1.5 font-medium @(_weeks == w ? "bg-indigo-500/15 text-indigo-300" : "text-slate-400 hover:text-slate-100")">@L["{0} weeks", DateHelper.Digits(w)]</button>
+            }
+        </div>
+    </header>
+
+    @if (_summary is null)
+    {
+        <p class="text-sm text-slate-500">@L["Loading..."]</p>
+    }
+    else if (_summary.Open == 0 && _summary.OpenedInRange == 0 && _summary.DoneInRange == 0)
+    {
+        <div class="text-center bg-slate-900 border border-slate-800 rounded-xl py-12 px-4">
+            <p class="text-sm font-medium text-slate-200">@L["No support reports yet"]</p>
+            <p class="text-xs text-slate-500 mt-1">@L["Numbers show up here once reports are filed."]</p>
+        </div>
+    }
+    else
+    {
+        var s = _summary;
+        <section aria-label="@L["Overview"]" class="grid grid-cols-2 md:grid-cols-4 gap-px bg-slate-800 border border-slate-800 rounded-xl overflow-hidden mb-4">
+            <div class="bg-slate-900 px-4 py-3">
+                <span class="block text-xs text-slate-400">@L["Open reports"]</span>
+                <span class="block text-2xl font-bold text-slate-100">@DateHelper.Digits(s.Open)</span>
+                <span class="block text-[11px] text-slate-500 mt-0.5">@L["{0} waiting · {1} active · {2} in review", DateHelper.Digits(s.Waiting), DateHelper.Digits(s.Active), DateHelper.Digits(s.InReview)]</span>
+            </div>
+            <div class="bg-slate-900 px-4 py-3">
+                <span class="block text-xs text-slate-400">@L["Longest waiting"]</span>
+                <span class="block text-2xl font-bold @(s.OldestDays > 14 ? "text-amber-400" : "text-slate-100")">@(s.Open == 0 ? "–" : L["{0} d", DateHelper.Digits(s.OldestDays)])</span>
+                <span class="block text-[11px] text-slate-500 mt-0.5">@L["Oldest report that is not done"]</span>
+            </div>
+            <div class="bg-slate-900 px-4 py-3">
+                <span class="block text-xs text-slate-400">@L["Typical time to done"]</span>
+                <span class="block text-2xl font-bold text-slate-100">@(s.MedianDaysToDone is { } median ? Duration(median) : "–")</span>
+                <span class="block text-[11px] text-slate-500 mt-0.5">
+                    @if (s.WithinAWeekPercent is { } within)
+                    {
+                        @L["Median · {0}% finished within a week", DateHelper.Digits(within)]
+                    }
+                    else
+                    {
+                        @L["Nothing finished in this period"]
+                    }
+                </span>
+            </div>
+            <div class="bg-slate-900 px-4 py-3">
+                <span class="block text-xs text-slate-400">@L["Filed / finished"]</span>
+                <span class="block text-2xl font-bold text-slate-100">@DateHelper.Digits(s.OpenedInRange) <span class="text-base font-medium text-slate-500">/ @DateHelper.Digits(s.DoneInRange)</span></span>
+                <span class="block text-[11px] text-slate-500 mt-0.5">@L["In the last {0} weeks", DateHelper.Digits(_weeks)]</span>
+            </div>
+        </section>
+
+        <div class="grid gap-4 lg:grid-cols-2 mb-4">
+            <section aria-labelledby="sd-age" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <h2 id="sd-age" class="text-sm font-semibold text-slate-100 mb-3">@L["Open reports by age"]</h2>
+                @{ var maxAge = Math.Max(1, s.Ages.Max(b => b.Count)); }
+                <ul class="flex flex-col gap-2.5">
+                    @foreach (var b in s.Ages)
+                    {
+                        <li class="flex items-center gap-3 text-xs">
+                            <span class="w-24 shrink-0 text-slate-400">@AgeLabel(b)</span>
+                            <span class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
+                                <span class="block h-full rounded-full @(b.To is null ? "bg-amber-500" : "bg-indigo-500")" style="width:@(b.Count * 100 / maxAge)%"></span>
+                            </span>
+                            <span class="w-6 text-end font-semibold text-slate-200">@DateHelper.Digits(b.Count)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section aria-labelledby="sd-status" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+                <h2 id="sd-status" class="text-sm font-semibold text-slate-100 mb-3">@L["Open reports by list"]</h2>
+                @{ var maxStatus = Math.Max(1, s.Statuses.Max(c => c.Count)); }
+                <ul class="flex flex-col gap-2.5">
+                    @foreach (var c in s.Statuses)
+                    {
+                        <li class="flex items-center gap-3 text-xs">
+                            <span class="w-24 shrink-0 text-slate-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full shrink-0 @StatusDot(c.Status)"></span>@L[StatusLabels.For(c.Status)]</span>
+                            <span class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
+                                <span class="block h-full rounded-full @StatusDot(c.Status)" style="width:@(c.Count * 100 / maxStatus)%"></span>
+                            </span>
+                            <span class="w-6 text-end font-semibold text-slate-200">@DateHelper.Digits(c.Count)</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+
+        <section aria-labelledby="sd-flow" class="bg-slate-900 border border-slate-800 rounded-xl p-4 mb-4">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3">
+                <h2 id="sd-flow" class="text-sm font-semibold text-slate-100 me-auto">@L["Filed and finished per week"]</h2>
+                <span class="flex items-center gap-1.5 text-xs text-slate-400"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span>@L["Filed"]</span>
+                <span class="flex items-center gap-1.5 text-xs text-slate-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>@L["Finished"]</span>
+            </div>
+            @{ var maxFlow = Math.Max(1, s.Weeks.Max(w => Math.Max(w.Opened, w.Done))); }
+            <div class="flex items-end gap-1.5 md:gap-3 h-36" role="img" aria-label="@L["Filed and finished per week"]">
+                @foreach (var w in s.Weeks)
+                {
+                    <div class="flex-1 min-w-0 h-full flex items-end justify-center gap-0.5" title="@WeekLabel(w): @L["Filed"] @w.Opened, @L["Finished"] @w.Done">
+                        <span class="w-full max-w-[1.25rem] rounded-t bg-indigo-500 @(w.Opened == 0 ? "opacity-30" : "")" style="height:@(Math.Max(w.Opened == 0 ? 2 : 6, w.Opened * 100 / maxFlow))%"></span>
+                        <span class="w-full max-w-[1.25rem] rounded-t bg-emerald-500 @(w.Done == 0 ? "opacity-30" : "")" style="height:@(Math.Max(w.Done == 0 ? 2 : 6, w.Done * 100 / maxFlow))%"></span>
+                    </div>
+                }
+            </div>
+            <div class="flex justify-between border-t border-slate-800 mt-1 pt-1 text-[10px] text-slate-500" aria-hidden="true">
+                <span>@WeekLabel(s.Weeks[0])</span>
+                <span>@L["Now"]</span>
+            </div>
+            <details class="mt-3 text-xs">
+                <summary class="cursor-pointer text-indigo-400 hover:text-indigo-300 font-medium w-max">@L["Show as table"]</summary>
+                <div class="overflow-x-auto mt-2">
+                    <table class="w-full text-start">
+                        <thead>
+                            <tr class="text-slate-500">
+                                <th scope="col" class="text-start font-medium py-1 pe-3">@L["Week starting"]</th>
+                                <th scope="col" class="text-end font-medium py-1 px-3">@L["Filed"]</th>
+                                <th scope="col" class="text-end font-medium py-1 ps-3">@L["Finished"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var w in s.Weeks)
+                            {
+                                <tr class="border-t border-slate-800 text-slate-300">
+                                    <th scope="row" class="text-start font-normal py-1 pe-3">@WeekLabel(w)</th>
+                                    <td class="text-end py-1 px-3">@DateHelper.Digits(w.Opened)</td>
+                                    <td class="text-end py-1 ps-3">@DateHelper.Digits(w.Done)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <section aria-labelledby="sd-oldest" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <h2 id="sd-oldest" class="text-sm font-semibold text-slate-100 mb-3">@L["Waiting the longest"]</h2>
+            @if (s.Oldest.Count == 0)
+            {
+                <p class="text-xs text-slate-500">@L["No open reports."]</p>
+            }
+            else
+            {
+                <ul class="flex flex-col divide-y divide-slate-800">
+                    @foreach (var row in s.Oldest)
+                    {
+                        var task = _tasks.FirstOrDefault(t => t.Id == row.Id);
+                        var age = TriageRules.AgeInDays(row.CreatedAt, DateTime.UtcNow);
+                        <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-2 first:pt-0 last:pb-0">
+                            <span class="font-mono text-[11px] text-slate-500">@row.Key</span>
+                            @if (row.Priority == KanbanTaskPriority.High)
+                            {
+                                <span class="text-[10px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded px-1.5">@L["High"]</span>
+                            }
+                            @if (task is not null)
+                            {
+                                <ItemLink Task="task" OnChanged="LoadAsync" Class="text-sm font-medium text-slate-100 hover:text-indigo-300 min-w-0 truncate flex-1 basis-full sm:basis-0 order-last sm:order-none">@row.Title</ItemLink>
+                            }
+                            else
+                            {
+                                <span class="text-sm font-medium text-slate-100 min-w-0 truncate flex-1">@row.Title</span>
+                            }
+                            <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 shrink-0"><span class="w-2 h-2 rounded-full @StatusDot(row.Status)"></span>@L[StatusLabels.For(row.Status)]</span>
+                            <span class="text-[11px] w-14 text-end shrink-0 @(age > 14 ? "text-amber-400 font-semibold" : "text-slate-400")" title="@DateHelper.Format(row.CreatedAt.ToLocalTime(), Calendar)">@(age == 0 ? L["Today"] : L["{0} d", DateHelper.Digits(age)])</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [CascadingParameter] public CalendarType Calendar { get; set; }
+
+    private SupportSummary? _summary;
+    private List<KanbanTask> _tasks = [];
+    private int _userId;
+    private int _weeks = 8;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        await LoadAsync();
+    }
+
+    private async System.Threading.Tasks.Task LoadAsync()
+    {
+        var dashboard = await KanbanService.GetSupportDashboardAsync(_userId, _weeks);
+        (_summary, _tasks) = (dashboard.Summary, dashboard.OldestTasks);
+        StateHasChanged();
+    }
+
+    private async System.Threading.Tasks.Task SetWeeksAsync(int weeks)
+    {
+        _weeks = weeks;
+        await LoadAsync();
+    }
+
+    private string Duration(double days) => days < 1 ? L["Under a day"] : L["{0} d", DateHelper.Digits(days < 10 ? Math.Round(days, 1).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : Math.Round(days).ToString("0", System.Globalization.CultureInfo.InvariantCulture))];
+
+    private string AgeLabel(AgeBucket b) => b.To is { } to
+        ? L["{0}–{1} days", DateHelper.Digits(b.From), DateHelper.Digits(to)]
+        : L["{0} days or more", DateHelper.Digits(b.From)];
+
+    private string WeekLabel(WeekFlow w) => DateHelper.Format(w.Start.ToLocalTime(), Calendar);
+
+    private static string StatusDot(KanbanTaskStatus s) => s switch
+    {
+        KanbanTaskStatus.ToDo       => "bg-blue-400",
+        KanbanTaskStatus.InProgress => "bg-amber-400",
+        KanbanTaskStatus.Review     => "bg-purple-400",
+        KanbanTaskStatus.Done       => "bg-emerald-400",
+        KanbanTaskStatus.Discovery  => "bg-cyan-400",
+        KanbanTaskStatus.Testing    => "bg-orange-400",
+        _                           => "bg-slate-400"
+    };
+}
