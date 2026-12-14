@@ -557,4 +557,24 @@
   <data name="No work has been linked to this report yet." xml:space="preserve"><value>هنوز کاری به این گزارش متصل نشده است.</value></data>
   <data name="{0} of {1} items done" xml:space="preserve"><value>{0} از {1} مورد انجام شده</value></data>
   <data name="The work behind this report is not listed here. Its status follows the work." xml:space="preserve"><value>کارهای پشت این گزارش در اینجا فهرست نمی‌شوند. وضعیت آن از روی کارها تعیین می‌شود.</value></data>
+  <data name="Triage" xml:space="preserve"><value>بررسی اولیه</value></data>
+  <data name="Support reports nobody has started on. Turn each into a product item, or close it with a reason." xml:space="preserve"><value>گزارش‌های پشتیبانی که کسی روی آن‌ها کار نکرده است. هر کدام را به آیتم محصول تبدیل کنید یا با ذکر دلیل ببندید.</value></data>
+  <data name="Loading..." xml:space="preserve"><value>در حال بارگذاری...</value></data>
+  <data name="Nothing to triage" xml:space="preserve"><value>موردی برای بررسی نیست</value></data>
+  <data name="New support reports show up here until someone starts on them." xml:space="preserve"><value>گزارش‌های پشتیبانی جدید تا زمانی که کسی کار روی آن‌ها را شروع کند اینجا نمایش داده می‌شوند.</value></data>
+  <data name="Reports waiting: {0}" xml:space="preserve"><value>گزارش‌های در انتظار: {0}</value></data>
+  <data name="{0} d old" xml:space="preserve"><value>{0} روز پیش</value></data>
+  <data name="Filed by {0}" xml:space="preserve"><value>ثبت‌شده توسط {0}</value></data>
+  <data name="Working..." xml:space="preserve"><value>در حال انجام...</value></data>
+  <data name="Product item title" xml:space="preserve"><value>عنوان آیتم محصول</value></data>
+  <data name="Create" xml:space="preserve"><value>ایجاد</value></data>
+  <data name="Why is it being closed?" xml:space="preserve"><value>چرا بسته می‌شود؟</value></data>
+  <data name="Reason for closing" xml:space="preserve"><value>دلیل بستن</value></data>
+  <data name="Close report" xml:space="preserve"><value>بستن گزارش</value></data>
+  <data name="Turn into product item" xml:space="preserve"><value>تبدیل به آیتم محصول</value></data>
+  <data name="Close without work" xml:space="preserve"><value>بستن بدون کار</value></data>
+  <data name="Enter a title." xml:space="preserve"><value>عنوان را وارد کنید.</value></data>
+  <data name="Say why you are closing it." xml:space="preserve"><value>دلیل بستن را بنویسید.</value></data>
+  <data name="Only a report nobody has started on can be closed here." xml:space="preserve"><value>در اینجا فقط گزارشی که کسی روی آن کار نکرده بسته می‌شود.</value></data>
+  <data name="No details were given." xml:space="preserve"><value>توضیحی داده نشده است.</value></data>
 </root>

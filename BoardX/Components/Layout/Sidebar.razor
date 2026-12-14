@@ -36,6 +36,14 @@
                 <span class="sidebar-text">@L["Support"]</span>
             </NavLink>
         </AuthorizeView>
+        <AuthorizeView Policy="@nameof(Permission.TriageSupport)">
+            <NavLink data-tip="@L["Triage"]" id="nav-triage" href="triage"
+                     class="nav-tip flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 transition-colors whitespace-nowrap"
+                     ActiveClass="bg-indigo-500/10 text-indigo-400 font-semibold">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
+                <span class="sidebar-text">@L["Triage"]</span>
+            </NavLink>
+        </AuthorizeView>
         <AuthorizeView Policy="@nameof(Permission.ViewRequirements)">
         <NavLink data-tip="@L["Requirements"]" id="nav-requirements" href="requirements"
                  class="nav-tip flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 transition-colors whitespace-nowrap"

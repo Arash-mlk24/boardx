@@ -493,6 +493,91 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     }
 
     // Anyone who can see an item may discuss it, including read-only sharees; only the author edits or deletes.
+    public async Task<List<TriageItem>> GetTriageQueueAsync(int viewerId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, viewerId);
+        if (!RoleAccess.Can(role, Permission.TriageSupport) || !RoleAccess.Can(role, ItemAction.View, WorkItemType.Support)) return [];
+
+        var reports = await db.KanbanTasks
+            .Include(t => t.Board)
+            .Include(t => t.Shares)
+            .Where(t => t.Type == WorkItemType.Support && !t.Children.Any() && !t.Board.IsArchived)
+            .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId))
+            .ToListAsync();
+        reports = reports.Where(t => TriageRules.NeedsTriage(t.Type, t.Status, 0)).ToList();
+
+        var ids = reports.Select(t => t.Id).ToList();
+        var created = await db.TaskActivities.Include(a => a.User)
+            .Where(a => ids.Contains(a.TaskId) && a.Kind == ActivityKinds.Created)
+            .ToListAsync();
+        var files = await db.Attachments.Where(a => ids.Contains(a.TaskId)).GroupBy(a => a.TaskId)
+            .Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+
+        var items = reports.Select(t =>
+        {
+            var c = created.FirstOrDefault(a => a.TaskId == t.Id);
+            return new TriageItem(t, c?.CreatedAt ?? DateTime.UtcNow, c?.User?.Name, files.GetValueOrDefault(t.Id));
+        });
+        return TriageRules.Order(items, i => i.Report.Priority, i => i.CreatedAt).ToList();
+    }
+
+    // Creates a product item under the report with the report's text as its problem. The roll-up and the
+    // normal create checks do the rest, so the report leaves the queue as soon as it has a child.
+    public async Task<TaskSaveResult> TurnIntoProductItemAsync(int reportId, string title, int actorId)
+    {
+        title = title.Trim();
+        if (title.Length == 0) return TaskSaveResult.Fail("Enter a title.");
+
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, actorId);
+        var report = await db.KanbanTasks.Include(t => t.Board).Include(t => t.Shares).Include(t => t.Children)
+            .FirstOrDefaultAsync(t => t.Id == reportId);
+        if (!RoleAccess.Can(role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanView(actorId, role))
+            return TaskSaveResult.Fail("Task not found.");
+
+        var product = new KanbanTask
+        {
+            Title = title,
+            Description = TriageRules.ProductDescription(report.Key, report.Description),
+            Type = WorkItemType.Product,
+            Status = BoardLists.StartFor(WorkItemType.Product),
+            ParentId = report.Id,
+            BoardId = report.BoardId,
+            Priority = report.Priority,
+            UserId = actorId
+        };
+        return await CreateTaskAsync(product, [], [], [], actorId);
+    }
+
+    // Closing a report without work needs a reason, which is kept as a comment on the report.
+    public async Task<TaskSaveResult> CloseReportAsync(int reportId, string reason, int actorId, string? currentUsername = null)
+    {
+        reason = reason.Trim();
+        if (reason.Length == 0) return TaskSaveResult.Fail("Say why you are closing it.");
+
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, actorId);
+        var report = await db.KanbanTasks.Include(t => t.Board).Include(t => t.Shares).Include(t => t.Children)
+            .Include(t => t.User).Include(t => t.AssociatedUsers)
+            .FirstOrDefaultAsync(t => t.Id == reportId);
+        if (!RoleAccess.Can(role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanEdit(actorId, role))
+            return TaskSaveResult.Fail("Task not found.");
+        if (!TriageRules.NeedsTriage(report.Type, report.Status, report.Children.Count))
+            return TaskSaveResult.Fail("Only a report nobody has started on can be closed here.");
+
+        db.TaskComments.Add(new TaskComment { TaskId = report.Id, UserId = actorId, Body = reason.Length > MaxCommentLength ? reason[..MaxCommentLength] : reason });
+        Log(db, report.Id, actorId, ActivityKinds.Comment, null, Excerpt(reason));
+        Log(db, report.Id, actorId, ActivityKinds.Status, report.Status.ToString(), KanbanTaskStatus.Done.ToString());
+        report.Status = KanbanTaskStatus.Done;
+        report.StatusSetByRollup = false;
+        await db.SaveChangesAsync();
+
+        await notifierService.NotifyTaskStatusChangeAsync(report, report.User?.Name ?? "Unknown", report.User, currentUsername);
+        await NotifyFilerAsync(db, report, actorId, movedByPerson: true);
+        return TaskSaveResult.Ok(report.Id);
+    }
+
     public async Task<TaskSaveResult> AddCommentAsync(int taskId, string body, int actorId)
     {
         body = body.Trim();
@@ -1048,6 +1133,8 @@ public record TaskSaveResult(bool Success, int TaskId, string? Error)
 
 public record SprintReportItem(KanbanTask Item, bool CanView, bool Finished);
 public record SprintReport(Sprint Sprint, List<SprintReportItem> Items, Burndown Burndown);
+
+public record TriageItem(KanbanTask Report, DateTime CreatedAt, string? FilerName, int FileCount);
 
 public record MyWorkData(User Me, List<KanbanTask> Mine, List<TaskComment> Mentions, List<TaskActivity> Changes, DateTime ChangesSince,
     List<Sprint> ActiveSprints);

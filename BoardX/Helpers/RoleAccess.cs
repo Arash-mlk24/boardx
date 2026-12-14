@@ -25,7 +25,8 @@ public enum Permission
     ManageUsers,
     ManageSettings,
     LogTime,
-    ViewTimeReport
+    ViewTimeReport,
+    TriageSupport
 }
 
 // Fixed roles in code. Each role is built from another one with inclusions and exclusions, so the
@@ -58,6 +59,7 @@ public static class RoleAccess
             exclude:
             [
                 Permission.ManageSprints,
+                Permission.TriageSupport,
                 .. Items(WorkItemType.Business, ItemAction.Create, ItemAction.Edit, ItemAction.Delete),
                 .. Items(WorkItemType.Support, ItemAction.Create, ItemAction.Edit, ItemAction.Delete),
                 .. Items(WorkItemType.Product, ItemAction.Create, ItemAction.Delete)
