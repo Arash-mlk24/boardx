@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<TaskActivity> TaskActivities => Set<TaskActivity>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<WorkLog> WorkLogs => Set<WorkLog>();
+    public DbSet<UserAuditEntry> UserAudit => Set<UserAuditEntry>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<AttachmentBlob> AttachmentBlobs => Set<AttachmentBlob>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
@@ -150,6 +151,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<WorkLog>()
             .HasIndex(w => new { w.UserId, w.StartedAt });
+
+        modelBuilder.Entity<UserAuditEntry>().HasIndex(a => a.At);
 
         modelBuilder.Entity<Attachment>()
             .HasOne(a => a.Task)

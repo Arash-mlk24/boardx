@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Role audit log: the Users page lists who created an account, changed someone's role or deleted an account, with the old and new role and the time (names are copied in, so the history survives renames and deletions). The first admin created or reset from environment variables shows as "System".
 - Triage page (`/triage`, admins, members and product managers): support reports nobody has started on, high priority first and oldest first, each with its text, who filed it, its age and its file count. "Turn into product item" creates a product item under the report (the report's text under Problem, same priority and board), and "Close without work" finishes the report with a required reason kept as a comment. Either way the report leaves the queue, and the filer is told when it closes.
 - Support follow-up: a support report shows how many of its work items are done (progress bar, no titles) in its panel for roles that can't see those items, and in the `/support` list. The person who filed a report sees it on My work and, when it reaches Review or Done, even by roll-up, gets an email (when email notifications are on) unless they made the change or the normal status email already reaches them.
 - Attachments: attach files to an item's description, to comments, and to a support report as it is filed. Images, PDF, text, log, CSV, JSON and zip files up to 10 MB each (30 per item); images show as thumbnails. The file's content must match its type, and downloads follow the same role and private-item rules as the item. Only the person who attached a file removes it, and the item's activity records the change.
@@ -13,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Time page (`/time`, admins only): working time by person and period, with a person filter, From/To dates, quick presets (today, last 7 days, this month, last month in your calendar) and the entries behind the totals. Hours on private items count, but their titles stay hidden.
 
 ### Fixed
+- Users: the last admin can no longer lose the Admin role or be deleted, and you can't delete your own account. The rules now live in the server (the first admin was already protected in the page). Deleting a user asks for confirmation and says how many assigned items go with the account.
 - My work: "Since your last visit" was always empty because the page marked the visit as seen during prerender, before the live page loaded.
 
 ## [0.3.0] - 2026-12-13
