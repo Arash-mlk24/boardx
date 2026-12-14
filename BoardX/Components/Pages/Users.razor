@@ -93,9 +93,30 @@
             }
         </div>
 
+        @if (_deletedUsers.Count > 0)
+        {
+            <section aria-labelledby="deleted-title" class="mt-5">
+                <h2 id="deleted-title" class="text-sm font-semibold text-slate-100 mb-0.5">@L["Deleted accounts"]</h2>
+                <p class="text-xs text-slate-500 mb-2">@L["They can't sign in. Restore one to give the account back, with its history."]</p>
+                <ul class="bg-slate-900/50 border border-slate-800/80 rounded-xl divide-y divide-slate-800/60 overflow-hidden">
+                    @foreach (var gone in _deletedUsers)
+                    {
+                        <li class="flex items-center gap-3 px-3 py-2 md:px-4 text-sm">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-slate-200 truncate">@gone.Name <span class="text-slate-500">@@@gone.Username</span></p>
+                                <p class="text-[11px] text-slate-500">@L[RoleAccess.Label(gone.Role)] · @DateHelper.Format(gone.DeletedAt!.Value.ToLocalTime(), Calendar)</p>
+                            </div>
+                            <button type="button" @onclick="() => RestoreUserAsync(gone)"
+                                    class="shrink-0 text-xs font-semibold text-indigo-300 hover:text-white bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-lg px-3 py-1.5 transition-colors">@L["Restore"]</button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
         <section aria-labelledby="role-log-title" class="mt-5">
             <h2 id="role-log-title" class="text-sm font-semibold text-slate-100 mb-0.5">@L["Role changes"]</h2>
-            <p class="text-xs text-slate-500 mb-2">@L["Who created, re-roled or deleted an account, newest first."]</p>
+            <p class="text-xs text-slate-500 mb-2">@L["Who created, re-roled, deleted or restored an account, newest first."]</p>
             @if (_audit.Count == 0)
             {
                 <p class="text-sm text-slate-500 bg-slate-900/50 border border-slate-800/80 rounded-xl p-4">@L["No changes recorded yet."]</p>
@@ -117,7 +138,7 @@
 </div>
 
 <ConfirmDialog IsOpen="_deleting is not null && !HasItemsToHandle"
-               Message="@L["Delete {0}? Their comments, time entries and files are deleted too. This cannot be undone.", _deleting?.Name ?? ""]"
+               Message="@L["Delete {0}? They can no longer sign in and disappear from lists. Their comments, time entries and files stay, and you can restore the account later.", _deleting?.Name ?? ""]"
                OnConfirm="ConfirmDeleteAsync"
                OnCancel="CancelDelete" />
 
@@ -135,9 +156,9 @@
             }
             @if (_impact.Private > 0)
             {
-                <p class="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-3">@L["{0} private item(s) they own can't be handed over without exposing them, so they are deleted with the account.", DateHelper.Digits(_impact.Private)]</p>
+                <p class="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-3">@L["{0} private item(s) they own can't be handed over without exposing them, so they stay with the account.", DateHelper.Digits(_impact.Private)]</p>
             }
-            <p class="text-xs text-slate-500 mt-3">@L["Their comments, time entries and files are deleted too. This cannot be undone."]</p>
+            <p class="text-xs text-slate-500 mt-3">@L["They can no longer sign in. Their comments, time entries and files stay, and you can restore the account later."]</p>
 
             @if (!string.IsNullOrEmpty(_dialogError))
             {
@@ -247,6 +268,16 @@
     {
         _users = await KanbanService.GetUsersAsync();
         _audit = await UserAdmin.GetAuditAsync(_actorId);
+        _deletedUsers = await UserAdmin.GetDeletedAsync(_actorId);
+    }
+
+    private List<User> _deletedUsers = [];
+
+    private async Task RestoreUserAsync(User user)
+    {
+        var result = await UserAdmin.RestoreAsync(user.Id, _actorId);
+        _deleteError = result.Success ? null : L[result.Error!];
+        await LoadUsersAsync();
     }
 
     private string AuditText(UserAuditEntry e)
@@ -255,6 +286,7 @@
         return e.Kind switch
         {
             UserAuditKinds.Created => L["{0} created {1} as {2}", actor, e.TargetName, L[RoleAccess.Label(e.NewRole ?? UserRole.Member)]],
+            UserAuditKinds.Restored => L["{0} restored {1} ({2})", actor, e.TargetName, L[RoleAccess.Label(e.NewRole ?? UserRole.Member)]],
             UserAuditKinds.Deleted => L["{0} deleted {1} ({2})", actor, e.TargetName, L[RoleAccess.Label(e.OldRole ?? UserRole.Member)]],
             _ => L["{0} changed {1} from {2} to {3}", actor, e.TargetName,
                 L[RoleAccess.Label(e.OldRole ?? UserRole.Member)], L[RoleAccess.Label(e.NewRole ?? UserRole.Member)]]

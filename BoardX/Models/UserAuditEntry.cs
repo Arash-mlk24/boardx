@@ -23,4 +23,5 @@ public static class UserAuditKinds
     public const string Created = "Created";
     public const string RoleChanged = "RoleChanged";
     public const string Deleted = "Deleted";
+    public const string Restored = "Restored";
 }

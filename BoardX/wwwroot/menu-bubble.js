@@ -65,10 +65,6 @@ function click(e) {
     }
 }
 
-function key(e) {
-    if (e.key === 'Escape') document.getElementById('menu-sheet-close')?.click();
-}
-
 export function start() {
     if (started) return;
     started = true;
@@ -83,7 +79,6 @@ export function start() {
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
     document.addEventListener('click', click, true);
-    document.addEventListener('keydown', key);
     window.addEventListener('resize', onResize);
 }
 
@@ -98,6 +93,5 @@ export function stop() {
     document.removeEventListener('pointerup', up);
     document.removeEventListener('pointercancel', up);
     document.removeEventListener('click', click, true);
-    document.removeEventListener('keydown', key);
     window.removeEventListener('resize', onResize);
 }

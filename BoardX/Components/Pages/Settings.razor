@@ -242,7 +242,7 @@
             : settings.DefaultAssociatedUserIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
             
         await using var db2 = await DbFactory.CreateDbContextAsync();
-        _users = await db2.Users.ToListAsync();
+        _users = await db2.Users.Where(u => u.DeletedAt == null).ToListAsync();
         _userOptions = _users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name });
     }
 

@@ -26,8 +26,8 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         return await db.UserAudit.OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Take(MaxAuditEntries).ToListAsync();
     }
 
-    // What deleting the user touches: items assigned to them move to someone else; their private items can't be handed
-    // over without exposing them, so those go with the account.
+    // What deleting the user touches: items assigned to them move to someone else. Their private items can't be handed
+    // over without exposing them, so those stay with the account, hidden, until it is restored.
     public async Task<UserDeletionImpact> GetDeletionImpactAsync(int userId, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
@@ -46,7 +46,7 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         username = username.Trim();
         if (name.Length == 0 || username.Length == 0) return UserResult.Fail("Name and Username are required.");
         if (string.IsNullOrWhiteSpace(password)) return UserResult.Fail("Password is required for new users.");
-        if (await db.Users.AnyAsync(u => u.Username == username)) return UserResult.Fail("Username is already taken.");
+        if (await UsernameErrorAsync(db, username, null) is { } taken) return UserResult.Fail(taken);
 
         var user = new User { Name = name, Username = username, Email = email.Trim(), Role = role };
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
@@ -63,19 +63,19 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         await using var db = await factory.CreateDbContextAsync();
         if (await ActorAsync(db, actorId) is not { } actor) return UserResult.Fail("You can't manage users.");
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null);
         if (user is null) return UserResult.Fail("User not found.");
 
         name = name.Trim();
         username = username.Trim();
         if (name.Length == 0 || username.Length == 0) return UserResult.Fail("Name and Username are required.");
         if (user.IsBootstrapAdmin && username != user.Username) return UserResult.Fail("The first admin's username is set from the environment.");
-        if (await db.Users.AnyAsync(u => u.Username == username && u.Id != userId)) return UserResult.Fail("Username is already taken.");
+        if (await UsernameErrorAsync(db, username, userId) is { } taken) return UserResult.Fail(taken);
 
         var oldRole = user.Role;
         if (oldRole != role)
         {
-            var otherAdmins = await db.Users.CountAsync(u => u.Role == UserRole.Admin && u.Id != userId);
+            var otherAdmins = await db.Users.CountAsync(u => u.Role == UserRole.Admin && u.Id != userId && u.DeletedAt == null);
             if (UserRules.RoleChangeError(oldRole, role, user.IsBootstrapAdmin, otherAdmins) is { } error) return UserResult.Fail(error);
         }
 
@@ -90,22 +90,22 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         return UserResult.Ok();
     }
 
+    // The account is hidden, not erased: it can't sign in or be picked, but its comments, time entries and files stay
+    // where they are, and an admin can restore it. Items assigned to it move to someone else.
     public async Task<UserResult> DeleteAsync(int userId, int actorId, int? reassignToId = null)
     {
         await using var db = await factory.CreateDbContextAsync();
         if (await ActorAsync(db, actorId) is not { } actor) return UserResult.Fail("You can't manage users.");
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt == null);
         if (user is null) return UserResult.Fail("User not found.");
 
-        var otherAdmins = await db.Users.CountAsync(u => u.Role == UserRole.Admin && u.Id != userId);
+        var otherAdmins = await db.Users.CountAsync(u => u.Role == UserRole.Admin && u.Id != userId && u.DeletedAt == null);
         if (UserRules.DeleteError(user.Role, user.IsBootstrapAdmin, userId == actorId, otherAdmins) is { } error) return UserResult.Fail(error);
 
         var items = await db.KanbanTasks.Where(t => t.UserId == userId && !t.IsPrivate).ToListAsync();
-        var target = reassignToId is { } id ? await db.Users.FirstOrDefaultAsync(u => u.Id == id) : null;
+        var target = reassignToId is { } id ? await db.Users.FirstOrDefaultAsync(u => u.Id == id && u.DeletedAt == null) : null;
         if (UserRules.ReassignError(items.Count, reassignToId, userId, target is not null) is { } reassignError) return UserResult.Fail(reassignError);
-
-        await using var tx = await db.Database.BeginTransactionAsync();
 
         foreach (var item in items)
         {
@@ -113,28 +113,45 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
             item.UserId = target.Id;
         }
 
-        // Private items go with their owner; anything filed under one keeps existing, just without that parent.
-        var privateIds = await db.KanbanTasks.Where(t => t.IsPrivate && t.OwnerId == userId).Select(t => t.Id).ToListAsync();
-        if (privateIds.Count > 0)
-        {
-            foreach (var child in await db.KanbanTasks.Where(t => t.ParentId != null && privateIds.Contains(t.ParentId.Value) && !privateIds.Contains(t.Id)).ToListAsync())
-            {
-                child.ParentId = null;
-            }
-        }
-        await db.SaveChangesAsync();
-
+        user.DeletedAt = DateTime.UtcNow;
         db.UserAudit.Add(Entry(actor, user, UserAuditKinds.Deleted, user.Role, null));
-        db.Users.Remove(user);
         await db.SaveChangesAsync();
-        await tx.CommitAsync();
         return UserResult.Ok();
+    }
+
+    public async Task<UserResult> RestoreAsync(int userId, int actorId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        if (await ActorAsync(db, actorId) is not { } actor) return UserResult.Fail("You can't manage users.");
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.DeletedAt != null);
+        if (user is null) return UserResult.Fail("User not found.");
+
+        user.DeletedAt = null;
+        db.UserAudit.Add(Entry(actor, user, UserAuditKinds.Restored, null, user.Role));
+        await db.SaveChangesAsync();
+        return UserResult.Ok();
+    }
+
+    public async Task<List<User>> GetDeletedAsync(int actorId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        if (await ActorAsync(db, actorId) is null) return [];
+        return await db.Users.Where(u => u.DeletedAt != null).OrderByDescending(u => u.DeletedAt).ToListAsync();
+    }
+
+    // A deleted account keeps its username, so a new one can't take it over by accident.
+    private static async Task<string?> UsernameErrorAsync(AppDbContext db, string username, int? exceptId)
+    {
+        var holder = await db.Users.Where(u => u.Username == username && u.Id != exceptId).Select(u => new { u.DeletedAt }).FirstOrDefaultAsync();
+        if (holder is null) return null;
+        return holder.DeletedAt is null ? "Username is already taken." : "That username belongs to a deleted account. Restore it instead.";
     }
 
     private static async Task<User?> ActorAsync(AppDbContext db, int actorId)
     {
         var actor = await db.Users.FirstOrDefaultAsync(u => u.Id == actorId);
-        return actor is not null && RoleAccess.Can(actor.Role, Permission.ManageUsers) ? actor : null;
+        return actor is not null && actor.DeletedAt is null && RoleAccess.Can(actor.Role, Permission.ManageUsers) ? actor : null;
     }
 
     private static UserAuditEntry Entry(User actor, User target, string kind, UserRole? oldRole, UserRole? newRole) => new()

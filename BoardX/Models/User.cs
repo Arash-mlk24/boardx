@@ -10,6 +10,10 @@ public class User
     public UserRole Role { get; set; } = UserRole.Member;
     public bool IsBootstrapAdmin { get; set; }
 
+    // Deleted users are only hidden: their comments, time entries and files stay, and an admin can restore the account.
+    public DateTime? DeletedAt { get; set; }
+    public bool IsDeleted => DeletedAt is not null;
+
     // Null means "use the server default" (BOARDX_DEFAULT_LANGUAGE / BOARDX_DEFAULT_CALENDAR).
     public string? Language { get; set; }
     public CalendarType? Calendar { get; set; }

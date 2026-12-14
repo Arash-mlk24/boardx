@@ -82,7 +82,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
         var dbFactory = context.HttpContext.RequestServices.GetRequiredService<IDbContextFactory<AppDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
-        var role = await db.Users.Where(u => u.Id == userId).Select(u => (UserRole?)u.Role).FirstOrDefaultAsync();
+        var role = await db.Users.Where(u => u.Id == userId && u.DeletedAt == null).Select(u => (UserRole?)u.Role).FirstOrDefaultAsync();
         if (role is null)
         {
             context.RejectPrincipal();
