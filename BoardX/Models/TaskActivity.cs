@@ -32,4 +32,5 @@ public static class ActivityKinds
     public const string BlockedBy = "BlockedBy";
     public const string MergeRequest = "MergeRequest";
     public const string Attachment = "Attachment";
+    public const string Priority = "Priority";
 }

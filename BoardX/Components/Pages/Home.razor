@@ -174,6 +174,14 @@
         <button type="button" @onclick="() => _onlyBugs = !_onlyBugs" aria-pressed="@(_onlyBugs ? "true" : "false")" class="@Chip(_onlyBugs)">@L["Bugs"]</button>
         <button type="button" @onclick="() => _onlyOverdue = !_onlyOverdue" aria-pressed="@(_onlyOverdue ? "true" : "false")" class="@Chip(_onlyOverdue)">@L["Due soon or overdue"]</button>
         <button type="button" @onclick="() => _onlyBlocked = !_onlyBlocked" aria-pressed="@(_onlyBlocked ? "true" : "false")" class="@Chip(_onlyBlocked)">@L["Blocked"]</button>
+        @if (CanEditAny)
+        {
+            <span class="w-px h-4 bg-slate-800 shrink-0" aria-hidden="true"></span>
+            <button type="button" @onclick="ToggleSelecting" aria-pressed="@(_selecting ? "true" : "false")" class="@Chip(_selecting) inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                @L["Select"]
+            </button>
+        }
 
         @foreach (var tag in ActiveTags)
         {
@@ -207,12 +215,80 @@
     </div>
 
     <!-- FAB (mobile) -->
-    @if (CanCreateAny)
+    @if (CanCreateAny && !_selecting)
     {
     <button type="button" @onclick="OpenAddTaskModal" aria-label="@L["Add Task"]"
             class="md:hidden fixed end-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 w-12 h-12 rounded-full bg-indigo-600 active:bg-indigo-500 text-onaccent shadow-lg shadow-black/40 flex items-center justify-center">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
     </button>
+    }
+
+
+    @if (_selecting)
+    {
+        <div class="fixed inset-x-2 md:inset-x-auto md:end-5 md:w-max md:max-w-[calc(100vw-14rem)] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-5 z-[44]">
+            @if (_bulkResult is not null)
+            {
+                <div role="status" class="mb-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl px-3 py-2 text-sm text-slate-200">
+                    <div class="flex items-start gap-2">
+                        <p class="flex-1">
+                            @if (_bulkResult.Error is not null) { @L[_bulkResult.Error] }
+                            else { @L[BulkRules.Summary(_bulkResult.Updated, _bulkResult.Skipped), DateHelper.Digits(_bulkResult.Updated), DateHelper.Digits(_bulkResult.Skipped)] }
+                        </p>
+                        <button type="button" @onclick="() => _bulkResult = null" aria-label="@L["Dismiss"]" class="text-slate-500 hover:text-slate-200 shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                    @if (_bulkResult.Details.Count > 0)
+                    {
+                        <ul class="mt-1 text-xs text-slate-400 flex flex-col gap-0.5">
+                            @foreach (var skip in _bulkResult.Details.Take(5))
+                            {
+                                <li><span class="font-mono text-slate-300">@skip.Key</span> · @L[skip.Reason]</li>
+                            }
+                            @if (_bulkResult.Details.Count > 5)
+                            {
+                                <li>@L["and {0} more", DateHelper.Digits(_bulkResult.Details.Count - 5)]</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+
+            @if (_bulkMenu is { } menu)
+            {
+                <div role="group" aria-label="@BulkTitle(menu)" class="mb-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-3 max-h-60 overflow-y-auto custom-scrollbar">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">@BulkTitle(menu)</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach (var (value, label) in BulkOptions(menu))
+                        {
+                            <button type="button" @onclick="() => ApplyBulkAsync(menu, value)" disabled="@_bulkBusy"
+                                    class="text-sm rounded-full px-3 py-1 border border-slate-700 text-slate-200 hover:border-indigo-500 hover:bg-indigo-500/10 disabled:opacity-50">@label</button>
+                        }
+                        @if (BulkOptions(menu).Count == 0)
+                        {
+                            <span class="text-xs text-slate-500">@L["Nothing to choose from."]</span>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl px-3 py-2.5 flex flex-col md:flex-row md:flex-wrap md:items-center gap-2 md:gap-x-4">
+                <div class="flex items-center gap-3 text-sm">
+                    <span class="font-semibold text-slate-100" aria-live="polite">@L["{0} selected", DateHelper.Digits(SelectedTasks.Count)]</span>
+                    <button type="button" @onclick="SelectAllShown" class="text-indigo-400 hover:text-indigo-300 font-medium">@L["Select all shown"]</button>
+                    <button type="button" @onclick="() => _selected.Clear()" disabled="@(SelectedTasks.Count == 0)" class="text-slate-400 hover:text-slate-100 disabled:opacity-40">@L["Clear"]</button>
+                    <button type="button" @onclick="ToggleSelecting" class="ms-auto md:ms-0 text-slate-400 hover:text-slate-100">@L["Done"]</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 md:ps-4 md:border-s md:border-slate-700">
+                    @foreach (var kind in BulkKinds)
+                    {
+                        <button type="button" @onclick="() => ToggleBulkMenu(kind)" disabled="@(SelectedTasks.Count == 0)" aria-expanded="@(_bulkMenu == kind ? "true" : "false")"
+                                class="text-sm font-medium rounded-lg px-2.5 py-1 border disabled:opacity-40 @(_bulkMenu == kind ? "border-indigo-500/60 bg-indigo-500/10 text-indigo-300" : "border-slate-700 text-slate-200 hover:border-slate-500")">@BulkTitle(kind)</button>
+                    }
+                </div>
+            </div>
+        </div>
     }
 
     <!-- ── Board ──────────────────────────────────────────────────────── -->
@@ -270,9 +346,9 @@
                             var overdue = task.EstimatedDeliveryDate is { } due && due.Date < DateTime.Today && task.Status != KanbanTaskStatus.Done;
 
                             <div class="group relative bg-slate-800/80 rounded-lg p-2.5 border @(isTargetTask ? "border-indigo-500" : overdue ? "border-red-500/40" : "border-slate-700/50 hover:border-slate-600")
-                                        cursor-pointer md:cursor-grab select-none transition-colors @(fading ? "opacity-40" : "")"
-                                 draggable="@(task.CanEdit(_currentUserId, _role) ? "true" : "false")"
-                                 @onclick="() => OpenEditTaskModal(task)"
+                                        cursor-pointer @(_selecting ? "" : "md:cursor-grab") select-none transition-colors @(fading ? "opacity-40" : "") @(_selected.Contains(task.Id) ? "ring-2 ring-indigo-500" : "")"
+                                 draggable="@(!_selecting && task.CanEdit(_currentUserId, _role) ? "true" : "false")"
+                                 @onclick="() => OnCardClick(task)"
                                  @ondragstart="() => _draggedTask = task"
                                  @ondragenter="() => { _dragOverTask = task; _dragOverStatus = status; }"
                                  @ondragenter:stopPropagation="true"
@@ -284,6 +360,17 @@
                                 }
 
                                 <div class="flex items-center gap-1.5 mb-1 text-slate-400">
+                                    @if (_selecting && task.CanEdit(_currentUserId, _role))
+                                    {
+                                        var picked = _selected.Contains(task.Id);
+                                        <span role="checkbox" aria-checked="@(picked ? "true" : "false")" aria-label="@L["Select {0}", task.Key]"
+                                              class="w-4 h-4 rounded border flex items-center justify-center shrink-0 @(picked ? "bg-indigo-500 border-indigo-500 text-onaccent" : "border-slate-500")">
+                                            @if (picked)
+                                            {
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                            }
+                                        </span>
+                                    }
                                     <TypeIcon Type="task.Type" />
                                     <span class="text-[11px] font-mono font-medium">@task.Key</span>
                                     @if (task.IsBug)
@@ -311,7 +398,7 @@
                                     {
                                         <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                                     }
-                                    @if (task.CanDelete(_currentUserId, _role))
+                                    @if (task.CanDelete(_currentUserId, _role) && !_selecting)
                                     {
                                     <button type="button" title="@L["Delete task"]" aria-label="@L["Delete task"]"
                                             @onclick="() => OpenDeleteConfirm(task)" @onclick:stopPropagation="true"
@@ -554,6 +641,82 @@
     {
         await SavedViews.DeleteAsync(_currentUserId, view.Id);
         _views = await SavedViews.ListAsync(_currentUserId);
+    }
+
+    private bool _selecting;
+    private readonly HashSet<int> _selected = [];
+    private BulkKind? _bulkMenu;
+    private BulkResult? _bulkResult;
+    private bool _bulkBusy;
+
+    private bool CanEditAny => RoleAccess.TypesFor(_role, ItemAction.Edit).Count > 0;
+
+    private List<KanbanTask> SelectedTasks =>
+        FilteredTasks.Where(t => _selected.Contains(t.Id) && t.CanEdit(_currentUserId, _role)).ToList();
+
+    private IEnumerable<BulkKind> BulkKinds =>
+    [
+        BulkKind.Status, BulkKind.Assignee, BulkKind.Priority,
+        .. _openSprints.Any(x => x.BoardId == _boardId) ? new[] { BulkKind.Sprint } : [],
+        .. _labels.Count > 0 ? new[] { BulkKind.AddLabel } : []
+    ];
+
+    private string BulkTitle(BulkKind kind) => kind switch
+    {
+        BulkKind.Status => L["Move to"],
+        BulkKind.Assignee => L["Assign to"],
+        BulkKind.Priority => L["Set priority"],
+        BulkKind.Sprint => L["Set sprint"],
+        _ => L["Add label"]
+    };
+
+    private List<(int Value, string Label)> BulkOptions(BulkKind kind) => kind switch
+    {
+        BulkKind.Status => VisibleLists.Select(st => ((int)st, (string)Label(st))).ToList(),
+        BulkKind.Assignee => _users.Select(u => (u.Id, u.Name)).ToList(),
+        BulkKind.Priority => Enum.GetValues<KanbanTaskPriority>().Reverse().Select(pr => ((int)pr, (string)L[pr.ToString()])).ToList(),
+        BulkKind.Sprint => [(0, (string)L["Backlog"]), .. _openSprints.Where(x => x.BoardId == _boardId).Select(x => (x.Id, x.Name))],
+        _ => _labels.Select(l => (l.Id, l.Name)).ToList()
+    };
+
+    private void ToggleSelecting()
+    {
+        _selecting = !_selecting;
+        _selected.Clear();
+        _bulkMenu = null;
+        _bulkResult = null;
+        ClearDragState();
+    }
+
+    private void OnCardClick(KanbanTask task)
+    {
+        if (!_selecting) { OpenEditTaskModal(task); return; }
+        if (!task.CanEdit(_currentUserId, _role)) return;
+        if (!_selected.Remove(task.Id)) _selected.Add(task.Id);
+    }
+
+    private void SelectAllShown()
+    {
+        foreach (var t in FilteredTasks.Where(t => t.CanEdit(_currentUserId, _role))) _selected.Add(t.Id);
+    }
+
+    private void ToggleBulkMenu(BulkKind kind)
+    {
+        _bulkMenu = _bulkMenu == kind ? null : kind;
+        _bulkResult = null;
+    }
+
+    private async Task ApplyBulkAsync(BulkKind kind, int value)
+    {
+        var ids = SelectedTasks.Select(t => t.Id).ToList();
+        if (ids.Count == 0) return;
+
+        _bulkBusy = true;
+        var username = (await AuthStateProvider.GetAuthenticationStateAsync()).User.Identity?.Name;
+        _bulkResult = await KanbanService.BulkUpdateAsync(ids, kind, value, _currentUserId, username);
+        _bulkBusy = false;
+        _bulkMenu = null;
+        await ReloadAsync();
     }
 
     private bool _onlyMine;

@@ -604,4 +604,23 @@
   <data name="A view with this name exists. Updating replaces its filters." xml:space="preserve"><value>نمایی با این نام وجود دارد. به‌روزرسانی فیلترهای آن را جایگزین می‌کند.</value></data>
   <data name="Give the view a name." xml:space="preserve"><value>برای نما یک نام بنویسید.</value></data>
   <data name="You can keep up to 20 views. Delete one first." xml:space="preserve"><value>حداکثر ۲۰ نما می‌توانید داشته باشید. ابتدا یکی را حذف کنید.</value></data>
+  <data name="Select" xml:space="preserve"><value>انتخاب</value></data>
+  <data name="Select {0}" xml:space="preserve"><value>انتخاب {0}</value></data>
+  <data name="{0} selected" xml:space="preserve"><value>{0} انتخاب شده</value></data>
+  <data name="Select all shown" xml:space="preserve"><value>انتخاب همه موارد نمایش‌داده‌شده</value></data>
+  <data name="Move to" xml:space="preserve"><value>انتقال به</value></data>
+  <data name="Assign to" xml:space="preserve"><value>واگذاری به</value></data>
+  <data name="Set priority" xml:space="preserve"><value>تعیین اولویت</value></data>
+  <data name="Set sprint" xml:space="preserve"><value>تعیین اسپرینت</value></data>
+  <data name="Nothing to choose from." xml:space="preserve"><value>گزینه‌ای برای انتخاب نیست.</value></data>
+  <data name="Updated {0} item(s)." xml:space="preserve"><value>{0} مورد به‌روزرسانی شد.</value></data>
+  <data name="Updated {0} item(s). {1} skipped." xml:space="preserve"><value>{0} مورد به‌روزرسانی شد. {1} مورد رد شد.</value></data>
+  <data name="Nothing was changed. {1} item(s) skipped." xml:space="preserve"><value>چیزی تغییر نکرد. {1} مورد رد شد.</value></data>
+  <data name="Nothing needed changing." xml:space="preserve"><value>چیزی برای تغییر نبود.</value></data>
+  <data name="and {0} more" xml:space="preserve"><value>و {0} مورد دیگر</value></data>
+  <data name="This list doesn't apply to this kind of item." xml:space="preserve"><value>این ستون برای این نوع آیتم کاربرد ندارد.</value></data>
+  <data name="Private items stay with their owner." xml:space="preserve"><value>آیتم‌های خصوصی نزد صاحبشان می‌مانند.</value></data>
+  <data name="The sprint belongs to another board." xml:space="preserve"><value>این اسپرینت متعلق به برد دیگری است.</value></data>
+  <data name="Choose a valid option." xml:space="preserve"><value>یک گزینه معتبر انتخاب کنید.</value></data>
+  <data name="changed priority" xml:space="preserve"><value>اولویت را تغییر داد</value></data>
 </root>

@@ -864,6 +864,7 @@
     {
         ActivityKinds.Status when Enum.TryParse<KanbanTaskStatus>(value, out var st) => L[StatusLabels.For(st)],
         ActivityKinds.Type when Enum.TryParse<WorkItemType>(value, out var ty) => L[WorkItemLabels.For(ty)],
+        ActivityKinds.Priority when Enum.TryParse<KanbanTaskPriority>(value, out var pr) => L[pr.ToString()],
         ActivityKinds.Sprint when value is null => L["Backlog"],
         ActivityKinds.Labels or ActivityKinds.BlockedBy when value is null => L["none"],
         _ => value ?? L["none"]
