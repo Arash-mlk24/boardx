@@ -651,4 +651,20 @@
   <data name="Waiting the longest" xml:space="preserve"><value>بیشترین انتظار</value></data>
   <data name="No open reports." xml:space="preserve"><value>گزارش بازی نیست.</value></data>
   <data name="Now" xml:space="preserve"><value>اکنون</value></data>
+  <data name="Release notes" xml:space="preserve"><value>یادداشت‌های انتشار</value></data>
+  <data name="Product items that were finished in a period, ready to copy. Private items are left out." xml:space="preserve"><value>آیتم‌های محصولی که در یک بازه تمام شده‌اند، آماده برای رونوشت. آیتم‌های خصوصی حذف می‌شوند.</value></data>
+  <data name="Last 14 days" xml:space="preserve"><value>۱۴ روز گذشته</value></data>
+  <data name="Include technical tasks" xml:space="preserve"><value>شامل وظایف فنی</value></data>
+  <data name="Show item keys" xml:space="preserve"><value>نمایش کلید آیتم‌ها</value></data>
+  <data name="Nothing was finished in this period." xml:space="preserve"><value>در این بازه چیزی تمام نشد.</value></data>
+  <data name="Pick another period or board, or include technical tasks." xml:space="preserve"><value>بازه یا برد دیگری انتخاب کنید یا وظایف فنی را اضافه کنید.</value></data>
+  <data name="{0} item(s) finished" xml:space="preserve"><value>{0} آیتم تمام شد</value></data>
+  <data name="Copied" xml:space="preserve"><value>رونوشت شد</value></data>
+  <data name="Copy as Markdown" xml:space="preserve"><value>رونوشت به صورت Markdown</value></data>
+  <data name="Show Markdown" xml:space="preserve"><value>نمایش Markdown</value></data>
+  <data name="All boards" xml:space="preserve"><value>همه بردها</value></data>
+  <data name="Any period" xml:space="preserve"><value>هر بازه</value></data>
+  <data name="New and improved" xml:space="preserve"><value>جدید و بهبودیافته</value></data>
+  <data name="Fixes" xml:space="preserve"><value>رفع اشکال‌ها</value></data>
+  <data name="Under the hood" xml:space="preserve"><value>پشت صحنه</value></data>
 </root>

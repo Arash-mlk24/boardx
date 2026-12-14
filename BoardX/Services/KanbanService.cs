@@ -669,6 +669,39 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return new SupportDashboard(summary, reports.Where(t => shown.Contains(t.Id)).ToList());
     }
 
+    // Items that reached Done between the two dates (inclusive, the viewer's local days), for release notes. The date an
+    // item finished is the last time it moved to Done. Private items never appear: the notes are meant to be shared.
+    public async Task<List<ReleaseEntry>> GetFinishedItemsAsync(int viewerId, int? boardId, DateTime from, DateTime to)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var role = await RoleOfAsync(db, viewerId);
+        if (!RoleAccess.Can(role, Permission.ViewReleaseNotes)) return [];
+
+        var types = new[] { WorkItemType.Product, WorkItemType.Technical }.Where(t => RoleAccess.Can(role, ItemAction.View, t)).ToList();
+        var startUtc = DateTime.SpecifyKind(from.Date, DateTimeKind.Local).ToUniversalTime();
+        var endUtc = DateTime.SpecifyKind(to.Date.AddDays(1), DateTimeKind.Local).ToUniversalTime();
+
+        var items = await db.KanbanTasks
+            .Include(t => t.Board)
+            .Where(t => t.Status == KanbanTaskStatus.Done && !t.IsPrivate && !t.Board.IsArchived && types.Contains(t.Type))
+            .Where(t => boardId == null || t.BoardId == boardId)
+            .ToListAsync();
+
+        var ids = items.Select(t => t.Id).ToList();
+        var entries = await db.TaskActivities
+            .Where(a => ids.Contains(a.TaskId) && (a.Kind == ActivityKinds.Created || (a.Kind == ActivityKinds.Status && a.NewValue == nameof(KanbanTaskStatus.Done))))
+            .Select(a => new { a.TaskId, a.Kind, a.CreatedAt })
+            .ToListAsync();
+        var created = entries.Where(a => a.Kind == ActivityKinds.Created).GroupBy(a => a.TaskId).ToDictionary(g => g.Key, g => g.Min(a => a.CreatedAt));
+        var done = entries.Where(a => a.Kind == ActivityKinds.Status).GroupBy(a => a.TaskId).ToDictionary(g => g.Key, g => g.Max(a => a.CreatedAt));
+
+        return items
+            .Select(t => (Task: t, At: done.TryGetValue(t.Id, out var d) ? d : created.GetValueOrDefault(t.Id)))
+            .Where(x => x.At >= startUtc && x.At < endUtc)
+            .Select(x => new ReleaseEntry(x.Task.Id, x.Task.Key, x.Task.Title, x.Task.Type, x.Task.IsBug, x.At))
+            .ToList();
+    }
+
     // Creates a product item under the report with the report's text as its problem. The roll-up and the
     // normal create checks do the rest, so the report leaves the queue as soon as it has a child.
     public async Task<TaskSaveResult> TurnIntoProductItemAsync(int reportId, string title, int actorId)
