@@ -20,6 +20,8 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 | `Models/KanbanTask.cs` | Task entity (Id, Title, Description, Status, EstimatedDeliveryDate, UserId, Documents [many-to-many]) |
 | `Models/TaskShare.cs` | Per-user share of a private task (`TaskPermission` View/Edit). `KanbanTask.IsPrivate/OwnerId/Shares` plus `CanView/CanEdit/CanManage(userId)` hold the access rules |
 | `Models/Board.cs` | A board (Name, unique `KeyPrefix`, `NextNumber`, IsArchived). Items belong to one board; keys are `{KeyPrefix}-{Number}` |
+| `Models/BoardMember.cs` / `Helpers/BoardAccess.cs` / `Helpers/HierarchyRules.cs` | Per-board membership (work in progress: the data and rules exist, enforcement lands in later changes). `BoardMember` is (board, user, `BoardLevel` Viewer/Contributor/Manager, stored as a number, new levels appended); `Board.DefaultLevel` is preselected when adding people and `Board.AutoJoinNewUsers` adds new accounts. `BoardAccess.Can(role, level, permission)` is the pure rule (admins pass everywhere, others need a level that allows it; the role must still allow the item type). `HierarchyRules` holds the same-board rule. The migration made every existing user a Contributor on every existing board |
+| `BoardX.Tests/TestDb.cs` | In-memory SQLite database with the real migrations applied and a `KanbanService` on top, for tests that need the schema (see `BoardHierarchyServiceTests`). Prefer pure helpers where possible |
 | `Models/WorkItemType.cs` | `WorkItemType` (Business and Support are top-level, Product sits under either, Technical under Product) and `Discipline` |
 | `Models/TaskActivity.cs` | Per-item activity log; `UserId` null = automatic (roll-up). `ActivityKinds` holds the kind constants |
 | `Helpers/StatusRollup.cs` | Pure roll-up rule (`Compute`, works on list stages) and parent/child type mapping (`ParentTypesFor`, `ChildTypeFor`) — keep roll-up logic here so it stays unit-testable |
@@ -116,9 +118,9 @@ SQLite database via EF Core 9. No JavaScript frameworks — all interactivity is
 - Status roll-up is upward only: after any status, parent or delete change, `KanbanService.RollUpAsync` recalculates the parent with `StatusRollup.Compute` and walks up. It runs as the system (logged with a null user, `StatusSetByRollup = true`) and may update parents the actor can't edit. Moving a parent never moves its children.
 - Support reports are top-level like Business, with Product items as children; they appear as roots on the Requirements page.
 - Finished Business/Support/Product parents go to Review, not Done: a person confirms. A manual status change clears `StatusSetByRollup`.
-- Parents and children may be on different boards. `GetTasksAsync(viewerId)` returns all boards; `Home.razor` filters by the `?board=` query. Private children are counted in progress but their titles stay hidden.
+- An item and everything under it live on one board: a parent and its children share a board, and a blocker shares the board of the item it blocks (`HierarchyRules`, checked in `ValidateParentAsync` and `ViewableBlockersAsync`). `GetTasksAsync(viewerId)` returns all boards; `Home.razor` filters by the `?board=` query. Private children are counted in progress but their titles stay hidden.
 - Mutating task methods return `TaskSaveResult` (error text is an English translation key) and write `TaskActivity` rows via `Log`.
-- New board numbers come from `Board.NextNumber`; moving an item to another board gives it a new number there.
+- New board numbers come from `Board.NextNumber`. Changing the board of a top item moves its whole tree (`MoveTreeAsync`): every moved item gets a new key, leaves its sprint, and blocking links that would cross boards are removed, all logged. A child cannot change board on its own; detach it first.
 
 
 ## Roles and permissions

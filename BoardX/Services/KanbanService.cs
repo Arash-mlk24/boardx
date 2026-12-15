@@ -225,7 +225,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var role = await RoleOfAsync(db, actorId);
         if (!RoleAccess.Can(role, ItemAction.Create, task.Type)) return TaskSaveResult.Fail("Your role can't create this kind of item.");
 
-        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, null, actorId, role);
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, null, actorId, role);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
         task.Status = BoardLists.Nearest(task.Status, task.Type);
@@ -257,7 +257,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var labelIds = task.Labels.Select(l => l.Id).ToList();
         var blockerIds = task.BlockedBy.Select(b => b.Id).ToList();
         task.Labels = await db.Labels.Where(l => labelIds.Contains(l.Id)).ToListAsync();
-        task.BlockedBy = await ViewableBlockersAsync(db, blockerIds, null, actorId);
+        task.BlockedBy = await ViewableBlockersAsync(db, blockerIds, null, actorId, task.BoardId);
 
         task.Number = board.NextNumber++;
         task.Activities.Add(new TaskActivity { UserId = actorId, Kind = ActivityKinds.Created });
@@ -295,7 +295,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             return TaskSaveResult.Fail("Remove this item's children before changing its type.");
         }
 
-        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, existing.Id, actorId, role);
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, existing.Id, actorId, role);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
         task.Status = BoardLists.Nearest(task.Status, task.Type);
@@ -331,12 +331,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             existing.Estimate = task.Estimate;
         }
 
-        if (existing.BoardId != task.BoardId)
-        {
-            Log(db, existing.Id, actorId, ActivityKinds.Board, await KeyOfAsync(db, existing.Id), $"{board.KeyPrefix}-{board.NextNumber}");
-            existing.BoardId = board.Id;
-            existing.Number = board.NextNumber++;
-        }
+        if (existing.BoardId != board.Id) await MoveTreeAsync(db, existing, board, actorId);
 
         existing.Title = task.Title;
         existing.Description = task.Description;
@@ -361,9 +356,9 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             Log(db, existing.Id, actorId, ActivityKinds.Labels, JoinNames(existing.Labels.Select(l => l.Name)), JoinNames(labels.Select(l => l.Name)));
             existing.Labels = labels;
         }
-        if (!blockerIds.ToHashSet().SetEquals(existing.BlockedBy.Select(b => b.Id)))
+        var blockers = await ViewableBlockersAsync(db, blockerIds, existing.Id, actorId, board.Id);
+        if (!blockers.Select(b => b.Id).ToHashSet().SetEquals(existing.BlockedBy.Select(b => b.Id)))
         {
-            var blockers = await ViewableBlockersAsync(db, blockerIds, existing.Id, actorId);
             Log(db, existing.Id, actorId, ActivityKinds.BlockedBy, JoinNames(existing.BlockedBy.Select(b => b.Key)), JoinNames(blockers.Select(b => b.Key)));
             existing.BlockedBy = blockers;
         }
@@ -486,7 +481,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         await notifierService.NotifyReportFilerAsync(report, $"{board}-{report.Number}", filer);
     }
 
-    private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int? selfId, int actorId, UserRole role)
+    private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int boardId, int? selfId, int actorId, UserRole role)
     {
         if (parentId is not { } id) return null;
         if (id == selfId) return "An item cannot be its own parent.";
@@ -497,7 +492,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var parent = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == id);
         if (parent is null || !parent.CanView(actorId, role)) return "Parent not found.";
         if (!expected.Contains(parent.Type)) return "The parent must be one level up (Business or Support → Product → Technical).";
-        return null;
+        return HierarchyRules.ParentBoardError(boardId, parent.BoardId);
     }
 
     private static void NormalizeTypeFields(KanbanTask task)
@@ -518,12 +513,53 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return text.Length == 0 ? null : text;
     }
 
-    private static async Task<List<KanbanTask>> ViewableBlockersAsync(AppDbContext db, List<int> ids, int? selfId, int actorId)
+    private static async Task<List<KanbanTask>> ViewableBlockersAsync(AppDbContext db, List<int> ids, int? selfId, int actorId, int boardId)
     {
         var found = await db.KanbanTasks.Include(t => t.Shares).Include(t => t.Board)
-            .Where(t => ids.Contains(t.Id) && t.Id != selfId).ToListAsync();
+            .Where(t => ids.Contains(t.Id) && t.Id != selfId && t.BoardId == boardId).ToListAsync();
         var role = await RoleOfAsync(db, actorId);
         return found.Where(t => t.CanView(actorId, role)).ToList();
+    }
+
+    // Moving an item moves everything under it: a tree stays on one board. Every moved item gets a new key, loses its
+    // sprint (sprints belong to a board), and blocking links that would now cross boards are removed and logged.
+    private static async Task MoveTreeAsync(AppDbContext db, KanbanTask root, Board board, int actorId)
+    {
+        var tree = new List<KanbanTask> { root };
+        var frontier = new List<int> { root.Id };
+        while (frontier.Count > 0)
+        {
+            var parentIds = frontier;
+            var children = await db.KanbanTasks.Where(t => t.ParentId != null && parentIds.Contains(t.ParentId.Value)).ToListAsync();
+            tree.AddRange(children);
+            frontier = children.Select(c => c.Id).ToList();
+        }
+
+        var prefixes = await db.Boards.ToDictionaryAsync(b => b.Id, b => b.KeyPrefix);
+        foreach (var item in tree)
+        {
+            var oldKey = $"{prefixes[item.BoardId]}-{item.Number}";
+            if (item.SprintId is not null)
+            {
+                Log(db, item.Id, actorId, ActivityKinds.Sprint, await SprintNameAsync(db, item.SprintId), null);
+                item.SprintId = null;
+            }
+            item.BoardId = board.Id;
+            item.Number = board.NextNumber++;
+            Log(db, item.Id, actorId, ActivityKinds.Board, oldKey, $"{board.KeyPrefix}-{item.Number}");
+        }
+
+        db.ChangeTracker.DetectChanges();
+        var ids = tree.Select(t => t.Id).ToList();
+        var linked = await db.KanbanTasks.Include(t => t.BlockedBy).ThenInclude(b => b.Board)
+            .Where(t => ids.Contains(t.Id) || t.BlockedBy.Any(b => ids.Contains(b.Id))).ToListAsync();
+        foreach (var item in linked)
+        {
+            var crossing = item.BlockedBy.Where(b => !HierarchyRules.SameBoard(item.BoardId, b.BoardId)).ToList();
+            if (crossing.Count == 0) continue;
+            Log(db, item.Id, actorId, ActivityKinds.BlockedBy, JoinNames(item.BlockedBy.Select(b => b.Key)), JoinNames(item.BlockedBy.Except(crossing).Select(b => b.Key)));
+            foreach (var gone in crossing) item.BlockedBy.Remove(gone);
+        }
     }
 
     // Walks the blockers' own blockers; reaching the item itself means a cycle.

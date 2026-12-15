@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<AttachmentBlob> AttachmentBlobs => Set<AttachmentBlob>();
     public DbSet<Sprint> Sprints => Set<Sprint>();
+    public DbSet<BoardMember> BoardMembers => Set<BoardMember>();
     public DbSet<Label> Labels => Set<Label>();
     public DbSet<MergeRequestLink> MergeRequestLinks => Set<MergeRequestLink>();
 
@@ -97,6 +98,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Board>()
             .HasIndex(b => b.KeyPrefix)
             .IsUnique();
+
+        modelBuilder.Entity<BoardMember>(e =>
+        {
+            e.HasKey(m => new { m.BoardId, m.UserId });
+            e.HasOne(m => m.Board).WithMany(b => b.Members).HasForeignKey(m => m.BoardId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         modelBuilder.Entity<TaskActivity>()
             .HasOne(a => a.Task)
