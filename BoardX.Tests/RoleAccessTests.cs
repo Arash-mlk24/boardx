@@ -32,6 +32,15 @@ public class RoleAccessTests
     }
 
     [Fact]
+    public void OnlyAdminsAndProductManagers_CreateBoards()
+    {
+        Assert.True(RoleAccess.Can(UserRole.Admin, Permission.CreateBoards));
+        Assert.True(RoleAccess.Can(UserRole.ProductManager, Permission.CreateBoards));
+        Assert.All([UserRole.Member, UserRole.Developer, UserRole.SupportAgent], r => Assert.False(RoleAccess.Can(r, Permission.CreateBoards)));
+        Assert.False(RoleAccess.Can(UserRole.ProductManager, Permission.ManageBoards));
+    }
+
+    [Fact]
     public void Developer_SeesAllButOnlyBuildsTechnicalWork()
     {
         Assert.Equal(AllTypes, RoleAccess.TypesFor(UserRole.Developer, ItemAction.View));

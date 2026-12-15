@@ -694,4 +694,37 @@
   <data name="You are not on a board where you can file reports. Ask an admin to add you to one." xml:space="preserve"><value>شما عضو بوردی نیستید که بتوانید در آن گزارش ثبت کنید. از ادمین بخواهید شما را به یکی اضافه کند.</value></data>
   <data name="View only: you have view access on this board." xml:space="preserve"><value>فقط مشاهده: در این بورد فقط دسترسی مشاهده دارید.</value></data>
   <data name="View only: your role can't change this kind of item." xml:space="preserve"><value>فقط مشاهده: نقش شما اجازه‌ی تغییر این نوع آیتم را نمی‌دهد.</value></data>
+  <data name="{0} on this board" xml:space="preserve"><value>{0} نفر در این بورد</value></data>
+  <data name="Default access" xml:space="preserve"><value>دسترسی پیش‌فرض</value></data>
+  <data name="Preselected when you add people to this board." xml:space="preserve"><value>هنگام افزودن افراد به این بورد از پیش انتخاب می‌شود.</value></data>
+  <data name="Add new accounts to this board automatically" xml:space="preserve"><value>حساب‌های جدید به‌طور خودکار به این بورد اضافه شوند</value></data>
+  <data name="Save the board first, then add the people who should work on it." xml:space="preserve"><value>ابتدا بورد را ذخیره کنید، سپس افرادی را که باید روی آن کار کنند اضافه کنید.</value></data>
+  <data name="Board created. Add the people who should work on it." xml:space="preserve"><value>بورد ساخته شد. افرادی را که باید روی آن کار کنند اضافه کنید.</value></data>
+  <data name="you" xml:space="preserve"><value>شما</value></data>
+  <data name="Nobody is on this board yet." xml:space="preserve"><value>هنوز کسی در این بورد نیست.</value></data>
+  <data name="Admins can open every board, so they aren't listed." xml:space="preserve"><value>ادمین‌ها به همه‌ی بوردها دسترسی دارند، به همین دلیل در فهرست نیستند.</value></data>
+  <data name="Add people" xml:space="preserve"><value>افزودن افراد</value></data>
+  <data name="Everyone is already on this board." xml:space="preserve"><value>همه‌ی افراد قبلاً در این بورد هستند.</value></data>
+  <data name="Search people..." xml:space="preserve"><value>جستجوی افراد...</value></data>
+  <data name="Nobody matches." xml:space="preserve"><value>موردی پیدا نشد.</value></data>
+  <data name="Add {0} as {1}" xml:space="preserve"><value>افزودن {0} نفر به‌عنوان {1}</value></data>
+  <data name="You can change their level afterwards." xml:space="preserve"><value>بعداً می‌توانید سطح آن‌ها را تغییر دهید.</value></data>
+  <data name="Remove {0} from this board?" xml:space="preserve"><value>{0} از این بورد حذف شود؟</value></data>
+  <data name="{0} item(s) here are assigned to them. They stay on the board and go to the person you choose." xml:space="preserve"><value>{0} آیتم در این بورد به آن‌ها اختصاص دارد. آیتم‌ها در بورد می‌مانند و به فردی که انتخاب می‌کنید می‌روند.</value></data>
+  <data name="{0} private item(s) they own here stay hidden until they are added back." xml:space="preserve"><value>{0} آیتم خصوصی که آن‌ها در این بورد دارند تا زمان اضافه شدن دوباره پنهان می‌ماند.</value></data>
+  <data name="They lose access to this board and drop off its items' associates and shares. Their comments, time entries and files stay." xml:space="preserve"><value>دسترسی آن‌ها به این بورد قطع می‌شود و از فهرست افراد مرتبط و اشتراک‌گذاری آیتم‌های آن کنار می‌روند. نظرات، زمان‌های ثبت‌شده و فایل‌هایشان می‌ماند.</value></data>
+  <data name="Viewer" xml:space="preserve"><value>بیننده</value></data>
+  <data name="Contributor" xml:space="preserve"><value>مشارکت‌کننده</value></data>
+  <data name="Manager" xml:space="preserve"><value>مدیر</value></data>
+  <data name="Can see items and comment." xml:space="preserve"><value>می‌تواند آیتم‌ها را ببیند و نظر بدهد.</value></data>
+  <data name="Can work on items: create, edit, move, plan sprints and log time." xml:space="preserve"><value>می‌تواند روی آیتم‌ها کار کند: ساخت، ویرایش، جابه‌جایی، برنامه‌ریزی اسپرینت و ثبت زمان.</value></data>
+  <data name="Can also change the board's settings and who has access." xml:space="preserve"><value>همچنین می‌تواند تنظیمات بورد و افراد دارای دسترسی را تغییر دهد.</value></data>
+  <data name="You can't manage this board." xml:space="preserve"><value>شما نمی‌توانید این بورد را مدیریت کنید.</value></data>
+  <data name="You can't change labels." xml:space="preserve"><value>شما نمی‌توانید برچسب‌ها را تغییر دهید.</value></data>
+  <data name="A board needs at least one manager." xml:space="preserve"><value>هر بورد دست‌کم به یک مدیر نیاز دارد.</value></data>
+  <data name="Choose someone who is on this board to take over their items." xml:space="preserve"><value>فردی را انتخاب کنید که در این بورد است تا آیتم‌های آن‌ها را بر عهده بگیرد.</value></data>
+  <data name="You're not on a board yet" xml:space="preserve"><value>هنوز عضو هیچ بوردی نیستید</value></data>
+  <data name="Boards are shared with people one by one. Ask an admin or a product manager to add you to one." xml:space="preserve"><value>بوردها به‌صورت جداگانه با افراد به اشتراک گذاشته می‌شوند. از یک ادمین یا مدیر محصول بخواهید شما را به یکی اضافه کند.</value></data>
+  <data name="Create a board" xml:space="preserve"><value>ساخت بورد</value></data>
+  <data name="Like a member, and also manages the document library and creates boards." xml:space="preserve"><value>مانند عضو، و همچنین کتابخانه‌ی اسناد را مدیریت می‌کند و بورد می‌سازد.</value></data>
 </root>

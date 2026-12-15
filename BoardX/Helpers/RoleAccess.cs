@@ -22,6 +22,7 @@ public enum Permission
     ManageSprints,
     ManageDocs,
     ManageBoards,
+    CreateBoards,
     ManageUsers,
     ManageSettings,
     LogTime,
@@ -52,9 +53,9 @@ public static class RoleAccess
         var admin = Derive(Enum.GetValues<Permission>());
 
         // Same as before roles existed: everything except running the installation.
-        var member = Derive(admin, exclude: [Permission.ManageUsers, Permission.ManageSettings, Permission.ManageBoards, Permission.ManageDocs, Permission.ViewTimeReport]);
+        var member = Derive(admin, exclude: [Permission.ManageUsers, Permission.ManageSettings, Permission.ManageBoards, Permission.CreateBoards, Permission.ManageDocs, Permission.ViewTimeReport]);
 
-        var productManager = Derive(member, include: [Permission.ManageDocs]);
+        var productManager = Derive(member, include: [Permission.ManageDocs, Permission.CreateBoards]);
 
         // Reads everything; builds technical tasks and works on product items, but doesn't plan or scope.
         var developer = Derive(member,
@@ -126,7 +127,7 @@ public static class RoleAccess
     {
         UserRole.Admin => "Everything, including users, boards and settings.",
         UserRole.Member => "Works on every item type and plans sprints. Can't manage users, boards, docs or settings.",
-        UserRole.ProductManager => "Like a member, and also manages the document library.",
+        UserRole.ProductManager => "Like a member, and also manages the document library and creates boards.",
         UserRole.Developer => "Sees everything; creates technical tasks and works on product items. Can't plan sprints or edit business and support items.",
         _ => "Sees and files support reports only."
     };

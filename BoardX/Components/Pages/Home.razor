@@ -12,12 +12,12 @@
 <div class="page-h flex flex-col bg-slate-950 text-slate-100 px-3 py-3 md:px-5 md:py-4 relative overflow-hidden">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="sheet-host relative z-[45] flex flex-wrap items-center gap-x-2 md:gap-x-3 gap-y-2 mb-2">
+    <header class="sheet-host relative z-[45] flex flex-wrap items-center gap-x-2 md:gap-x-3 gap-y-2 mb-2 @(NoBoards ? "hidden" : "")">
         <div id="board-picker" class="order-1 flex-1 min-w-0 md:flex-none md:w-52 z-30 relative">
             <CustomSelect TValue="int" Value="_boardId" ValueChanged="SwitchBoard" Options="_boardOptions" />
         </div>
         <div class="hidden lg:flex order-2 items-center gap-3 me-auto">
-            <AuthorizeView Policy="@nameof(Permission.ManageBoards)">
+            <AuthorizeView Policy="@nameof(Permission.CreateBoards)">
                 <a href="boards" class="text-xs font-medium text-slate-400 hover:text-slate-100 whitespace-nowrap">@L["Manage boards"]</a>
             </AuthorizeView>
             <AuthorizeView Policy="@nameof(Permission.ViewSprints)">
@@ -92,7 +92,7 @@
     </header>
 
     <!-- Quick filters and what is currently applied -->
-    <div id="board-filters" class="sheet-host relative z-40 flex items-center gap-1.5 mb-3 text-xs flex-nowrap overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible">
+    <div id="board-filters" class="sheet-host relative z-40 @(NoBoards ? "hidden" : "") flex items-center gap-1.5 mb-3 text-xs flex-nowrap overflow-x-auto no-scrollbar -mx-3 px-3 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible">
         <div class="relative shrink-0 me-1">
             <button type="button" id="board-views-button" @onclick="ToggleViews" aria-haspopup="dialog" aria-expanded="@(_showViews ? "true" : "false")"
                     aria-label="@L["Saved views"]" title="@L["Saved views"]"
@@ -288,6 +288,21 @@
     {
         <div class="flex justify-center items-center h-48 relative z-10">
             <div class="w-8 h-8 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        </div>
+    }
+    else if (_boards.Count == 0)
+    {
+        <div class="flex-1 flex items-center justify-center relative z-10 px-4">
+            <div class="max-w-sm text-center bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <span class="mx-auto mb-3 w-12 h-12 rounded-xl bg-indigo-500/15 text-indigo-300 flex items-center justify-center" aria-hidden="true">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"></path></svg>
+                </span>
+                <h2 class="text-base font-semibold text-white">@L["You're not on a board yet"]</h2>
+                <p class="text-sm text-slate-400 mt-1">@L["Boards are shared with people one by one. Ask an admin or a product manager to add you to one."]</p>
+                <AuthorizeView Policy="@nameof(Permission.CreateBoards)">
+                    <a href="boards" class="inline-block mt-4 bg-indigo-600 hover:bg-indigo-500 text-onaccent text-sm font-semibold rounded-lg px-4 py-2">@L["Create a board"]</a>
+                </AuthorizeView>
+            </div>
         </div>
     }
     else
@@ -779,6 +794,7 @@
     private List<KanbanTask> _allTasks = [];
     private List<KanbanTask> _tasks => _allTasks.Where(t => t.BoardId == _boardId).ToList();
     private List<Board>      _boards = [];
+    private bool NoBoards => !_loading && _boards.Count == 0;
     private int              _boardId;
     private int              _filterType;
     private KanbanTask?      _newItemParent;
@@ -790,7 +806,7 @@
     private int              _currentUserId;
     private UserRole         _role;
     private AccessContext    _access = null!;
-    private bool CanCreateAny => RoleAccess.TypesFor(_role, ItemAction.Create).Count > 0 && _access.Can(BoardPermission.Create, _boardId);
+    private bool CanCreateAny => _boardId != 0 && RoleAccess.TypesFor(_role, ItemAction.Create).Count > 0 && _access.Can(BoardPermission.Create, _boardId);
     private IReadOnlyList<WorkItemType> ViewableTypes => RoleAccess.TypesFor(_role, ItemAction.View);
     private int              _filterPriority;
     private string           _search = string.Empty;
