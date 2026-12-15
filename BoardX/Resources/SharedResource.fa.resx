@@ -684,4 +684,7 @@
   <data name="(deleted)" xml:space="preserve"><value>(حذف‌شده)</value></data>
   <data name="Dismiss" xml:space="preserve"><value>بستن</value></data>
   <data name="Last 30 days" xml:space="preserve"><value>۳۰ روز گذشته</value></data>
+  <data name="The board follows the parent." xml:space="preserve"><value>بورد از والد پیروی می‌کند.</value></data>
+  <data name="Its children move with it." xml:space="preserve"><value>زیرمجموعه‌هایش هم با آن منتقل می‌شوند.</value></data>
+  <data name="A child stays on its parent's board. Change the board on the top item." xml:space="preserve"><value>زیرمجموعه روی بورد والد خود می‌ماند. بورد را روی آیتم بالایی تغییر دهید.</value></data>
 </root>

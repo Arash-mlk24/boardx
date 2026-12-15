@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- An item and everything under it now live on one board. A child must be on its parent's board and a blocker on the same board as the item it blocks. In the item panel the board follows the parent (a child can't change board on its own), the parent and blocker pickers only list items from the item's board, and changing the board of a top item moves its whole tree: every item gets a new key there, leaves its sprint, and blocking links that would cross boards are removed. Everything is logged in the activity list.
+- Upgrade: items that already sat on a different board than their parent move to the parent's board with a new key (for example `APP-1` becomes `BX-15`), and blocking links between boards are removed. This is the first step towards per-board access; board membership data is created for every user on every board (as Contributor) but not enforced yet.
+
 ## [0.5.0] - 2026-12-15
 
 First public release. The app itself is unchanged since 0.4.2; this release adds the deployment documentation and a screenshot.

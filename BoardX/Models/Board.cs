@@ -15,6 +15,13 @@ public class Board
     // GitLab/HamGit webhook: the secret is stored encrypted (EncryptionService); empty = not connected.
     public string GitLabSecret { get; set; } = string.Empty;
 
+    // Preselected when people are added to the board, so adding a team takes one click.
+    public BoardLevel DefaultLevel { get; set; } = BoardLevel.Contributor;
+
+    // New user accounts are added to the board at DefaultLevel.
+    public bool AutoJoinNewUsers { get; set; }
+
     public ICollection<KanbanTask> Tasks { get; set; } = [];
     public ICollection<Sprint> Sprints { get; set; } = [];
+    public ICollection<BoardMember> Members { get; set; } = [];
 }

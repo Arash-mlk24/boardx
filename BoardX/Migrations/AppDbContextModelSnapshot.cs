@@ -77,6 +77,12 @@ namespace BoardX.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AutoJoinNewUsers")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DefaultLevel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -114,6 +120,8 @@ namespace BoardX.Migrations
                         new
                         {
                             Id = 1,
+                            AutoJoinNewUsers = false,
+                            DefaultLevel = 1,
                             Description = "",
                             GitLabSecret = "",
                             IsArchived = false,
@@ -122,6 +130,24 @@ namespace BoardX.Migrations
                             NextNumber = 1,
                             WipLimits = ""
                         });
+                });
+
+            modelBuilder.Entity("BoardX.Models.BoardMember", b =>
+                {
+                    b.Property<int>("BoardId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("BoardId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("BoardMembers");
                 });
 
             modelBuilder.Entity("BoardX.Models.DocFolder", b =>
@@ -813,6 +839,25 @@ namespace BoardX.Migrations
                     b.Navigation("Attachment");
                 });
 
+            modelBuilder.Entity("BoardX.Models.BoardMember", b =>
+                {
+                    b.HasOne("BoardX.Models.Board", "Board")
+                        .WithMany("Members")
+                        .HasForeignKey("BoardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoardX.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Board");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BoardX.Models.Document", b =>
                 {
                     b.HasOne("BoardX.Models.DocFolder", "Folder")
@@ -1049,6 +1094,8 @@ namespace BoardX.Migrations
 
             modelBuilder.Entity("BoardX.Models.Board", b =>
                 {
+                    b.Navigation("Members");
+
                     b.Navigation("Sprints");
 
                     b.Navigation("Tasks");

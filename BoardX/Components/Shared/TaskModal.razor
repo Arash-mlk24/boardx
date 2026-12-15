@@ -19,7 +19,15 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-400 mb-1">@L["Board"]</label>
-                            <CustomSelect TValue="int" @bind-Value="_boardId" Options="_boardOptions" Disabled="!_canEdit" />
+                            <CustomSelect TValue="int" Value="_boardId" ValueChanged="OnBoardChanged" Options="_boardOptions" Disabled="@(!_canEdit || BoardFollowsParent)" />
+                            @if (BoardFollowsParent)
+                            {
+                                <p class="text-[11px] text-slate-500 mt-1">@L["The board follows the parent."]</p>
+                            }
+                            else if (_hasChildren)
+                            {
+                                <p class="text-[11px] text-slate-500 mt-1">@L["Its children move with it."]</p>
+                            }
                         </div>
                     </div>
 
@@ -616,6 +624,16 @@
         if (!_labelIds.Remove(id)) _labelIds.Add(id);
     }
 
+    private bool BoardFollowsParent => _parentId != 0 && StatusRollup.ParentTypesFor(_type).Count > 0;
+
+    private void OnBoardChanged(int boardId)
+    {
+        if (boardId == _boardId) return;
+        _boardId = boardId;
+        _sprintId = 0;
+        _blockerIds.RemoveAll(id => AllTasks.FirstOrDefault(t => t.Id == id)?.BoardId != boardId);
+    }
+
     private IEnumerable<KanbanTask> BlockerSuggestions
     {
         get
@@ -623,7 +641,7 @@
             var q = _blockerQuery.Trim();
             if (q.Length == 0) return [];
             return AllTasks
-                .Where(t => t.Id != EditingTask?.Id && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId, _role))
+                .Where(t => t.Id != EditingTask?.Id && t.BoardId == _boardId && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId, _role))
                 .Where(t => t.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(t => t.Status == KanbanTaskStatus.Done)
                 .Take(6);
@@ -855,8 +873,8 @@
     private IEnumerable<CustomSelectOption<int>> ParentOptions(IReadOnlyList<WorkItemType> parentTypes) =>
     [
         new() { Value = 0, Label = L["No parent"] },
-        .. AllTasks.Where(t => parentTypes.Contains(t.Type) && t.Id != EditingTask?.Id)
-            .OrderBy(t => t.Board.Name).ThenBy(t => t.Number)
+        .. AllTasks.Where(t => parentTypes.Contains(t.Type) && t.Id != EditingTask?.Id && t.BoardId == _boardId)
+            .OrderBy(t => t.Number)
             .Select(t => new CustomSelectOption<int> { Value = t.Id, Label = $"{t.Key} · {t.Title}", SubLabel = parentTypes.Count > 1 ? L[WorkItemLabels.For(t.Type)] : L[StatusLabels.For(t.Status)] })
     ];
 
