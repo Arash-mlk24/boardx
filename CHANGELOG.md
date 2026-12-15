@@ -5,7 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+First public release. The app itself is unchanged since 0.4.2; this release adds the deployment documentation and a screenshot.
+
 ### Changed
+- README: a screenshot of the board replaces "Screenshot coming soon".
 - README: new "Deploying on a server" section (Docker Compose with Caddy for automatic HTTPS, an Nginx location block with WebSocket support, the `/health` check), backup and restore commands under "Your data", and an "Upgrading" section covering image tags, version pinning, the update steps and rolling back.
 
 ## [0.4.2] - 2026-12-14
