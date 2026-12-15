@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Added
 - Boards now have members with a level: Viewer (read and comment), Contributor (also create, edit, move, delete, plan sprints and log time) or Manager (also manage the board). People only see the boards they belong to, in the board lists, My work, Requirements, Triage, Release notes, the support dashboard, the Support form, sprints, comments, files, time entries and item links (`/i/BX-42`). Admins see every board. Existing users became Contributors on every existing board.
 - A person put on an item (assignee, associate, someone a private item is shared with) must be able to open its board. Notification emails, Telegram messages and daily due reminders skip people who can't.
