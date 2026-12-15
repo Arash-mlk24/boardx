@@ -3,6 +3,7 @@
 @inject KanbanService KanbanService
 @inject EncryptionService Encryption
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>@L["Boards"] - @AppOptions.OrganizationName</PageTitle>
 
@@ -223,6 +224,7 @@
         _labels = await KanbanService.GetLabelsAsync();
     }
 
+    private int _userId;
     private List<Board> _boards = [];
     private Board? _editing;
     private string? _error;
@@ -255,7 +257,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
+        var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+        _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
+        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true);
         _labels = await KanbanService.GetLabelsAsync();
     }
 
@@ -286,6 +290,6 @@
         }
         if (_editing.Id != 0) await KanbanService.SaveWipLimitsAsync(_editing.Id, _wip);
         _editing = null;
-        _boards = await KanbanService.GetBoardsAsync(includeArchived: true);
+        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true);
     }
 }

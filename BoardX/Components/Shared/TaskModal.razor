@@ -114,7 +114,7 @@
             @if (!_canEdit)
             {
                 <div class="px-4 py-2 text-xs font-medium text-amber-300 bg-amber-500/10 border-b border-amber-500/20 shrink-0">
-                    @L["View only: you can read this private task but not change it."]
+                    @L[ViewOnlyReason]
                 </div>
             }
 
@@ -208,7 +208,7 @@
                             <div>
                                 <label class="block text-xs font-medium text-slate-400 mb-1">@L["Share with"]</label>
                                 <div class="flex flex-col gap-1 max-h-44 overflow-y-auto custom-scrollbar bg-slate-900/50 border border-slate-700/50 rounded-lg p-1.5">
-                                    @foreach (var user in Users.Where(u => u.Id != _ownerId))
+                                    @foreach (var user in PeopleHere.Where(u => u.Id != _ownerId))
                                     {
                                         var level = _shares.TryGetValue(user.Id, out var perm) ? (TaskPermission?)perm : null;
                                         <div class="flex items-center justify-between gap-2 px-1.5 py-1">
@@ -361,7 +361,7 @@
 
                 @if (EditingTask is not null && StatusRollup.ChildTypeFor(EditingTask.Type) is { } childType)
                 {
-                    var visible = EditingTask.Children.Where(c => c.CanView(CurrentUserId, _role)).OrderBy(c => c.Number).ToList();
+                    var visible = EditingTask.Children.Where(c => c.CanView(_access)).OrderBy(c => c.Number).ToList();
                     var hidden = EditingTask.Children.Count - visible.Count;
                     var listable = RoleAccess.Can(_role, ItemAction.View, childType);
                     var childDone = EditingTask.Children.Count(c => c.Status == KanbanTaskStatus.Done);
@@ -632,7 +632,25 @@
         _boardId = boardId;
         _sprintId = 0;
         _blockerIds.RemoveAll(id => AllTasks.FirstOrDefault(t => t.Id == id)?.BoardId != boardId);
+
+        // Everyone on the item has to be able to open its board: the people who can't are dropped from the form.
+        if (_boardPeople.TryGetValue(boardId, out var people))
+        {
+            if (!people.Contains(_assigneeId)) _assigneeId = people.Contains(CurrentUserId) ? CurrentUserId : people.FirstOrDefault();
+            _selectedAssociatedUserIds.RemoveWhere(id => !people.Contains(id));
+            _disabledAssociateIds = new HashSet<int> { _assigneeId };
+            foreach (var id in _shares.Keys.Where(id => !people.Contains(id)).ToList()) _shares.Remove(id);
+        }
     }
+
+    private string ViewOnlyReason =>
+        EditingTask is null || !_access.Can(BoardPermission.Edit, EditingTask.BoardId) ? "View only: you have view access on this board."
+        : !RoleAccess.Can(_role, ItemAction.Edit, EditingTask.Type) ? "View only: your role can't change this kind of item."
+        : "View only: you can read this private task but not change it.";
+
+    private IEnumerable<User> PeopleHere => _boardPeople.TryGetValue(_boardId, out var people)
+        ? Users.Where(u => people.Contains(u.Id) || u.Id == _assigneeId || _selectedAssociatedUserIds.Contains(u.Id) || _shares.ContainsKey(u.Id))
+        : Users;
 
     private IEnumerable<KanbanTask> BlockerSuggestions
     {
@@ -641,7 +659,7 @@
             var q = _blockerQuery.Trim();
             if (q.Length == 0) return [];
             return AllTasks
-                .Where(t => t.Id != EditingTask?.Id && t.BoardId == _boardId && !_blockerIds.Contains(t.Id) && t.CanView(CurrentUserId, _role))
+                .Where(t => t.Id != EditingTask?.Id && t.BoardId == _boardId && !_blockerIds.Contains(t.Id) && t.CanView(_access))
                 .Where(t => t.Key.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(t => t.Status == KanbanTaskStatus.Done)
                 .Take(6);
@@ -719,7 +737,7 @@
             if (at < 0 || (at > 0 && !char.IsWhiteSpace(_newComment[at - 1]))) return [];
             var typed = _newComment[(at + 1)..];
             if (typed.Any(char.IsWhiteSpace)) return [];
-            return Users.Where(u => u.Id != CurrentUserId
+            return PeopleHere.Where(u => u.Id != CurrentUserId
                                     && (u.Username.StartsWith(typed, StringComparison.OrdinalIgnoreCase) || u.Name.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
                 .Take(6).ToList();
         }
@@ -861,7 +879,9 @@
         .Where(t => t == EditingTask?.Type || RoleAccess.Can(_role, EditingTask is null ? ItemAction.Create : ItemAction.Edit, t))
         .Select(t => new CustomSelectOption<WorkItemType> { Value = t, Label = L[WorkItemLabels.For(t)] });
 
+    // Moving an item needs Contributor on the target board; the item's own board always stays listed.
     private IEnumerable<CustomSelectOption<int>> _boardOptions => Boards
+        .Where(b => b.Id == _boardId || b.Id == EditingTask?.BoardId || _access.Can(BoardPermission.Create, b.Id))
         .Select(b => new CustomSelectOption<int> { Value = b.Id, Label = b.Name, SubLabel = b.KeyPrefix });
 
     private IEnumerable<CustomSelectOption<int>> _disciplineOptions =>
@@ -913,6 +933,8 @@
     private KanbanTaskPriority _priority;
     private HashSet<int> _selectedDocumentIds = [];
     private HashSet<int> _selectedAssociatedUserIds = [];
+    private AccessContext _access = new(0, UserRole.Member, new Dictionary<int, BoardLevel>());
+    private Dictionary<int, HashSet<int>> _boardPeople = [];
     private HashSet<int> _disabledAssociateIds = [];
     private string? _error;
     private KanbanTask? _lastLoadedTask;
@@ -933,8 +955,8 @@
     private IEnumerable<CustomSelectOption<KanbanTaskPriority>> _priorityOptions => Enum.GetValues<KanbanTaskPriority>()
         .Select(p => new CustomSelectOption<KanbanTaskPriority> { Value = p, Label = L[p.ToString()] });
 
-    private IEnumerable<CustomSelectOption<int>> _assigneeOptions => Users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name });
-    private IEnumerable<CustomSelectOption<int>> _associateOptions => Users.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name, SubLabel = u.Email ?? "" });
+    private IEnumerable<CustomSelectOption<int>> _assigneeOptions => PeopleHere.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name });
+    private IEnumerable<CustomSelectOption<int>> _associateOptions => PeopleHere.Select(u => new CustomSelectOption<int> { Value = u.Id, Label = u.Name, SubLabel = u.Email ?? "" });
     private IEnumerable<CustomSelectOption<int>> _documentOptions => AllDocuments.Select(d => new CustomSelectOption<int> { Value = d.Id, Label = d.Title, SubLabel = d.Folder.Name });
 
     protected override async Task OnInitializedAsync()
@@ -948,6 +970,8 @@
     {
         if (IsOpen && (!_lastLoadedIsOpen || !ReferenceEquals(_lastLoadedTask, EditingTask) || !ReferenceEquals(_lastLoadedParent, NewItemParent)))
         {
+            _access = await KanbanService.GetAccessAsync(CurrentUserId);
+            _boardPeople = await KanbanService.GetBoardPeopleAsync(CurrentUserId);
             _type = EditingTask?.Type
                     ?? (NewItemParent is { } p ? StatusRollup.ChildTypeFor(p.Type) : null)
                     ?? (RoleAccess.Can(_role, ItemAction.Create, WorkItemType.Technical) ? WorkItemType.Technical : RoleAccess.TypesFor(_role, ItemAction.Create).FirstOrDefault());
@@ -980,7 +1004,7 @@
                 : OpenSprints.FirstOrDefault(x => x.Id == DefaultSprintId && x.BoardId == _boardId)?.Id ?? 0;
             _title = EditingTask?.Title ?? string.Empty;
             _description = EditingTask?.Description ?? WorkItemTemplates.For(_type);
-            _assigneeId = EditingTask?.UserId ?? Users.FirstOrDefault()?.Id ?? 0;
+            _assigneeId = EditingTask?.UserId ?? (PeopleHere.Any(u => u.Id == CurrentUserId) ? CurrentUserId : PeopleHere.FirstOrDefault()?.Id ?? 0);
             _estimatedDeliveryDate = EditingTask?.EstimatedDeliveryDate;
             _status = EditingTask?.Status ?? BoardLists.StartFor(_type);
             _priority = EditingTask?.Priority ?? KanbanTaskPriority.Medium;
@@ -988,7 +1012,7 @@
             
             if (EditingTask is null)
             {
-                _selectedAssociatedUserIds = DefaultAssociatedUserIds.Where(id => id != _assigneeId).ToHashSet();
+                _selectedAssociatedUserIds = DefaultAssociatedUserIds.Where(id => id != _assigneeId && PeopleHere.Any(u => u.Id == id)).ToHashSet();
             }
             else
             {
@@ -996,7 +1020,7 @@
             }
             
             _disabledAssociateIds = new HashSet<int> { _assigneeId };
-            _canEdit = EditingTask?.CanEdit(CurrentUserId, _role) ?? true;
+            _canEdit = EditingTask?.CanEdit(_access) ?? _access.Can(BoardPermission.Create, _boardId);
             _canManage = EditingTask?.CanManage(CurrentUserId) ?? true;
             _isPrivate = EditingTask?.IsPrivate ?? false;
             _ownerId = EditingTask?.OwnerId ?? CurrentUserId;

@@ -17,6 +17,10 @@ public static class DueReminders
             .OrderBy(r => r.Assignee.Name)
             .ToList();
 
+    // Only people who can still open an item's board are reminded about it (admins can open every board).
+    public static List<KanbanTask> ForPeopleWithAccess(IEnumerable<KanbanTask> items, IReadOnlySet<(int BoardId, int UserId)> members, IReadOnlySet<int> admins) =>
+        items.Where(t => admins.Contains(t.UserId) || members.Contains((t.BoardId, t.UserId))).ToList();
+
     public static bool IsDue(DateTime now, DateTime? lastSentOn) =>
         now.Hour >= SendHour && (lastSentOn is null || lastSentOn.Value.Date < now.Date);
 

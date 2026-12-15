@@ -9,7 +9,7 @@ namespace BoardX.Services;
 
 public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.Configuration.BoardXOptions boardX, ILogger<EmailNotifierStrategy> logger) : INotifierStrategy
 {
-    public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername)
+    public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername, IReadOnlySet<int> recipientIds)
     {
         var server = settings.EmailServer;
         var portStr = settings.EmailPort;
@@ -25,7 +25,7 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
 
         if (isAssigneeTheChanger)
         {
-            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted))
+            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted && recipientIds.Contains(a.Id)))
             {
                 if (!string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
                 {
@@ -35,12 +35,12 @@ public class EmailNotifierStrategy(EncryptionService encryptionService, BoardX.C
         }
         else
         {
-            if (assignee != null && !string.IsNullOrWhiteSpace(assignee.Email) && !receiverEmails.Contains(assignee.Email))
+            if (assignee != null && recipientIds.Contains(assignee.Id) && !string.IsNullOrWhiteSpace(assignee.Email) && !receiverEmails.Contains(assignee.Email))
             {
                 receiverEmails.Add(assignee.Email);
             }
             
-            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted))
+            foreach (var associate in task.AssociatedUsers.Where(a => !a.IsDeleted && recipientIds.Contains(a.Id)))
             {
                 if (associate.Username != currentUsername && !string.IsNullOrWhiteSpace(associate.Email) && !receiverEmails.Contains(associate.Email))
                 {

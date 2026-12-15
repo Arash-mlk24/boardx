@@ -16,6 +16,10 @@ public class NotifierService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var settings = await db.SystemSettings.FirstOrDefaultAsync() ?? new SystemSetting();
 
+        // People who lost access to the board (or never had it) hear nothing about its items.
+        var people = task.AssociatedUsers.Select(u => u.Id).Concat(assignee is null ? [] : [assignee.Id]);
+        var recipients = await AccessLoader.UsersWithAccessAsync(db, task.BoardId, people);
+
         var notificationMethods = settings.ActiveNotificationMethods ?? "";
         var strategiesToExecute = new List<INotifierStrategy>();
 
@@ -35,7 +39,7 @@ public class NotifierService(
         {
             try
             {
-                await strategy.NotifyTaskStatusChangeAsync(task, assigneeName, assignee, settings, currentUsername);
+                await strategy.NotifyTaskStatusChangeAsync(task, assigneeName, assignee, settings, currentUsername, recipients);
             }
             catch (Exception ex)
             {

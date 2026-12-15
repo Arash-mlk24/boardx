@@ -687,4 +687,11 @@
   <data name="The board follows the parent." xml:space="preserve"><value>بورد از والد پیروی می‌کند.</value></data>
   <data name="Its children move with it." xml:space="preserve"><value>زیرمجموعه‌هایش هم با آن منتقل می‌شوند.</value></data>
   <data name="A child stays on its parent's board. Change the board on the top item." xml:space="preserve"><value>زیرمجموعه روی بورد والد خود می‌ماند. بورد را روی آیتم بالایی تغییر دهید.</value></data>
+  <data name="You can't manage sprints on this board." xml:space="preserve"><value>شما نمی‌توانید اسپرینت‌های این بورد را مدیریت کنید.</value></data>
+  <data name="You can only view this board." xml:space="preserve"><value>شما فقط می‌توانید این بورد را ببینید.</value></data>
+  <data name="Everyone on an item needs access to its board." xml:space="preserve"><value>همه‌ی افراد یک آیتم باید به بورد آن دسترسی داشته باشند.</value></data>
+  <data name="They don't have access to this board." xml:space="preserve"><value>آن‌ها به این بورد دسترسی ندارند.</value></data>
+  <data name="You are not on a board where you can file reports. Ask an admin to add you to one." xml:space="preserve"><value>شما عضو بوردی نیستید که بتوانید در آن گزارش ثبت کنید. از ادمین بخواهید شما را به یکی اضافه کند.</value></data>
+  <data name="View only: you have view access on this board." xml:space="preserve"><value>فقط مشاهده: در این بورد فقط دسترسی مشاهده دارید.</value></data>
+  <data name="View only: your role can't change this kind of item." xml:space="preserve"><value>فقط مشاهده: نقش شما اجازه‌ی تغییر این نوع آیتم را نمی‌دهد.</value></data>
 </root>

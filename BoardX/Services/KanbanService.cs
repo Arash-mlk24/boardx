@@ -7,28 +7,33 @@ namespace BoardX.Services;
 
 public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierService notifierService)
 {
-    private const string NoSprintRights = "Your role can't manage sprints.";
+    private const string NoSprintRights = "You can't manage sprints on this board.";
+    private const string ViewOnlyBoard = "You can only view this board.";
+    private const string PeopleNeedBoard = "Everyone on an item needs access to its board.";
 
-    private async Task<bool> CanManageSprintsAsync(int actorId)
+    private static bool CanPlanSprints(AccessContext access, int boardId) =>
+        RoleAccess.Can(access.Role, Permission.ManageSprints) && access.Can(BoardPermission.PlanSprints, boardId);
+
+    // The page asks once and keeps the answer for its checks; the service always rereads it from the database.
+    public async Task<AccessContext> GetAccessAsync(int userId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return RoleAccess.Can(await RoleOfAsync(db, actorId), Permission.ManageSprints);
+        return await AccessLoader.LoadAsync(db, userId);
     }
 
-    // Roles are read from the database each time, never trusted from the caller.
-    private static Task<UserRole> RoleOfAsync(AppDbContext db, int userId) =>
-        db.Users.Where(u => u.Id == userId).Select(u => u.Role).FirstOrDefaultAsync();
-
-    public async Task<UserRole> GetRoleAsync(int userId)
+    private static async Task<string?> ValidatePeopleAsync(AppDbContext db, int boardId, IEnumerable<int> userIds)
     {
-        await using var db = await factory.CreateDbContextAsync();
-        return await RoleOfAsync(db, userId);
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0) return null;
+        var allowed = await AccessLoader.UsersWithAccessAsync(db, boardId, ids);
+        return ids.All(allowed.Contains) ? null : PeopleNeedBoard;
     }
 
     public async Task<List<KanbanTask>> GetTasksAsync(int viewerId, int? boardId = null)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var viewableTypes = RoleAccess.TypesFor(await RoleOfAsync(db, viewerId), ItemAction.View);
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        var viewableTypes = RoleAccess.TypesFor(access.Role, ItemAction.View);
         var query = db.KanbanTasks
             .Include(t => t.User)
             .Include(t => t.AssociatedUsers)
@@ -43,6 +48,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.Children).ThenInclude(c => c.Shares)
             .Include(t => t.Children).ThenInclude(c => c.Board)
             .AsSplitQuery()
+            .OnVisibleBoards(access)
             .Where(t => viewableTypes.Contains(t.Type))
             .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId));
 
@@ -55,7 +61,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanView(viewerId, await RoleOfAsync(db, viewerId))) return [];
+        if (task is null || !task.CanView(await AccessLoader.LoadAsync(db, viewerId))) return [];
 
         return await db.TaskActivities
             .Include(a => a.User)
@@ -74,14 +80,14 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Where(t => orderedTaskIds.Contains(t.Id))
             .ToListAsync();
 
-        var role = await RoleOfAsync(db, actorId);
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var changedParents = new HashSet<int>();
         var notify = new List<KanbanTask>();
 
         for (int i = 0; i < orderedTaskIds.Count; i++)
         {
             var t = tasksToUpdate.FirstOrDefault(x => x.Id == orderedTaskIds[i]);
-            if (t is null || !t.CanEdit(actorId, role)) continue;
+            if (t is null || !t.CanEdit(access)) continue;
 
             if (!BoardLists.Supports(status, t.Type)) continue;
 
@@ -114,13 +120,13 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (ids.Count == 0) return new BulkResult(0, 0, [], null);
 
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, actorId);
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var tasks = await db.KanbanTasks
             .Include(t => t.Board).Include(t => t.User).Include(t => t.Shares).Include(t => t.Children)
             .Include(t => t.Labels).Include(t => t.AssociatedUsers)
             .Where(t => ids.Contains(t.Id))
             .ToListAsync();
-        tasks = tasks.Where(t => t.CanView(actorId, role)).OrderBy(t => t.Id).ToList();
+        tasks = tasks.Where(t => t.CanView(access)).OrderBy(t => t.Id).ToList();
 
         User? assignee = null;
         Sprint? sprint = null;
@@ -150,12 +156,25 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         var changedParents = new HashSet<int>();
         var finished = new List<KanbanTask>();
         var sprintName = sprint?.Name;
+        var assigneeBoards = new HashSet<int>();
+        if (assignee is not null)
+        {
+            foreach (var boardId in tasks.Select(t => t.BoardId).Distinct())
+            {
+                if ((await AccessLoader.UsersWithAccessAsync(db, boardId, [assignee.Id])).Count > 0) assigneeBoards.Add(boardId);
+            }
+        }
 
         foreach (var t in tasks)
         {
-            if (!t.CanEdit(actorId, role))
+            if (!t.CanEdit(access))
             {
                 skipped.Add(new(t.Key, "You cannot edit this task."));
+                continue;
+            }
+            if (kind == BulkKind.Assignee && !t.IsPrivate && !assigneeBoards.Contains(t.BoardId))
+            {
+                skipped.Add(new(t.Key, "They don't have access to this board."));
                 continue;
             }
             if (BulkRules.SkipReason(kind, value, t.Type, t.IsPrivate, t.Children.Count > 0, t.BoardId, sprint?.BoardId) is { } reason)
@@ -219,13 +238,16 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
 
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == task.BoardId && !b.IsArchived);
-        if (board is null) return TaskSaveResult.Fail("Board not found.");
+        if (board is null || !access.CanSee(board.Id)) return TaskSaveResult.Fail("Board not found.");
+        if (!access.Can(BoardPermission.Create, board.Id)) return TaskSaveResult.Fail(ViewOnlyBoard);
+        if (!RoleAccess.Can(access.Role, ItemAction.Create, task.Type)) return TaskSaveResult.Fail("Your role can't create this kind of item.");
 
-        var role = await RoleOfAsync(db, actorId);
-        if (!RoleAccess.Can(role, ItemAction.Create, task.Type)) return TaskSaveResult.Fail("Your role can't create this kind of item.");
+        var people = task.IsPrivate ? shares.Select(x => x.UserId) : associatedUserIds.Append(task.UserId);
+        if (await ValidatePeopleAsync(db, board.Id, people) is { } peopleError) return TaskSaveResult.Fail(peopleError);
 
-        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, null, actorId, role);
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, null, actorId, access);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
         task.Status = BoardLists.Nearest(task.Status, task.Type);
@@ -282,9 +304,9 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.BlockedBy).ThenInclude(b => b.Board)
             .FirstAsync(t => t.Id == task.Id);
 
-        var role = await RoleOfAsync(db, actorId);
-        if (!existing.CanEdit(actorId, role)) return TaskSaveResult.Fail("You cannot edit this task.");
-        if (task.Type != existing.Type && !RoleAccess.Can(role, ItemAction.Edit, task.Type)) return TaskSaveResult.Fail("Your role can't make this kind of item.");
+        var access = await AccessLoader.LoadAsync(db, actorId);
+        if (!existing.CanEdit(access)) return TaskSaveResult.Fail("You cannot edit this task.");
+        if (task.Type != existing.Type && !RoleAccess.Can(access.Role, ItemAction.Edit, task.Type)) return TaskSaveResult.Fail("Your role can't make this kind of item.");
 
         var blockerIds = task.BlockedBy.Select(b => b.Id).Distinct().ToList();
         if (blockerIds.Contains(existing.Id)) return TaskSaveResult.Fail("An item cannot block itself.");
@@ -295,13 +317,22 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             return TaskSaveResult.Fail("Remove this item's children before changing its type.");
         }
 
-        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, existing.Id, actorId, role);
+        var parentError = await ValidateParentAsync(db, task.Type, task.ParentId, task.BoardId, existing.Id, actorId, access);
         if (parentError is not null) return TaskSaveResult.Fail(parentError);
         NormalizeTypeFields(task);
         task.Status = BoardLists.Nearest(task.Status, task.Type);
 
         var board = await db.Boards.FirstOrDefaultAsync(b => b.Id == task.BoardId && !b.IsArchived);
-        if (board is null) return TaskSaveResult.Fail("Board not found.");
+        if (board is null || !access.CanSee(board.Id)) return TaskSaveResult.Fail("Board not found.");
+
+        List<KanbanTask>? movingTree = null;
+        if (existing.BoardId != board.Id)
+        {
+            if (!access.Can(BoardPermission.Create, board.Id)) return TaskSaveResult.Fail(ViewOnlyBoard);
+            movingTree = await LoadTreeAsync(db, existing);
+            var treePeople = movingTree.SelectMany(t => t.AssociatedUsers.Select(u => u.Id).Append(t.UserId).Concat(t.Shares.Select(x => x.UserId)));
+            if (await ValidatePeopleAsync(db, board.Id, treePeople) is { } moveError) return TaskSaveResult.Fail(moveError);
+        }
 
         bool statusChanged = existing.Status != task.Status;
         bool isReviewOrDone = task.Status is KanbanTaskStatus.Review or KanbanTaskStatus.Done;
@@ -331,7 +362,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             existing.Estimate = task.Estimate;
         }
 
-        if (existing.BoardId != board.Id) await MoveTreeAsync(db, existing, board, actorId);
+        if (movingTree is not null) await MoveTreeAsync(db, movingTree, board, actorId);
 
         existing.Title = task.Title;
         existing.Description = task.Description;
@@ -366,6 +397,11 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (canManage)
         {
             existing.IsPrivate = task.IsPrivate;
+            var newPeople = task.IsPrivate
+                ? shares.Select(x => x.UserId).Except(existing.Shares.Select(x => x.UserId))
+                : associatedUserIds.Except(existing.AssociatedUsers.Select(u => u.Id)).Concat(task.UserId == existing.UserId ? [] : [task.UserId]);
+            if (await ValidatePeopleAsync(db, board.Id, newPeople) is { } newPeopleError) return TaskSaveResult.Fail(newPeopleError);
+
             if (task.IsPrivate)
             {
                 existing.OwnerId ??= actorId;
@@ -410,7 +446,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.Shares)
             .Include(t => t.Children)
             .FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanDelete(actorId, await RoleOfAsync(db, actorId))) return false;
+        if (task is null || !task.CanDelete(await AccessLoader.LoadAsync(db, actorId))) return false;
 
         foreach (var child in task.Children)
         {
@@ -475,13 +511,13 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (!ReportFollowUp.ShouldNotifyFiler(filerId, actorId, movedByPerson, report.UserId, associated)) return;
 
         var filer = await db.Users.FirstOrDefaultAsync(u => u.Id == filerId && u.DeletedAt == null);
-        if (filer is null) return;
+        if (filer is null || (await AccessLoader.UsersWithAccessAsync(db, report.BoardId, [filer.Id])).Count == 0) return;
 
         var board = await db.Boards.Where(b => b.Id == report.BoardId).Select(b => b.KeyPrefix).FirstOrDefaultAsync();
         await notifierService.NotifyReportFilerAsync(report, $"{board}-{report.Number}", filer);
     }
 
-    private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int boardId, int? selfId, int actorId, UserRole role)
+    private static async Task<string?> ValidateParentAsync(AppDbContext db, WorkItemType type, int? parentId, int boardId, int? selfId, int actorId, AccessContext access)
     {
         if (parentId is not { } id) return null;
         if (id == selfId) return "An item cannot be its own parent.";
@@ -490,7 +526,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (expected.Count == 0) return "Business requirements and support reports cannot have a parent.";
 
         var parent = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == id);
-        if (parent is null || !parent.CanView(actorId, role)) return "Parent not found.";
+        if (parent is null || !parent.CanView(access)) return "Parent not found.";
         if (!expected.Contains(parent.Type)) return "The parent must be one level up (Business or Support → Product → Technical).";
         return HierarchyRules.ParentBoardError(boardId, parent.BoardId);
     }
@@ -517,24 +553,29 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         var found = await db.KanbanTasks.Include(t => t.Shares).Include(t => t.Board)
             .Where(t => ids.Contains(t.Id) && t.Id != selfId && t.BoardId == boardId).ToListAsync();
-        var role = await RoleOfAsync(db, actorId);
-        return found.Where(t => t.CanView(actorId, role)).ToList();
+        var access = await AccessLoader.LoadAsync(db, actorId);
+        return found.Where(t => t.CanView(access)).ToList();
     }
 
     // Moving an item moves everything under it: a tree stays on one board. Every moved item gets a new key, loses its
     // sprint (sprints belong to a board), and blocking links that would now cross boards are removed and logged.
-    private static async Task MoveTreeAsync(AppDbContext db, KanbanTask root, Board board, int actorId)
+    private static async Task<List<KanbanTask>> LoadTreeAsync(AppDbContext db, KanbanTask root)
     {
         var tree = new List<KanbanTask> { root };
         var frontier = new List<int> { root.Id };
         while (frontier.Count > 0)
         {
             var parentIds = frontier;
-            var children = await db.KanbanTasks.Where(t => t.ParentId != null && parentIds.Contains(t.ParentId.Value)).ToListAsync();
+            var children = await db.KanbanTasks.Include(t => t.AssociatedUsers).Include(t => t.Shares)
+                .Where(t => t.ParentId != null && parentIds.Contains(t.ParentId.Value)).ToListAsync();
             tree.AddRange(children);
             frontier = children.Select(c => c.Id).ToList();
         }
+        return tree;
+    }
 
+    private static async Task MoveTreeAsync(AppDbContext db, List<KanbanTask> tree, Board board, int actorId)
+    {
         var prefixes = await db.Boards.ToDictionaryAsync(b => b.Id, b => b.KeyPrefix);
         foreach (var item in tree)
         {
@@ -628,7 +669,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanView(viewerId, await RoleOfAsync(db, viewerId))) return [];
+        if (task is null || !task.CanView(await AccessLoader.LoadAsync(db, viewerId))) return [];
 
         return await db.TaskComments
             .Include(c => c.User)
@@ -641,12 +682,13 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     public async Task<List<TriageItem>> GetTriageQueueAsync(int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
-        if (!RoleAccess.Can(role, Permission.TriageSupport) || !RoleAccess.Can(role, ItemAction.View, WorkItemType.Support)) return [];
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        if (!RoleAccess.Can(access.Role, Permission.TriageSupport) || !RoleAccess.Can(access.Role, ItemAction.View, WorkItemType.Support)) return [];
 
         var reports = await db.KanbanTasks
             .Include(t => t.Board)
             .Include(t => t.Shares)
+            .OnVisibleBoards(access)
             .Where(t => t.Type == WorkItemType.Support && !t.Children.Any() && !t.Board.IsArchived)
             .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId))
             .ToListAsync();
@@ -672,14 +714,15 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     public async Task<SupportDashboard> GetSupportDashboardAsync(int viewerId, int weeks)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
+        var access = await AccessLoader.LoadAsync(db, viewerId);
         weeks = SupportMetrics.ClampWeeks(weeks);
-        if (!RoleAccess.Can(role, Permission.ViewSupportDashboard) || !RoleAccess.Can(role, ItemAction.View, WorkItemType.Support))
+        if (!RoleAccess.Can(access.Role, Permission.ViewSupportDashboard) || !RoleAccess.Can(access.Role, ItemAction.View, WorkItemType.Support))
             return new SupportDashboard(SupportMetrics.Build([], DateTime.UtcNow, weeks), []);
 
         var reports = await db.KanbanTasks
             .Include(t => t.Board)
             .Include(t => t.Shares)
+            .OnVisibleBoards(access)
             .Where(t => t.Type == WorkItemType.Support && !t.Board.IsArchived)
             .Where(t => !t.IsPrivate || t.OwnerId == viewerId || t.Shares.Any(s => s.UserId == viewerId))
             .ToListAsync();
@@ -710,15 +753,16 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     public async Task<List<ReleaseEntry>> GetFinishedItemsAsync(int viewerId, int? boardId, DateTime from, DateTime to)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
-        if (!RoleAccess.Can(role, Permission.ViewReleaseNotes)) return [];
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        if (!RoleAccess.Can(access.Role, Permission.ViewReleaseNotes)) return [];
 
-        var types = new[] { WorkItemType.Product, WorkItemType.Technical }.Where(t => RoleAccess.Can(role, ItemAction.View, t)).ToList();
+        var types = new[] { WorkItemType.Product, WorkItemType.Technical }.Where(t => RoleAccess.Can(access.Role, ItemAction.View, t)).ToList();
         var startUtc = DateTime.SpecifyKind(from.Date, DateTimeKind.Local).ToUniversalTime();
         var endUtc = DateTime.SpecifyKind(to.Date.AddDays(1), DateTimeKind.Local).ToUniversalTime();
 
         var items = await db.KanbanTasks
             .Include(t => t.Board)
+            .OnVisibleBoards(access)
             .Where(t => t.Status == KanbanTaskStatus.Done && !t.IsPrivate && !t.Board.IsArchived && types.Contains(t.Type))
             .Where(t => boardId == null || t.BoardId == boardId)
             .ToListAsync();
@@ -746,10 +790,10 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (title.Length == 0) return TaskSaveResult.Fail("Enter a title.");
 
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, actorId);
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var report = await db.KanbanTasks.Include(t => t.Board).Include(t => t.Shares).Include(t => t.Children)
             .FirstOrDefaultAsync(t => t.Id == reportId);
-        if (!RoleAccess.Can(role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanView(actorId, role))
+        if (!RoleAccess.Can(access.Role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanView(access))
             return TaskSaveResult.Fail("Task not found.");
 
         var product = new KanbanTask
@@ -773,11 +817,11 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (reason.Length == 0) return TaskSaveResult.Fail("Say why you are closing it.");
 
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, actorId);
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var report = await db.KanbanTasks.Include(t => t.Board).Include(t => t.Shares).Include(t => t.Children)
             .Include(t => t.User).Include(t => t.AssociatedUsers)
             .FirstOrDefaultAsync(t => t.Id == reportId);
-        if (!RoleAccess.Can(role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanEdit(actorId, role))
+        if (!RoleAccess.Can(access.Role, Permission.TriageSupport) || report is null || report.Type != WorkItemType.Support || !report.CanEdit(access))
             return TaskSaveResult.Fail("Task not found.");
         if (!TriageRules.NeedsTriage(report.Type, report.Status, report.Children.Count))
             return TaskSaveResult.Fail("Only a report nobody has started on can be closed here.");
@@ -802,7 +846,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
 
         await using var db = await factory.CreateDbContextAsync();
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanView(actorId, await RoleOfAsync(db, actorId))) return TaskSaveResult.Fail("Task not found.");
+        if (task is null || !task.CanView(await AccessLoader.LoadAsync(db, actorId))) return TaskSaveResult.Fail("Task not found.");
 
         var comment = new TaskComment { TaskId = taskId, UserId = actorId, Body = body };
         db.TaskComments.Add(comment);
@@ -845,6 +889,8 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         var me = await db.Users.FirstAsync(u => u.Id == userId);
+        var access = await AccessLoader.LoadAsync(db, userId);
+        var memberBoards = access.MemberBoardIds.ToList();
         var viewableTypes = RoleAccess.TypesFor(me.Role, ItemAction.View);
         since ??= me.LastSeenMyWorkAt ?? DateTime.UtcNow.AddDays(-7);
 
@@ -852,6 +898,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(t => t.Board)
             .Include(t => t.Children).ThenInclude(c => c.Shares)
             .AsSplitQuery()
+            .OnVisibleBoards(access)
             .Where(t => viewableTypes.Contains(t.Type))
             .Where(t => !t.IsPrivate || t.OwnerId == userId || t.Shares.Any(s => s.UserId == userId));
 
@@ -869,6 +916,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .Include(c => c.Task!).ThenInclude(t => t.Board)
             .Where(c => c.UserId != userId && c.Body.Contains(mention) && c.CreatedAt >= DateTime.UtcNow.AddDays(-30))
             .Where(c => viewableTypes.Contains(c.Task!.Type))
+            .Where(c => access.IsAdmin || memberBoards.Contains(c.Task!.BoardId))
             .Where(c => !c.Task!.IsPrivate || c.Task.OwnerId == userId || c.Task.Shares.Any(s => s.UserId == userId))
             .OrderByDescending(c => c.CreatedAt)
             .Take(50)
@@ -889,6 +937,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             ? await db.Sprints
                 .Include(x => x.Board)
                 .Include(x => x.Tasks)
+                .OnVisibleBoards(access)
                 .Where(x => x.State == SprintState.Active && !x.Board.IsArchived)
                 .OrderBy(x => x.Board.Name)
                 .ToListAsync()
@@ -929,9 +978,10 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     private static async Task<string?> SprintNameAsync(AppDbContext db, int? sprintId) =>
         sprintId is null ? null : await db.Sprints.Where(x => x.Id == sprintId).Select(x => x.Name).FirstOrDefaultAsync();
 
-    public async Task<List<Sprint>> GetSprintsAsync(int boardId)
+    public async Task<List<Sprint>> GetSprintsAsync(int boardId, int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
+        if (!(await AccessLoader.LoadAsync(db, viewerId)).CanSee(boardId)) return [];
         return await db.Sprints
             .Include(x => x.Tasks)
             .Where(x => x.BoardId == boardId)
@@ -941,15 +991,17 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             .ToListAsync();
     }
 
-    public async Task<List<Sprint>> GetOpenSprintsAsync()
+    public async Task<List<Sprint>> GetOpenSprintsAsync(int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Sprints.Where(x => x.State != SprintState.Closed).OrderBy(x => x.StartDate).ToListAsync();
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        return await db.Sprints.OnVisibleBoards(access).Where(x => x.State != SprintState.Closed).OrderBy(x => x.StartDate).ToListAsync();
     }
 
-    public async Task<Sprint?> GetActiveSprintAsync(int boardId)
+    public async Task<Sprint?> GetActiveSprintAsync(int boardId, int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
+        if (!(await AccessLoader.LoadAsync(db, viewerId)).CanSee(boardId)) return null;
         return await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.BoardId == boardId && x.State == SprintState.Active);
     }
 
@@ -967,14 +1019,15 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         sprint.Name = sprint.Name.Trim();
         sprint.Goal = sprint.Goal.Trim();
-        if (!await CanManageSprintsAsync(actorId)) return TaskSaveResult.Fail(NoSprintRights);
         if (sprint.Name.Length == 0) return TaskSaveResult.Fail("Give the sprint a name.");
         if (SprintRules.ValidateDates(sprint.StartDate, sprint.EndDate) is { } dateError) return TaskSaveResult.Fail(dateError);
 
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, actorId);
         if (sprint.Id == 0)
         {
-            if (!await db.Boards.AnyAsync(b => b.Id == sprint.BoardId && !b.IsArchived)) return TaskSaveResult.Fail("Board not found.");
+            if (!access.CanSee(sprint.BoardId) || !await db.Boards.AnyAsync(b => b.Id == sprint.BoardId && !b.IsArchived)) return TaskSaveResult.Fail("Board not found.");
+            if (!CanPlanSprints(access, sprint.BoardId)) return TaskSaveResult.Fail(NoSprintRights);
             var created = new Sprint
             {
                 BoardId = sprint.BoardId, Name = sprint.Name, Goal = sprint.Goal,
@@ -986,7 +1039,8 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         }
 
         var existing = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprint.Id);
-        if (existing is null) return TaskSaveResult.Fail("Sprint not found.");
+        if (existing is null || !access.CanSee(existing.BoardId)) return TaskSaveResult.Fail("Sprint not found.");
+        if (!CanPlanSprints(access, existing.BoardId)) return TaskSaveResult.Fail(NoSprintRights);
         if (existing.State == SprintState.Closed) return TaskSaveResult.Fail("This sprint is closed.");
         existing.Name = sprint.Name;
         existing.Goal = sprint.Goal;
@@ -1001,7 +1055,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     {
         await using var db = await factory.CreateDbContextAsync();
         var task = await db.KanbanTasks.Include(t => t.Shares).Include(t => t.Children).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanEdit(actorId, await RoleOfAsync(db, actorId))) return TaskSaveResult.Fail("You cannot edit this task.");
+        if (task is null || !task.CanEdit(await AccessLoader.LoadAsync(db, actorId))) return TaskSaveResult.Fail("You cannot edit this task.");
         if (task.SprintId == sprintId) return TaskSaveResult.Ok(task.Id);
 
         var probe = new KanbanTask { Type = task.Type, BoardId = task.BoardId, SprintId = sprintId, Estimate = task.Estimate };
@@ -1018,7 +1072,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         if (estimate is not null && !SprintRules.IsValidEstimate(estimate)) return TaskSaveResult.Fail("Estimates use 1, 2, 3, 5 or 8 points.");
         await using var db = await factory.CreateDbContextAsync();
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanEdit(actorId, await RoleOfAsync(db, actorId))) return TaskSaveResult.Fail("You cannot edit this task.");
+        if (task is null || !task.CanEdit(await AccessLoader.LoadAsync(db, actorId))) return TaskSaveResult.Fail("You cannot edit this task.");
         if (task.Estimate == estimate) return TaskSaveResult.Ok(task.Id);
 
         Log(db, task.Id, actorId, ActivityKinds.Estimate, task.Estimate?.ToString(), estimate?.ToString());
@@ -1029,10 +1083,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
 
     public async Task<TaskSaveResult> StartSprintAsync(int sprintId, int actorId)
     {
-        if (!await CanManageSprintsAsync(actorId)) return TaskSaveResult.Fail(NoSprintRights);
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var sprint = await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
-        if (sprint is null || sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can start.");
+        if (sprint is null || !access.CanSee(sprint.BoardId)) return TaskSaveResult.Fail("Sprint not found.");
+        if (!CanPlanSprints(access, sprint.BoardId)) return TaskSaveResult.Fail(NoSprintRights);
+        if (sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can start.");
         if (await db.Sprints.AnyAsync(x => x.BoardId == sprint.BoardId && x.State == SprintState.Active))
         {
             return TaskSaveResult.Fail("Close the active sprint before starting another.");
@@ -1046,10 +1102,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     // Unfinished items go to the chosen planned sprint, or back to the backlog when none is chosen.
     public async Task<TaskSaveResult> CloseSprintAsync(int sprintId, int? moveToSprintId, int actorId)
     {
-        if (!await CanManageSprintsAsync(actorId)) return TaskSaveResult.Fail(NoSprintRights);
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var sprint = await db.Sprints.Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
-        if (sprint is null || sprint.State != SprintState.Active) return TaskSaveResult.Fail("Only the active sprint can be closed.");
+        if (sprint is null || !access.CanSee(sprint.BoardId)) return TaskSaveResult.Fail("Sprint not found.");
+        if (!CanPlanSprints(access, sprint.BoardId)) return TaskSaveResult.Fail(NoSprintRights);
+        if (sprint.State != SprintState.Active) return TaskSaveResult.Fail("Only the active sprint can be closed.");
 
         Sprint? target = null;
         if (moveToSprintId is { } targetId)
@@ -1081,10 +1139,10 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
     public async Task<SprintReport?> GetSprintReportAsync(int sprintId, int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
-        if (!RoleAccess.Can(role, Permission.ViewSprints)) return null;
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        if (!RoleAccess.Can(access.Role, Permission.ViewSprints)) return null;
         var sprint = await db.Sprints.Include(x => x.Board).Include(x => x.Tasks).FirstOrDefaultAsync(x => x.Id == sprintId);
-        if (sprint is null) return null;
+        if (sprint is null || !access.CanSee(sprint.BoardId)) return null;
 
         // A closed sprint's items may have moved on; its stored scope still names them.
         var ids = sprint.State == SprintState.Closed && sprint.ScopeItemIds.Length > 0
@@ -1113,7 +1171,7 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
                 : item.Status == KanbanTaskStatus.Done;
 
             burn.Add(new BurndownItem(item.Estimate, startStatus == nameof(KanbanTaskStatus.Done), changes));
-            rows.Add(new SprintReportItem(item, item.CanView(viewerId, role), finished));
+            rows.Add(new SprintReportItem(item, item.CanView(access), finished));
         }
 
         // The chart keeps the planned dates; the actual line stops when the sprint closed (or today).
@@ -1122,12 +1180,14 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return new SprintReport(sprint, rows.OrderBy(r => r.Finished).ThenBy(r => r.Item.Number).ToList(), burndown);
     }
 
-        public async Task<TaskSaveResult> DeleteSprintAsync(int sprintId, int actorId)
+    public async Task<TaskSaveResult> DeleteSprintAsync(int sprintId, int actorId)
     {
-        if (!await CanManageSprintsAsync(actorId)) return TaskSaveResult.Fail(NoSprintRights);
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, actorId);
         var sprint = await db.Sprints.FirstOrDefaultAsync(x => x.Id == sprintId);
-        if (sprint is null || sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can be deleted.");
+        if (sprint is null || !access.CanSee(sprint.BoardId)) return TaskSaveResult.Fail("Sprint not found.");
+        if (!CanPlanSprints(access, sprint.BoardId)) return TaskSaveResult.Fail(NoSprintRights);
+        if (sprint.State != SprintState.Planned) return TaskSaveResult.Fail("Only a planned sprint can be deleted.");
         await db.KanbanTasks.Where(t => t.SprintId == sprintId).ExecuteUpdateAsync(u => u.SetProperty(t => t.SprintId, (int?)null));
         db.Sprints.Remove(sprint);
         await db.SaveChangesAsync();
@@ -1209,13 +1269,15 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return touched;
     }
 
-    public async Task<KanbanTask?> FindByKeyAsync(string key)
+    public async Task<KanbanTask?> FindByKeyAsync(string key, int viewerId)
     {
         var dash = key.LastIndexOf('-');
         if (dash <= 0 || !int.TryParse(key[(dash + 1)..], out var number)) return null;
         var prefix = key[..dash].ToUpperInvariant();
         await using var db = await factory.CreateDbContextAsync();
-        return await db.KanbanTasks.FirstOrDefaultAsync(t => t.Board.KeyPrefix == prefix && t.Number == number);
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        var found = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Board.KeyPrefix == prefix && t.Number == number);
+        return found is not null && found.CanView(access) ? found : null;
     }
 
     public async Task SaveWipLimitsAsync(int boardId, Dictionary<KanbanTaskStatus, int> limits)
@@ -1225,10 +1287,12 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.WipLimits, text));
     }
 
-    public async Task<List<Board>> GetBoardsAsync(bool includeArchived = false)
+    public async Task<List<Board>> GetBoardsAsync(int viewerId, bool includeArchived = false)
     {
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, viewerId);
         return await db.Boards
+            .OnVisibleBoards(access)
             .Where(b => includeArchived || !b.IsArchived)
             .OrderBy(b => b.Name)
             .ToListAsync();
@@ -1293,6 +1357,17 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
             if (current is null) task.Shares.Add(share);
             else current.Permission = share.Permission;
         }
+    }
+
+    // Who can be put on an item of each board the viewer can see: its members and the admins. The panel's pickers use it.
+    public async Task<Dictionary<int, HashSet<int>>> GetBoardPeopleAsync(int viewerId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        var boardIds = await db.Boards.OnVisibleBoards(access).Select(b => b.Id).ToListAsync();
+        var admins = await db.Users.Where(u => u.Role == UserRole.Admin && u.DeletedAt == null).Select(u => u.Id).ToListAsync();
+        var members = await db.BoardMembers.Where(m => boardIds.Contains(m.BoardId)).Select(m => new { m.BoardId, m.UserId }).ToListAsync();
+        return boardIds.ToDictionary(id => id, id => members.Where(m => m.BoardId == id).Select(m => m.UserId).Concat(admins).ToHashSet());
     }
 
     public async Task<List<User>> GetUsersAsync(bool includeDeleted = false)

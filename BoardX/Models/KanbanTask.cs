@@ -30,12 +30,15 @@ public class KanbanTask
 
     public bool CanManage(int userId) => !IsPrivate || OwnerId == userId;
 
-    // Role-aware checks: the item's sharing rules and what the user's role allows for this type must both hold.
-    public bool CanView(int userId, UserRole role) => CanView(userId) && RoleAccess.Can(role, ItemAction.View, Type);
+    // The item's sharing rules, what the role allows for this type, and the person's level on the item's board must all hold.
+    public bool CanView(AccessContext access) =>
+        CanView(access.UserId) && RoleAccess.Can(access.Role, ItemAction.View, Type) && access.Can(BoardPermission.View, BoardId);
 
-    public bool CanEdit(int userId, UserRole role) => CanEdit(userId) && RoleAccess.Can(role, ItemAction.Edit, Type);
+    public bool CanEdit(AccessContext access) =>
+        CanEdit(access.UserId) && RoleAccess.Can(access.Role, ItemAction.Edit, Type) && access.Can(BoardPermission.Edit, BoardId);
 
-    public bool CanDelete(int userId, UserRole role) => CanManage(userId) && RoleAccess.Can(role, ItemAction.Delete, Type);
+    public bool CanDelete(AccessContext access) =>
+        CanManage(access.UserId) && RoleAccess.Can(access.Role, ItemAction.Delete, Type) && access.Can(BoardPermission.Delete, BoardId);
 
     public ICollection<Document> Documents { get; set; } = [];
 

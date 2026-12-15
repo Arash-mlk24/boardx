@@ -170,7 +170,7 @@
             <ul class="flex-1 divide-y divide-slate-800/70">
                 @foreach (var t in backlog)
                 {
-                    <li><PlanRow Task="t" Direction="1" CanMove="@(_canManage && _planSprint is not null && t.CanEdit(_userId, _role))" CanEdit="@t.CanEdit(_userId, _role)" OnChanged="ReloadAsync"
+                    <li><PlanRow Task="t" Direction="1" CanMove="@(_canManage && _planSprint is not null && t.CanEdit(_access))" CanEdit="@t.CanEdit(_access)" OnChanged="ReloadAsync"
                                  OnMove="() => MoveAsync(t, _planSprint?.Id)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                 }
                 @if (backlog.Count == 0)
@@ -227,7 +227,7 @@
                 <ul class="flex-1 divide-y divide-slate-800/70">
                     @foreach (var t in planned)
                     {
-                        <li><PlanRow Task="t" Direction="-1" CanMove="@(_canManage && t.CanEdit(_userId, _role))" CanEdit="@t.CanEdit(_userId, _role)" OnChanged="ReloadAsync"
+                        <li><PlanRow Task="t" Direction="-1" CanMove="@(_canManage && t.CanEdit(_access))" CanEdit="@t.CanEdit(_access)" OnChanged="ReloadAsync"
                                      OnMove="() => MoveAsync(t, null)" OnDragStart="() => _dragId = t.Id" OnEstimate="p => EstimateAsync(t, p)" /></li>
                     }
                     @if (planned.Count == 0)
@@ -382,7 +382,8 @@
 
     private int _userId;
     private UserRole _role;
-    private bool _canManage => RoleAccess.Can(_role, Permission.ManageSprints);
+    private AccessContext _access = null!;
+    private bool _canManage => RoleAccess.Can(_role, Permission.ManageSprints) && _access.Can(BoardPermission.PlanSprints, _boardId);
     private int _boardId;
     private List<Board> _boards = [];
     private List<Sprint> _sprints = [];
@@ -447,7 +448,8 @@
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
         _role = RoleAccess.RoleOf(auth.User);
-        _boards = await KanbanService.GetBoardsAsync();
+        _access = await KanbanService.GetAccessAsync(_userId);
+        _boards = await KanbanService.GetBoardsAsync(_userId);
     }
 
     protected override async Task OnParametersSetAsync()
@@ -461,7 +463,7 @@
 
     private async Task ReloadAsync()
     {
-        _sprints = await KanbanService.GetSprintsAsync(_boardId);
+        _sprints = await KanbanService.GetSprintsAsync(_boardId, _userId);
         _tasks = await KanbanService.GetTasksAsync(_userId);
         _active = _sprints.FirstOrDefault(x => x.State == SprintState.Active);
         _lastFinished = _sprints.Where(x => x.State == SprintState.Closed).OrderByDescending(x => x.ClosedAt).FirstOrDefault()?.FinishedPoints;

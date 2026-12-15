@@ -34,6 +34,9 @@ public class DueReminderService(IServiceProvider serviceProvider, ILogger<DueRem
         var items = await db.KanbanTasks.Include(t => t.User).Include(t => t.Board)
             .Where(t => !t.IsPrivate && t.Status != Models.KanbanTaskStatus.Done && t.EstimatedDeliveryDate != null)
             .ToListAsync(ct);
+        var members = (await db.BoardMembers.Select(m => new { m.BoardId, m.UserId }).ToListAsync(ct)).Select(m => (m.BoardId, m.UserId)).ToHashSet();
+        var admins = (await db.Users.Where(u => u.Role == Models.UserRole.Admin).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+        items = DueReminders.ForPeopleWithAccess(items, members, admins);
         var reminders = DueReminders.Select(items, DateTime.Today);
 
         // Mark the day first so a failing channel can't cause repeats every hour.
