@@ -25,7 +25,7 @@ Run it with one Docker command; your data stays on your server.
 - **Gregorian and Jalali calendars**, chosen separately from the language
 - **Simple to run**: one container, one SQLite file, no external database
 
-> Screenshot coming soon.
+![The BoardX board: six lists with cards for product items, technical tasks and support reports](docs/screenshots/board.png)
 
 ## Quick start (Docker)
 
