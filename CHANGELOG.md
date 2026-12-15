@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- README: new "Deploying on a server" section (Docker Compose with Caddy for automatic HTTPS, an Nginx location block with WebSocket support, the `/health` check), backup and restore commands under "Your data", and an "Upgrading" section covering image tags, version pinning, the update steps and rolling back.
+
 ## [0.4.2] - 2026-12-14
 
 ### Changed
