@@ -43,6 +43,13 @@ public sealed class TestDb : IDbContextFactory<AppDbContext>, IDisposable
         return board.Id;
     }
 
+    public void AddMember(int boardId, int userId, BoardLevel level)
+    {
+        using var db = CreateDbContext();
+        db.BoardMembers.Add(new BoardMember { BoardId = boardId, UserId = userId, Level = level });
+        db.SaveChanges();
+    }
+
     public int AddItem(int boardId, WorkItemType type, string title, int userId, int? parentId = null, int? sprintId = null)
     {
         using var db = CreateDbContext();

@@ -116,7 +116,7 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _viewerId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
-        _boards = await KanbanService.GetBoardsAsync();
+        _boards = await KanbanService.GetBoardsAsync(_viewerId);
         ApplyPreset("14");
         await LoadAsync();
     }
@@ -134,7 +134,7 @@
     {
         _boardId = id;
         _sprintId = 0;
-        _sprints = id == 0 ? [] : (await KanbanService.GetSprintsAsync(id)).Where(x => x.State != SprintState.Planned).ToList();
+        _sprints = id == 0 ? [] : (await KanbanService.GetSprintsAsync(id, _viewerId)).Where(x => x.State != SprintState.Planned).ToList();
         await LoadAsync();
     }
 

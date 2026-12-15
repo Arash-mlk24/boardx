@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Boards now have members with a level: Viewer (read and comment), Contributor (also create, edit, move, delete, plan sprints and log time) or Manager (also manage the board). People only see the boards they belong to, in the board lists, My work, Requirements, Triage, Release notes, the support dashboard, the Support form, sprints, comments, files, time entries and item links (`/i/BX-42`). Admins see every board. Screens to manage members come in the next release: for now existing users are Contributors on every existing board, and a board can add new accounts automatically (`AutoJoinNewUsers`).
+- A person put on an item (assignee, associate, someone a private item is shared with) must be able to open its board. Notification emails, Telegram messages and daily due reminders skip people who can't.
+
 ### Changed
 - An item and everything under it now live on one board. A child must be on its parent's board and a blocker on the same board as the item it blocks. In the item panel the board follows the parent (a child can't change board on its own), the parent and blocker pickers only list items from the item's board, and changing the board of a top item moves its whole tree: every item gets a new key there, leaves its sprint, and blocking links that would cross boards are removed. Everything is logged in the activity list.
 - Upgrade: items that already sat on a different board than their parent move to the parent's board with a new key (for example `APP-1` becomes `BX-15`), and blocking links between boards are removed. This is the first step towards per-board access; board membership data is created for every user on every board (as Contributor) but not enforced yet.

@@ -51,6 +51,10 @@ public class UserAdminService(IDbContextFactory<AppDbContext> factory)
         var user = new User { Name = name, Username = username, Email = email.Trim(), Role = role };
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
         db.Users.Add(user);
+        foreach (var board in await db.Boards.Where(b => b.AutoJoinNewUsers).Select(b => new { b.Id, b.DefaultLevel }).ToListAsync())
+        {
+            db.BoardMembers.Add(new BoardMember { BoardId = board.Id, User = user, Level = board.DefaultLevel });
+        }
         await db.SaveChangesAsync();
 
         db.UserAudit.Add(Entry(actor, user, UserAuditKinds.Created, null, role));

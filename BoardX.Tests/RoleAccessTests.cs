@@ -93,15 +93,18 @@ public class RoleAccessTests
     [Fact]
     public void TaskChecks_NeedBothTheSharingRuleAndTheRole()
     {
+        static AccessContext On(int userId, UserRole role) =>
+            new(userId, role, new Dictionary<int, BoardLevel> { [0] = BoardLevel.Contributor });
+
         var report = new KanbanTask { Type = WorkItemType.Support, IsPrivate = true, OwnerId = 1 };
-        Assert.False(report.CanView(2, UserRole.SupportAgent));
-        Assert.True(report.CanView(1, UserRole.SupportAgent));
+        Assert.False(report.CanView(On(2, UserRole.SupportAgent)));
+        Assert.True(report.CanView(On(1, UserRole.SupportAgent)));
 
         var product = new KanbanTask { Type = WorkItemType.Product };
-        Assert.False(product.CanView(1, UserRole.SupportAgent));
-        Assert.True(product.CanEdit(1, UserRole.Developer));
-        Assert.False(product.CanDelete(1, UserRole.Developer));
-        Assert.True(product.CanDelete(1, UserRole.Member));
+        Assert.False(product.CanView(On(1, UserRole.SupportAgent)));
+        Assert.True(product.CanEdit(On(1, UserRole.Developer)));
+        Assert.False(product.CanDelete(On(1, UserRole.Developer)));
+        Assert.True(product.CanDelete(On(1, UserRole.Member)));
     }
 
     [Fact]

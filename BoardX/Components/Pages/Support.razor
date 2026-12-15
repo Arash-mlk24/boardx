@@ -23,7 +23,12 @@
         <section aria-labelledby="new-report-title" class="bg-slate-900 border border-slate-800 rounded-xl p-4">
             <h2 id="new-report-title" class="text-sm font-semibold text-slate-100 mb-3">@L["New support report"]</h2>
 
-            <div class="flex flex-col gap-3">
+            @if (_boards.Count == 0)
+            {
+                <p role="status" class="mb-3 text-sm text-amber-400">@L["You are not on a board where you can file reports. Ask an admin to add you to one."]</p>
+            }
+
+            <fieldset disabled="@(_boards.Count == 0)" class="flex flex-col gap-3 min-w-0 border-0 p-0 m-0 disabled:opacity-60">
                 <div>
                     <label for="sr-title" class="block text-xs font-medium text-slate-400 mb-1">@L["Title"]</label>
                     <input id="sr-title" type="text" @bind="_title" @bind:event="oninput" maxlength="200" placeholder="@L["A short summary of the problem"]"
@@ -62,10 +67,10 @@
                 }
 
                 <div class="flex justify-end">
-                    <button type="button" @onclick="SubmitAsync" disabled="@_saving"
+                    <button type="button" @onclick="SubmitAsync" disabled="@(_saving || _boards.Count == 0)"
                             class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-onaccent text-sm font-semibold rounded-lg px-4 py-1.5">@L["File report"]</button>
                 </div>
-            </div>
+            </fieldset>
         </section>
 
         <section aria-labelledby="reports-title" class="min-w-0">
@@ -151,7 +156,8 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
-        _boards = await KanbanService.GetBoardsAsync();
+        var access = await KanbanService.GetAccessAsync(_userId);
+        _boards = (await KanbanService.GetBoardsAsync(_userId)).Where(b => access.Can(BoardPermission.Create, b.Id)).ToList();
         _boardId = _boards.FirstOrDefault()?.Id ?? 0;
         await LoadAsync();
     }

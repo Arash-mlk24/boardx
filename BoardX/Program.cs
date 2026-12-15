@@ -263,8 +263,8 @@ app.MapPost("/integrations/gitlab/{boardId:int}", async (int boardId, HttpReques
 }).AllowAnonymous().DisableAntiforgery();
 
 // Short item links (e.g. from GitLab's custom issue tracker setting): /i/BX-42 opens the item on its board.
-app.MapGet("/i/{key}", async (string key, KanbanService kanban) =>
-    await kanban.FindByKeyAsync(key) is { } task
+app.MapGet("/i/{key}", async (string key, ClaimsPrincipal user, KanbanService kanban) =>
+    int.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) && await kanban.FindByKeyAsync(key, userId) is { } task
         ? Results.Redirect($"/board?board={task.BoardId}&item={task.Id}")
         : Results.Redirect("/board")).RequireAuthorization();
 

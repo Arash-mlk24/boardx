@@ -7,17 +7,14 @@ namespace BoardX.Services;
 
 public class WorkLogService(IDbContextFactory<AppDbContext> factory)
 {
-    private static Task<UserRole> RoleOfAsync(AppDbContext db, int userId) =>
-        db.Users.Where(u => u.Id == userId).Select(u => u.Role).FirstOrDefaultAsync();
-
     public async Task<List<WorkLog>> GetForTaskAsync(int taskId, int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
-        if (!RoleAccess.Can(role, Permission.LogTime)) return [];
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        if (!RoleAccess.Can(access.Role, Permission.LogTime)) return [];
 
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        if (task is null || !task.CanView(viewerId, role)) return [];
+        if (task is null || !task.CanView(access)) return [];
 
         return await db.WorkLogs
             .Include(w => w.User)
@@ -60,7 +57,7 @@ public class WorkLogService(IDbContextFactory<AppDbContext> factory)
     public async Task<bool> DeleteAsync(int id, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        if (!RoleAccess.Can(await RoleOfAsync(db, actorId), Permission.LogTime)) return false;
+        if (!RoleAccess.Can((await AccessLoader.LoadAsync(db, actorId)).Role, Permission.LogTime)) return false;
         return await db.WorkLogs.Where(w => w.Id == id && w.UserId == actorId).ExecuteDeleteAsync() > 0;
     }
 
@@ -68,8 +65,8 @@ public class WorkLogService(IDbContextFactory<AppDbContext> factory)
     public async Task<TimeSummary?> GetReportAsync(DateTime from, DateTime to, int? userId, int viewerId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        var role = await RoleOfAsync(db, viewerId);
-        if (!RoleAccess.Can(role, Permission.ViewTimeReport)) return null;
+        var access = await AccessLoader.LoadAsync(db, viewerId);
+        if (!RoleAccess.Can(access.Role, Permission.ViewTimeReport)) return null;
 
         var start = from.Date;
         var end = to.Date.AddDays(1);
@@ -83,16 +80,16 @@ public class WorkLogService(IDbContextFactory<AppDbContext> factory)
         var logs = await query.OrderByDescending(w => w.StartedAt).ToListAsync();
 
         // Admins get no special access to private items: their hours count, their titles stay hidden.
-        var rows = logs.Select(w => new TimeReportRow(w, w.Task!.CanView(viewerId, role))).ToList();
+        var rows = logs.Select(w => new TimeReportRow(w, w.Task!.CanView(access))).ToList();
         return new TimeSummary(rows, WorkLogRules.ByPerson(logs));
     }
 
     private static async Task<KanbanTask?> EditableTaskAsync(AppDbContext db, int taskId, int actorId)
     {
-        var role = await RoleOfAsync(db, actorId);
-        if (!RoleAccess.Can(role, Permission.LogTime)) return null;
+        var access = await AccessLoader.LoadAsync(db, actorId);
+        if (!RoleAccess.Can(access.Role, Permission.LogTime)) return null;
         var task = await db.KanbanTasks.Include(t => t.Shares).FirstOrDefaultAsync(t => t.Id == taskId);
-        return task is not null && task.CanEdit(actorId, role) ? task : null;
+        return task is not null && task.CanEdit(access) ? task : null;
     }
 }
 

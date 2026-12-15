@@ -339,7 +339,7 @@
 
                             <div class="group relative bg-slate-800/80 rounded-lg p-2.5 border @(isTargetTask ? "border-indigo-500" : overdue ? "border-red-500/40" : "border-slate-700/50 hover:border-slate-600")
                                         cursor-pointer @(_selecting ? "" : "md:cursor-grab") select-none transition-colors @(fading ? "opacity-40" : "") @(_selected.Contains(task.Id) ? "ring-2 ring-indigo-500" : "")"
-                                 draggable="@(!_selecting && task.CanEdit(_currentUserId, _role) ? "true" : "false")"
+                                 draggable="@(!_selecting && task.CanEdit(_access) ? "true" : "false")"
                                  @onclick="() => OnCardClick(task)"
                                  @ondragstart="() => _draggedTask = task"
                                  @ondragenter="() => { _dragOverTask = task; _dragOverStatus = status; }"
@@ -352,7 +352,7 @@
                                 }
 
                                 <div class="flex items-center gap-1.5 mb-1 text-slate-400">
-                                    @if (_selecting && task.CanEdit(_currentUserId, _role))
+                                    @if (_selecting && task.CanEdit(_access))
                                     {
                                         var picked = _selected.Contains(task.Id);
                                         <span role="checkbox" aria-checked="@(picked ? "true" : "false")" aria-label="@L["Select {0}", task.Key]"
@@ -390,7 +390,7 @@
                                     {
                                         <svg class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-label="@L["Private task"]"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
                                     }
-                                    @if (task.CanDelete(_currentUserId, _role) && !_selecting)
+                                    @if (task.CanDelete(_access) && !_selecting)
                                     {
                                     <button type="button" title="@L["Delete task"]" aria-label="@L["Delete task"]"
                                             @onclick="() => OpenDeleteConfirm(task)" @onclick:stopPropagation="true"
@@ -471,12 +471,12 @@
                                         <span class="text-xs font-medium text-slate-300 truncate">@task.User.Name</span>
                                     </div>
                                     <div class="md:hidden flex items-center gap-1">
-                                        <button type="button" aria-label="@L["Move to previous status"]" disabled="@(status == BoardLists.For(task.Type)[0] || !task.CanEdit(_currentUserId, _role))"
+                                        <button type="button" aria-label="@L["Move to previous status"]" disabled="@(status == BoardLists.For(task.Type)[0] || !task.CanEdit(_access))"
                                                 @onclick="() => MoveAsync(task, -1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
                                             <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                                         </button>
-                                        <button type="button" aria-label="@L["Move to next status"]" disabled="@(status == BoardLists.For(task.Type)[^1] || !task.CanEdit(_currentUserId, _role))"
+                                        <button type="button" aria-label="@L["Move to next status"]" disabled="@(status == BoardLists.For(task.Type)[^1] || !task.CanEdit(_access))"
                                                 @onclick="() => MoveAsync(task, 1)" @onclick:stopPropagation="true"
                                                 class="w-8 h-8 flex items-center justify-center rounded bg-slate-700/40 text-slate-300 disabled:opacity-30">
                                             <svg class="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
@@ -567,7 +567,7 @@
     private string LaneOf(KanbanTask t) => _groupBy switch
     {
         1 => t.User?.Name ?? "",
-        2 => t.Parent is { } p ? (p.CanView(_currentUserId, _role) ? $"{p.Key} · {p.Title}" : p.Key) : L["No parent"],
+        2 => t.Parent is { } p ? (p.CanView(_access) ? $"{p.Key} · {p.Title}" : p.Key) : L["No parent"],
         3 => L[t.Priority.ToString()],
         _ => ""
     };
@@ -641,10 +641,10 @@
     private BulkResult? _bulkResult;
     private bool _bulkBusy;
 
-    private bool CanEditAny => RoleAccess.TypesFor(_role, ItemAction.Edit).Count > 0;
+    private bool CanEditAny => RoleAccess.TypesFor(_role, ItemAction.Edit).Count > 0 && _access.Can(BoardPermission.Edit, _boardId);
 
     private List<KanbanTask> SelectedTasks =>
-        FilteredTasks.Where(t => _selected.Contains(t.Id) && t.CanEdit(_currentUserId, _role)).ToList();
+        FilteredTasks.Where(t => _selected.Contains(t.Id) && t.CanEdit(_access)).ToList();
 
     private IEnumerable<BulkKind> BulkKinds =>
     [
@@ -683,13 +683,13 @@
     private void OnCardClick(KanbanTask task)
     {
         if (!_selecting) { OpenEditTaskModal(task); return; }
-        if (!task.CanEdit(_currentUserId, _role)) return;
+        if (!task.CanEdit(_access)) return;
         if (!_selected.Remove(task.Id)) _selected.Add(task.Id);
     }
 
     private void SelectAllShown()
     {
-        foreach (var t in FilteredTasks.Where(t => t.CanEdit(_currentUserId, _role))) _selected.Add(t.Id);
+        foreach (var t in FilteredTasks.Where(t => t.CanEdit(_access))) _selected.Add(t.Id);
     }
 
     private void ToggleBulkMenu(BulkKind kind)
@@ -789,7 +789,8 @@
     private int              _filterUserId;
     private int              _currentUserId;
     private UserRole         _role;
-    private bool CanCreateAny => RoleAccess.TypesFor(_role, ItemAction.Create).Count > 0;
+    private AccessContext    _access = null!;
+    private bool CanCreateAny => RoleAccess.TypesFor(_role, ItemAction.Create).Count > 0 && _access.Can(BoardPermission.Create, _boardId);
     private IReadOnlyList<WorkItemType> ViewableTypes => RoleAccess.TypesFor(_role, ItemAction.View);
     private int              _filterPriority;
     private string           _search = string.Empty;
@@ -875,13 +876,14 @@
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _currentUserId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
         _role = RoleAccess.RoleOf(auth.User);
+        _access = await KanbanService.GetAccessAsync(_currentUserId);
 
         (_users, _allTasks, _allDocuments, _boards) = (await KanbanService.GetUsersAsync(),
                                             await KanbanService.GetTasksAsync(_currentUserId),
                                             await DocsService.GetAllDocumentsAsync(),
-                                            await KanbanService.GetBoardsAsync());
+                                            await KanbanService.GetBoardsAsync(_currentUserId));
         
-        _openSprints = await KanbanService.GetOpenSprintsAsync();
+        _openSprints = await KanbanService.GetOpenSprintsAsync(_currentUserId);
         _labels = await KanbanService.GetLabelsAsync();
         _views = await SavedViews.ListAsync(_currentUserId);
         var settings = await KanbanService.GetSystemSettingAsync();
@@ -938,7 +940,7 @@
     {
         if (_draggedTask is null) return;
 
-        if (!_draggedTask.CanEdit(_currentUserId, _role))
+        if (!_draggedTask.CanEdit(_access))
         {
             ClearDragState();
             return;

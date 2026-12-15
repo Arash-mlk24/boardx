@@ -7,7 +7,7 @@ namespace BoardX.Services;
 
 public class TelegramNotifierStrategy(HttpClient httpClient, EncryptionService encryptionService, ILogger<TelegramNotifierStrategy> logger) : INotifierStrategy
 {
-    public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername)
+    public async Task NotifyTaskStatusChangeAsync(KanbanTask task, string assigneeName, User? assignee, SystemSetting settings, string? currentUsername, IReadOnlySet<int> recipientIds)
     {
         var token = encryptionService.Decrypt(settings.TelegramBotToken);
         var groupId = settings.TelegramGroupId;
@@ -26,12 +26,12 @@ public class TelegramNotifierStrategy(HttpClient httpClient, EncryptionService e
         {
             if (isAssigneeTheChanger)
             {
-                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted).Select(u => u.Name));
+                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted && recipientIds.Contains(u.Id)).Select(u => u.Name));
             }
             else
             {
-                if (assignee != null) notifiedNames.Add(assignee.Name);
-                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted && u.Username != currentUsername).Select(u => u.Name));
+                if (assignee != null && recipientIds.Contains(assignee.Id)) notifiedNames.Add(assignee.Name);
+                notifiedNames.AddRange(task.AssociatedUsers.Where(u => !u.IsDeleted && recipientIds.Contains(u.Id) && u.Username != currentUsername).Select(u => u.Name));
             }
         }
 

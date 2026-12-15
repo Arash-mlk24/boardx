@@ -48,8 +48,8 @@
         _users = await KanbanService.GetUsersAsync();
         _tasks = await KanbanService.GetTasksAsync(_userId);
         _documents = await DocsService.GetAllDocumentsAsync();
-        _boards = await KanbanService.GetBoardsAsync();
-        _sprints = await KanbanService.GetOpenSprintsAsync();
+        _boards = await KanbanService.GetBoardsAsync(_userId);
+        _sprints = await KanbanService.GetOpenSprintsAsync(_userId);
         _labels = await KanbanService.GetLabelsAsync();
         var settings = await KanbanService.GetSystemSettingAsync();
         _defaultAssociates = settings.DefaultAssociatedUserIds
