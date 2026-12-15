@@ -1,6 +1,7 @@
 @page "/boards"
-@attribute [Authorize(Policy = nameof(Permission.ManageBoards))]
+@attribute [Authorize(Policy = nameof(Permission.CreateBoards))]
 @inject KanbanService KanbanService
+@inject BoardAdminService BoardAdmin
 @inject EncryptionService Encryption
 @inject NavigationManager Nav
 @inject AuthenticationStateProvider AuthStateProvider
@@ -20,9 +21,9 @@
         </button>
     </header>
 
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
-        <section class="xl:col-span-2" aria-label="@L["Boards"]">
-            <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 @(_isAdmin ? "xl:grid-cols-3" : "") gap-6 items-start">
+        <section class="@(_isAdmin ? "xl:col-span-2" : "")" aria-label="@L["Boards"]">
+            <ul class="grid grid-cols-1 md:grid-cols-2 @(_isAdmin ? "" : "xl:grid-cols-3") gap-4">
                 @foreach (var board in _boards)
                 {
                     var wip = SprintRules.ParseWipLimits(board.WipLimits).Count;
@@ -47,16 +48,26 @@
                             {
                                 <span class="rounded-full px-2 py-0.5 bg-amber-500/15 text-amber-400">@L["WIP limits"]</span>
                             }
+                            <span class="rounded-full px-2 py-0.5 bg-slate-800 text-slate-300">@L["{0} on this board", DateHelper.Digits(board.Members.Count)]</span>
+                            @if (!_isAdmin && _access.LevelOn(board.Id) is { } mine)
+                            {
+                                <span class="rounded-full px-2 py-0.5 bg-indigo-500/15 text-indigo-300">@L[BoardAccess.Label(mine)]</span>
+                            }
                         </div>
                         <div class="flex items-center gap-2 pt-3 border-t border-slate-800 mt-auto">
                             <a href="@($"board?board={board.Id}")" class="text-sm font-medium text-indigo-400 hover:text-indigo-300 me-auto">@L["Open board"]</a>
-                            <button type="button" @onclick="() => Edit(board)" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1">@L["Edit"]</button>
+                            @if (_access.CanManageBoard(board.Id))
+                            {
+                                <button type="button" @onclick="() => EditAsync(board)" class="text-sm font-medium text-slate-200 border border-slate-700 hover:bg-slate-800 rounded-lg px-3 py-1">@L["Edit"]</button>
+                            }
                         </div>
                     </li>
                 }
             </ul>
         </section>
 
+        @if (_isAdmin)
+        {
         <section id="labels" class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
             <h2 class="text-base font-semibold text-white">@L["Labels"]</h2>
             <p class="text-xs text-slate-400 mt-0.5 mb-4">@L["Labels are shared by every board. Use them for things types don't cover, such as a customer or a release."]</p>
@@ -101,6 +112,7 @@
                 }
             </div>
         </section>
+        }
     </div>
 </div>
 
@@ -136,6 +148,111 @@
                                 <input type="checkbox" @bind="_editing.IsArchived" class="w-4 h-4 accent-indigo-500" />
                                 @L["Archived (hidden from the board switcher)"]
                             </label>
+                        }
+                    </div>
+                </PanelSection>
+
+                <PanelSection Title="@L["Access"]" Icon="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
+                    <div class="flex flex-col gap-4">
+                        @if (_justCreated)
+                        {
+                            <p role="status" class="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">@L["Board created. Add the people who should work on it."]</p>
+                        }
+                        <div>
+                            <span class="block text-xs font-medium text-slate-400 mb-1">@L["Default access"]</span>
+                            <div role="radiogroup" aria-label="@L["Default access"]" class="grid grid-cols-3 gap-1.5">
+                                @foreach (var level in Levels)
+                                {
+                                    var on = _editing.DefaultLevel == level;
+                                    <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" @onclick="() => _editing.DefaultLevel = level"
+                                            class="rounded-lg border px-2 py-1.5 text-sm font-semibold transition-colors @(on ? "border-indigo-500 bg-indigo-500/15 text-indigo-300" : "border-slate-700 text-slate-300 hover:bg-slate-800")">@L[BoardAccess.Label(level)]</button>
+                                }
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1.5">@L[BoardAccess.Description(_editing.DefaultLevel)] @L["Preselected when you add people to this board."]</p>
+                        </div>
+                        <label class="flex items-center gap-2 text-sm text-slate-200">
+                            <input type="checkbox" @bind="_editing.AutoJoinNewUsers" class="w-4 h-4 accent-indigo-500" />
+                            @L["Add new accounts to this board automatically"]
+                        </label>
+
+                        @if (_editing.Id == 0)
+                        {
+                            <p class="text-[11px] text-slate-500">@L["Save the board first, then add the people who should work on it."]</p>
+                        }
+                        else
+                        {
+                            <div class="border-t border-slate-800 pt-4">
+                                <h3 class="text-xs font-semibold text-slate-300 mb-2">@L["People"]</h3>
+                                @if (!string.IsNullOrEmpty(_memberError))
+                                {
+                                    <p role="alert" class="text-xs text-red-400 mb-2">@_memberError</p>
+                                }
+                                <ul class="flex flex-col gap-1.5">
+                                    @foreach (var member in _members)
+                                    {
+                                        var row = member;
+                                        <li class="flex flex-wrap items-center gap-x-2 gap-y-1.5 bg-slate-800/40 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                                            <div class="flex items-center gap-2 min-w-0 flex-1 basis-44">
+                                                <span class="w-7 h-7 rounded-full flex items-center justify-center text-onaccent text-xs font-bold shrink-0 @AvatarGradient(row.UserId)" aria-hidden="true">@row.Name[0]</span>
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-medium text-slate-100 truncate">@row.Name @if (row.UserId == _userId) { <span class="ms-1 text-[11px] font-normal text-slate-500">(@L["you"])</span> }</p>
+                                                    <p class="text-[11px] text-slate-500 truncate">@row.Username · @L[RoleAccess.Label(row.Role)]</p>
+                                                </div>
+                                            </div>
+                                            <div class="w-32 shrink-0 ms-auto">
+                                                <CustomSelect TValue="BoardLevel" Value="row.Level" ValueChanged="level => SetLevelAsync(row, level)" Options="_levelOptions" />
+                                            </div>
+                                            <button type="button" @onclick="() => StartRemoveAsync(row)" aria-label="@L["Remove {0}", row.Name]" title="@L["Remove"]"
+                                                    class="w-8 h-8 flex items-center justify-center shrink-0 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                            </button>
+                                        </li>
+                                    }
+                                    @if (_members.Count == 0)
+                                    {
+                                        <li class="text-sm text-slate-500">@L["Nobody is on this board yet."]</li>
+                                    }
+                                </ul>
+                                <p class="text-[11px] text-slate-500 mt-2">@L["Admins can open every board, so they aren't listed."]</p>
+                            </div>
+
+                            <div class="border-t border-slate-800 pt-4">
+                                <h3 class="text-xs font-semibold text-slate-300 mb-2">@L["Add people"]</h3>
+                                @if (_addable.Count == 0)
+                                {
+                                    <p class="text-sm text-slate-500">@L["Everyone is already on this board."]</p>
+                                }
+                                else
+                                {
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <input type="search" @bind="_addSearch" @bind:event="oninput" placeholder="@L["Search people..."]" aria-label="@L["Search people..."]"
+                                               class="flex-1 min-w-0 bg-slate-800 border border-slate-700 text-sm rounded-lg px-2.5 py-1.5" />
+                                        <button type="button" @onclick="SelectAllShown" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 whitespace-nowrap px-1">@L["Select all shown"]</button>
+                                    </div>
+                                    <ul class="flex flex-col gap-0.5 max-h-48 overflow-y-auto custom-scrollbar bg-slate-900/50 border border-slate-700/50 rounded-lg p-1.5">
+                                        @foreach (var person in AddableShown)
+                                        {
+                                            var p = person;
+                                            <li>
+                                                <label class="flex items-center gap-2 px-1.5 py-1 rounded-md hover:bg-slate-800/60 cursor-pointer">
+                                                    <input type="checkbox" checked="@_addSelected.Contains(p.UserId)" @onchange="e => ToggleAdd(p.UserId, e.Value is true)" class="w-4 h-4 accent-indigo-500" />
+                                                    <span class="text-sm text-slate-200 truncate">@p.Name</span>
+                                                    <span class="text-[11px] text-slate-500 truncate ms-auto">@p.Username · @L[RoleAccess.Label(p.Role)]</span>
+                                                </label>
+                                            </li>
+                                        }
+                                        @if (!AddableShown.Any())
+                                        {
+                                            <li class="text-sm text-slate-500 px-1.5 py-1">@L["Nobody matches."]</li>
+                                        }
+                                    </ul>
+                                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                                        <button type="button" @onclick="AddSelectedAsync" disabled="@(_addSelected.Count == 0)"
+                                                class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-onaccent text-sm font-semibold rounded-lg px-3.5 py-1.5">@L["Add {0} as {1}", DateHelper.Digits(_addSelected.Count), L[BoardAccess.Label(_editing.DefaultLevel)]]</button>
+                                        <span class="text-[11px] text-slate-500">@L["You can change their level afterwards."]</span>
+                                    </div>
+                                }
+                            </div>
                         }
                     </div>
                 </PanelSection>
@@ -196,6 +313,38 @@
     </div>
 }
 
+@if (_removing is not null)
+{
+    <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" @onclick="() => _removing = null">
+        <div role="dialog" aria-modal="true" aria-labelledby="remove-member-title" @onclick:stopPropagation="true" class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-2xl">
+            <h2 id="remove-member-title" class="text-sm font-semibold text-slate-100 mb-3">@L["Remove {0} from this board?", _removing.Name]</h2>
+
+            @if (_impact.Assigned > 0)
+            {
+                <p class="text-sm text-slate-300 mb-2">@L["{0} item(s) here are assigned to them. They stay on the board and go to the person you choose.", DateHelper.Digits(_impact.Assigned)]</p>
+                <label class="block text-xs font-medium text-slate-400 mb-1">@L["Hand their items to"]</label>
+                <CustomSelect TValue="int" Value="_handoverId" ValueChanged="id => _handoverId = id" Options="_handoverOptions" Placeholder="@L["Choose a user"]" />
+            }
+            @if (_impact.Private > 0)
+            {
+                <p class="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2 mt-3">@L["{0} private item(s) they own here stay hidden until they are added back.", DateHelper.Digits(_impact.Private)]</p>
+            }
+            <p class="text-xs text-slate-500 mt-3">@L["They lose access to this board and drop off its items' associates and shares. Their comments, time entries and files stay."]</p>
+
+            @if (!string.IsNullOrEmpty(_removeError))
+            {
+                <p role="alert" class="text-xs text-red-400 mt-3">@_removeError</p>
+            }
+
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" @onclick="() => _removing = null" class="text-sm font-semibold text-slate-300 hover:text-white rounded-lg px-3 py-2 transition-colors">@L["Cancel"]</button>
+                <button type="button" @onclick="ConfirmRemoveAsync" disabled="@(_impact.Assigned > 0 && _handoverId == 0)"
+                        class="bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:hover:bg-red-600 text-onaccent text-sm font-semibold rounded-lg px-4 py-2 transition-colors">@L["Remove"]</button>
+            </div>
+        </div>
+    </div>
+}
+
 <ConfirmDialog IsOpen="_deletingLabel is not null"
                Message="@L["Remove the label {0} from every item?", _deletingLabel?.Name ?? ""]"
                OnConfirm="DeleteLabelAsync"
@@ -209,7 +358,7 @@
 
     private async Task SaveLabelAsync()
     {
-        var error = await KanbanService.SaveLabelAsync(_label);
+        var error = await KanbanService.SaveLabelAsync(_label, _userId);
         _labelError = error is null ? null : L[error];
         if (error is not null) return;
         _label = new Label();
@@ -219,12 +368,14 @@
     private async Task DeleteLabelAsync()
     {
         if (_deletingLabel is null) return;
-        await KanbanService.DeleteLabelAsync(_deletingLabel.Id);
+        await KanbanService.DeleteLabelAsync(_deletingLabel.Id, _userId);
         _deletingLabel = null;
         _labels = await KanbanService.GetLabelsAsync();
     }
 
     private int _userId;
+    private bool _isAdmin;
+    private AccessContext _access = null!;
     private List<Board> _boards = [];
     private Board? _editing;
     private string? _error;
@@ -238,14 +389,14 @@
     {
         if (_editing is null) return;
         _newSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-        await KanbanService.SetGitLabSecretAsync(_editing.Id, Encryption.Encrypt(_newSecret));
+        await KanbanService.SetGitLabSecretAsync(_editing.Id, Encryption.Encrypt(_newSecret), _userId);
         _gitLabConnected = true;
     }
 
     private async Task DisconnectAsync()
     {
         if (_editing is null) return;
-        await KanbanService.SetGitLabSecretAsync(_editing.Id, "");
+        await KanbanService.SetGitLabSecretAsync(_editing.Id, "", _userId);
         (_gitLabConnected, _newSecret) = (false, null);
     }
 
@@ -259,37 +410,150 @@
     {
         var auth = await AuthStateProvider.GetAuthenticationStateAsync();
         _userId = int.Parse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0");
-        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true);
-        _labels = await KanbanService.GetLabelsAsync();
+        _access = await KanbanService.GetAccessAsync(_userId);
+        _isAdmin = RoleAccess.Can(_access.Role, Permission.ManageBoards);
+        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true, withMembers: true);
+        _labels = _isAdmin ? await KanbanService.GetLabelsAsync() : [];
     }
+
+    private static readonly BoardLevel[] Levels = Enum.GetValues<BoardLevel>();
+    private IEnumerable<CustomSelectOption<BoardLevel>> _levelOptions => Levels.Select(l => new CustomSelectOption<BoardLevel> { Value = l, Label = L[BoardAccess.Label(l)] });
+
+    private List<BoardMemberRow> _members = [];
+    private List<BoardPerson> _addable = [];
+    private HashSet<int> _addSelected = [];
+    private string _addSearch = "";
+    private string? _memberError;
+    private bool _justCreated;
+
+    private BoardMemberRow? _removing;
+    private MemberRemovalImpact _impact = new(0, 0);
+    private List<BoardPerson> _handoverPeople = [];
+    private int _handoverId;
+    private string? _removeError;
+
+    private IEnumerable<BoardPerson> AddableShown => _addable.Where(p => _addSearch.Length == 0
+        || p.Name.Contains(_addSearch, StringComparison.OrdinalIgnoreCase) || p.Username.Contains(_addSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<CustomSelectOption<int>> _handoverOptions => _handoverPeople
+        .Select(u => new CustomSelectOption<int> { Value = u.UserId, Label = u.Name, SubLabel = L[RoleAccess.Label(u.Role)] });
+
+    private static string AvatarGradient(int userId) => (userId % 5) switch
+    {
+        1 => "bg-gradient-to-br from-blue-500 to-indigo-600",
+        2 => "bg-gradient-to-br from-amber-500 to-orange-600",
+        3 => "bg-gradient-to-br from-purple-500 to-pink-600",
+        4 => "bg-gradient-to-br from-teal-500 to-cyan-600",
+        _ => "bg-gradient-to-br from-emerald-500 to-green-600"
+    };
 
     private void StartNew()
     {
-        _editing = new Board();
-        _wip = [];
-        _error = null;
+        _editing = new Board { DefaultLevel = BoardLevel.Contributor };
+        (_wip, _error, _justCreated, _members, _addable) = ([], null, false, [], []);
     }
 
-    private void Edit(Board board)
+    private async Task EditAsync(Board board)
     {
-        _editing = new Board { Id = board.Id, Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description, IsArchived = board.IsArchived };
+        _editing = new Board
+        {
+            Id = board.Id, Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description, IsArchived = board.IsArchived,
+            DefaultLevel = board.DefaultLevel, AutoJoinNewUsers = board.AutoJoinNewUsers
+        };
         _wip = SprintRules.ParseWipLimits(board.WipLimits);
         _gitLabConnected = board.GitLabSecret.Length > 0;
-        _newSecret = null;
-        _error = null;
+        (_newSecret, _error, _justCreated) = (null, null, false);
+        await LoadPeopleAsync();
     }
+
+    private async Task LoadPeopleAsync()
+    {
+        if (_editing is not { Id: not 0 } board) return;
+        _members = await BoardAdmin.GetMembersAsync(board.Id, _userId);
+        _addable = await BoardAdmin.GetAddablePeopleAsync(board.Id, _userId);
+        _addSelected = [];
+        _addSearch = "";
+        _memberError = null;
+    }
+
+    private void ToggleAdd(int id, bool on)
+    {
+        if (on) _addSelected.Add(id);
+        else _addSelected.Remove(id);
+    }
+
+    private void SelectAllShown() => _addSelected.UnionWith(AddableShown.Select(p => p.UserId));
+
+    private async Task AddSelectedAsync()
+    {
+        if (_editing is null || _addSelected.Count == 0) return;
+        var result = await BoardAdmin.AddMembersAsync(_editing.Id, _addSelected, _editing.DefaultLevel, _userId);
+        if (!result.Success) { _memberError = L[result.Error!]; return; }
+        await LoadPeopleAsync();
+        await ReloadBoardsAsync();
+    }
+
+    private async Task SetLevelAsync(BoardMemberRow member, BoardLevel level)
+    {
+        if (_editing is null || member.Level == level) return;
+        var result = await BoardAdmin.SetLevelAsync(_editing.Id, member.UserId, level, _userId);
+        _access = await KanbanService.GetAccessAsync(_userId);
+        await LoadPeopleAsync();
+        _memberError = result.Success ? null : L[result.Error!];
+    }
+
+    private async Task StartRemoveAsync(BoardMemberRow member)
+    {
+        if (_editing is null) return;
+        _removeError = null;
+        _handoverId = 0;
+        _impact = await BoardAdmin.GetRemovalImpactAsync(_editing.Id, member.UserId, _userId);
+        _handoverPeople = await BoardAdmin.GetHandoverCandidatesAsync(_editing.Id, member.UserId, _userId);
+        _removing = member;
+    }
+
+    private async Task ConfirmRemoveAsync()
+    {
+        if (_editing is null || _removing is null) return;
+        var result = await BoardAdmin.RemoveMemberAsync(_editing.Id, _removing.UserId, _handoverId == 0 ? null : _handoverId, _userId);
+        if (!result.Success) { _removeError = L[result.Error!]; return; }
+
+        var leftSelf = _removing.UserId == _userId;
+        _removing = null;
+        _access = await KanbanService.GetAccessAsync(_userId);
+        if (leftSelf && !_access.CanManageBoard(_editing.Id))
+        {
+            _editing = null;
+            await ReloadBoardsAsync();
+            return;
+        }
+        await LoadPeopleAsync();
+        await ReloadBoardsAsync();
+    }
+
+    private async Task ReloadBoardsAsync() =>
+        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true, withMembers: true);
 
     private async Task SaveAsync()
     {
         if (_editing is null) return;
-        var error = await KanbanService.SaveBoardAsync(_editing);
-        if (error is not null)
+        var wasNew = _editing.Id == 0;
+        var result = await KanbanService.SaveBoardAsync(_editing, _userId);
+        if (!result.Success)
         {
-            _error = L[error];
+            _error = L[result.Error!];
             return;
         }
-        if (_editing.Id != 0) await KanbanService.SaveWipLimitsAsync(_editing.Id, _wip);
+        if (!wasNew) await KanbanService.SaveWipLimitsAsync(_editing.Id, _wip, _userId);
+        await ReloadBoardsAsync();
+
+        if (wasNew)
+        {
+            _access = await KanbanService.GetAccessAsync(_userId);
+            await EditAsync(_boards.First(b => b.Id == result.TaskId));
+            _justCreated = true;
+            return;
+        }
         _editing = null;
-        _boards = await KanbanService.GetBoardsAsync(_userId, includeArchived: true);
     }
 }

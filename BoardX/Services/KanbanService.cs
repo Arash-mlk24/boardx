@@ -627,14 +627,16 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return await db.Labels.OrderBy(l => l.Name).ToListAsync();
     }
 
-    public async Task<string?> SaveLabelAsync(Label label)
+    public async Task<string?> SaveLabelAsync(Label label, int actorId)
     {
+        await using var db = await factory.CreateDbContextAsync();
+        if (!RoleAccess.Can((await AccessLoader.LoadAsync(db, actorId)).Role, Permission.ManageBoards)) return "You can't change labels.";
+
         var name = label.Name.Trim();
         if (name.Length == 0) return "Give the label a name.";
         if (name.Length > 40) return "Keep label names under 40 characters.";
         if (!LabelColors.All.Contains(label.Color)) label.Color = LabelColors.All[0];
 
-        await using var db = await factory.CreateDbContextAsync();
         if (await db.Labels.AnyAsync(l => l.Id != label.Id && l.Name.ToLower() == name.ToLower()))
         {
             return "A label with that name already exists.";
@@ -654,10 +656,11 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return null;
     }
 
-    public async Task DeleteLabelAsync(int id)
+    public async Task<bool> DeleteLabelAsync(int id, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        await db.Labels.Where(l => l.Id == id).ExecuteDeleteAsync();
+        if (!RoleAccess.Can((await AccessLoader.LoadAsync(db, actorId)).Role, Permission.ManageBoards)) return false;
+        return await db.Labels.Where(l => l.Id == id).ExecuteDeleteAsync() > 0;
     }
 
     private static void Log(AppDbContext db, int taskId, int? userId, string kind, string? oldValue, string? newValue) =>
@@ -1200,10 +1203,11 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return await db.Boards.Where(b => b.Id == boardId).Select(b => b.GitLabSecret).FirstOrDefaultAsync();
     }
 
-    public async Task SetGitLabSecretAsync(int boardId, string encryptedSecret)
+    public async Task<bool> SetGitLabSecretAsync(int boardId, string encryptedSecret, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.GitLabSecret, encryptedSecret));
+        if (!(await AccessLoader.LoadAsync(db, actorId)).CanManageBoard(boardId)) return false;
+        return await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.GitLabSecret, encryptedSecret)) > 0;
     }
 
     // Applies one webhook delivery. GitLab may send the same event twice, so every step is idempotent:
@@ -1280,54 +1284,71 @@ public class KanbanService(IDbContextFactory<AppDbContext> factory, NotifierServ
         return found is not null && found.CanView(access) ? found : null;
     }
 
-    public async Task SaveWipLimitsAsync(int boardId, Dictionary<KanbanTaskStatus, int> limits)
+    public async Task<bool> SaveWipLimitsAsync(int boardId, Dictionary<KanbanTaskStatus, int> limits, int actorId)
     {
         await using var db = await factory.CreateDbContextAsync();
+        if (!(await AccessLoader.LoadAsync(db, actorId)).CanManageBoard(boardId)) return false;
         var text = SprintRules.FormatWipLimits(limits);
-        await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.WipLimits, text));
+        return await db.Boards.Where(b => b.Id == boardId).ExecuteUpdateAsync(u => u.SetProperty(b => b.WipLimits, text)) > 0;
     }
 
-    public async Task<List<Board>> GetBoardsAsync(int viewerId, bool includeArchived = false)
+    public async Task<List<Board>> GetBoardsAsync(int viewerId, bool includeArchived = false, bool withMembers = false)
     {
         await using var db = await factory.CreateDbContextAsync();
         var access = await AccessLoader.LoadAsync(db, viewerId);
-        return await db.Boards
+        IQueryable<Board> boards = db.Boards;
+        if (withMembers) boards = db.Boards.Include(b => b.Members.Where(m => m.User.DeletedAt == null && m.User.Role != UserRole.Admin));
+        return await boards
             .OnVisibleBoards(access)
             .Where(b => includeArchived || !b.IsArchived)
             .OrderBy(b => b.Name)
             .ToListAsync();
     }
 
-    public async Task<string?> SaveBoardAsync(Board board)
+    // A new board needs the CreateBoards role permission and makes its creator the Manager; changing one needs to be its Manager.
+    public async Task<TaskSaveResult> SaveBoardAsync(Board board, int actorId)
     {
         board.Name = board.Name.Trim();
         board.KeyPrefix = board.KeyPrefix.Trim().ToUpperInvariant();
-        if (string.IsNullOrEmpty(board.Name)) return "Name is required.";
-        if (!System.Text.RegularExpressions.Regex.IsMatch(board.KeyPrefix, "^[A-Z][A-Z0-9]{1,5}$"))
-        {
-            return "Key prefix must be 2 to 6 letters or digits, starting with a letter.";
-        }
 
         await using var db = await factory.CreateDbContextAsync();
+        var access = await AccessLoader.LoadAsync(db, actorId);
+        if (board.Id == 0 ? !access.CanCreateBoards : !access.CanManageBoard(board.Id)) return TaskSaveResult.Fail("You can't manage this board.");
+
+        if (string.IsNullOrEmpty(board.Name)) return TaskSaveResult.Fail("Name is required.");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(board.KeyPrefix, "^[A-Z][A-Z0-9]{1,5}$"))
+        {
+            return TaskSaveResult.Fail("Key prefix must be 2 to 6 letters or digits, starting with a letter.");
+        }
+        if (!Enum.IsDefined(board.DefaultLevel)) return TaskSaveResult.Fail("Choose a valid option.");
         if (await db.Boards.AnyAsync(b => b.KeyPrefix == board.KeyPrefix && b.Id != board.Id))
         {
-            return "Another board already uses this key prefix.";
+            return TaskSaveResult.Fail("Another board already uses this key prefix.");
         }
 
         if (board.Id == 0)
         {
-            db.Boards.Add(new Board { Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description.Trim() });
+            var created = new Board
+            {
+                Name = board.Name, KeyPrefix = board.KeyPrefix, Description = board.Description.Trim(),
+                DefaultLevel = board.DefaultLevel, AutoJoinNewUsers = board.AutoJoinNewUsers
+            };
+            created.Members.Add(new BoardMember { UserId = actorId, Level = BoardLevel.Manager });
+            db.Boards.Add(created);
+            await db.SaveChangesAsync();
+            return TaskSaveResult.Ok(created.Id);
         }
-        else
-        {
-            var existing = await db.Boards.FirstAsync(b => b.Id == board.Id);
-            existing.Name = board.Name;
-            existing.KeyPrefix = board.KeyPrefix;
-            existing.Description = board.Description.Trim();
-            existing.IsArchived = board.IsArchived;
-        }
+
+        var existing = await db.Boards.FirstOrDefaultAsync(b => b.Id == board.Id);
+        if (existing is null) return TaskSaveResult.Fail("Board not found.");
+        existing.Name = board.Name;
+        existing.KeyPrefix = board.KeyPrefix;
+        existing.Description = board.Description.Trim();
+        existing.IsArchived = board.IsArchived;
+        existing.DefaultLevel = board.DefaultLevel;
+        existing.AutoJoinNewUsers = board.AutoJoinNewUsers;
         await db.SaveChangesAsync();
-        return null;
+        return TaskSaveResult.Ok(existing.Id);
     }
 
     private static async Task<List<TaskShare>> BuildSharesAsync(AppDbContext db, List<TaskShare> requested, int ownerId)

@@ -66,7 +66,7 @@
                         <span>@L["Docs"]</span>
                     </NavLink>
                 </AuthorizeView>
-                <AuthorizeView Policy="@nameof(Permission.ManageBoards)">
+                <AuthorizeView Policy="@nameof(Permission.CreateBoards)">
                     <NavLink href="boards" Match="NavLinkMatch.Prefix" @onclick="Close" class="flex flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 py-3 text-center text-[11px] font-medium leading-tight bg-slate-800/60 border border-slate-800 text-slate-300 active:bg-slate-800" ActiveClass="bg-indigo-500/15 !border-indigo-500/40 !text-indigo-300">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v6a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z"></path></svg>
                         <span>@L["Boards"]</span>

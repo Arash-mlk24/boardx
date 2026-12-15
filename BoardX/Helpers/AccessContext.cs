@@ -20,4 +20,9 @@ public sealed class AccessContext(int userId, UserRole role, IReadOnlyDictionary
     public bool Can(BoardPermission permission, int boardId) => BoardAccess.Can(Role, LevelOn(boardId), permission);
 
     public bool CanSee(int boardId) => Can(BoardPermission.View, boardId);
+
+    // Creating boards is a role permission (admins and product managers); changing one also needs to be its Manager.
+    public bool CanCreateBoards => RoleAccess.Can(Role, Permission.CreateBoards);
+
+    public bool CanManageBoard(int boardId) => CanCreateBoards && Can(BoardPermission.ManageBoard, boardId);
 }
