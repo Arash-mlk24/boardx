@@ -112,7 +112,7 @@ Caddy gets and renews the certificate for you. Create a folder with these two fi
 ```yaml
 services:
   boardx:
-    image: ghcr.io/arash-mlk24/boardx:0.5        # pin a version, see "Upgrading"
+    image: ghcr.io/arash-mlk24/boardx:0.6        # pin a version, see "Upgrading"
     restart: unless-stopped
     container_name: boardx
     env_file: .env
@@ -175,11 +175,11 @@ BoardX is one container plus one data volume, so updating means running a newer 
 
 | Tag | Meaning |
 |---|---|
-| `0.5.0` | Exactly that release. Never changes. |
-| `0.5` | The newest `0.5.x` patch release. |
+| `0.6.0` | Exactly that release. Never changes. |
+| `0.6` | The newest `0.6.x` patch release. |
 | `latest` | The newest full release (pre-releases never move it). |
 
-While BoardX is on `0.x`, a minor version (`0.5` to `0.6`) can add features and change behaviour, so read the [changelog](CHANGELOG.md) before you move up. Patch releases (`0.4.1` to `0.4.2`) are fixes. For a server people depend on, pin `0.4` (or an exact version) instead of `latest` and move up on purpose.
+While BoardX is on `0.x`, a minor version (`0.6` to `0.7`) can add features and change behaviour, so read the [changelog](CHANGELOG.md) before you move up. Patch releases (`0.4.1` to `0.4.2`) are fixes. For a server people depend on, pin `0.4` (or an exact version) instead of `latest` and move up on purpose.
 
 **Steps**
 
@@ -197,10 +197,10 @@ While BoardX is on `0.x`, a minor version (`0.5` to `0.6`) can add features and 
    With plain Docker, run the same command you used to start it, with the new tag:
 
    ```bash
-   docker pull ghcr.io/arash-mlk24/boardx:0.5.0
+   docker pull ghcr.io/arash-mlk24/boardx:0.6.0
    docker stop boardx && docker rm boardx
    docker run -d --name boardx -p 8080:8080 --env-file .env -v boardx-data:/app/data \
-     ghcr.io/arash-mlk24/boardx:0.5.0
+     ghcr.io/arash-mlk24/boardx:0.6.0
    ```
 
 4. Check `docker logs boardx` and open the site. The admin variables only matter on the very first start, so existing accounts and data are untouched.
